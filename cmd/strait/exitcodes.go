@@ -25,3 +25,11 @@ const (
 	// ExitServerError is a server that failed or cannot be reached.
 	ExitServerError = api.ExitServerError
 )
+
+// The exit codes of a run that was waited for.
+const (
+	// ExitRunFailed is a waited-for run that ended in a failing final status.
+	ExitRunFailed = api.ExitRunFailed
+	// ExitWaitTimeout is a wait that ended before the run did.
+	ExitWaitTimeout = api.ExitWaitTimeout
+)

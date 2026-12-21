@@ -99,6 +99,10 @@ func newRootCommand(args []string, stdout, stderr io.Writer, env environment) (*
 	cmd.AddCommand(newCommandsCommand(state))
 	cmd.AddCommand(newGuideCommand(state))
 
+	// on-call commands
+	cmd.AddCommand(newOnCallCommands(state)...)
+	// end on-call commands
+
 	cmd.SetArgs(expandAliasArgs(args, extractConfigPath(args)))
 	registerRootCompletions(cmd)
 
