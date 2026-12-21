@@ -1,0 +1,29 @@
+---
+name: strait
+description: Build, run, test and ship durable workflows with the strait CLI and the @strait/ts SDK in {{.ProjectName}}. Use when adding or changing a workflow, running it locally, checking why a run failed, or syncing code after a deploy.
+---
+
+# Strait workflows
+
+Workflows are TypeScript in `src/workflows/`. The serve entry (the file that imports `serve` from `@strait/ts/serve/<host>`) lists them and answers Strait at `/api/strait`. The host deploys the code; Strait never hosts it. There is no `strait.json`.
+
+## The loop
+
+1. Discover: `strait commands --json`, `strait guide`, `strait api list`, `strait api describe <operation>`. These work offline.
+2. Start: `strait dev --detach`. Then `strait dev status`, `strait dev logs`, and `strait dev stop` when done.
+3. Run: `strait trigger hello --input '{"name":"Ada"}' --wait` returns the final run.
+4. Inspect: `strait runs steps <run id>`, `strait runs get <run id>`, `strait runs logs <run id>`.
+5. Test: `strait test` (offline, `STRAIT_TEST=1`) and `npm run typecheck`.
+6. Ship: after the host deploys, CI runs `strait sync --url <serve URL> --env <env>` with `STRAIT_API_KEY` set. Repeating it is safe.
+
+## Writing a workflow
+
+- Copy `src/workflows/hello.ts`, give the workflow a new `name`, and add it to the `workflows` list of the serve entry.
+- Put every side effect inside `step.run`. Its result is saved and reused on retry. Code between steps runs again on replay, so keep it deterministic: no `Date.now()`, no `Math.random()`, no network calls outside a step.
+- Step names are unique inside a workflow and stable. Values are plain JSON.
+- Use `step.sleep` for delays; it costs nothing while it waits.
+- Add a test beside the workflow with `testWorkflow` from `@strait/ts/testing`: `drive()` runs until the workflow waits, `advance("5s")` moves the clock, `outcome()` is the result.
+
+## When something fails
+
+Every error is JSON with `code`, `message`, `field` and `hint`. Run the command the `hint` names. A failed run: `strait runs steps <run id>` shows which step failed and why. Never print `STRAIT_API_KEY` or `STRAIT_SIGNING_SECRET`.
