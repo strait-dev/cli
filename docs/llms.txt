@@ -4,6 +4,8 @@
 
 Strait runs on your infrastructure. Your host ships the code; the CLI never deploys. CLI 0.2.0 needs a Strait v2 server; v1 servers need CLI 0.1.x.
 
+Agents: run `strait guide` first. It is embedded in the binary and holds the loop, the error shape and the exit codes; `strait commands --json` gives every flag.
+
 ## Docs
 
 - [Strait CLI](index.mdx): Run, inspect and operate Strait v2 from a terminal, a script or a coding agent
@@ -46,4 +48,4 @@ Strait runs on your infrastructure. Your host ships the code; the CLI never depl
 ## Reference
 
 - [Full documentation in one file](llms-full.txt)
-- [Source of truth](https://github.com/strait-dev/cli): `strait guide` and `strait commands --json`
+- [Source code](https://github.com/strait-dev/cli)

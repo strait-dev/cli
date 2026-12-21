@@ -1,4 +1,4 @@
-.PHONY: build test test-short lint vet fmt clean install hooks mutation mutation-dry refresh-openapi refresh-openapi-server generate e2e
+.PHONY: build test test-short lint vet fmt clean install hooks mutation mutation-dry refresh-openapi refresh-openapi-server generate e2e llms
 
 STRAIT_SERVER ?= http://localhost:8080
 STRAIT_REPO ?= ../strait
@@ -81,3 +81,8 @@ e2e:
 
 hooks:
 	lefthook install
+
+# llms rebuilds docs/llms-full.txt from the docs pages (in docs/docs.json order) and
+# cmd/strait/guide.md. Run it after changing either.
+llms:
+	go run ./tools/llmsfull
