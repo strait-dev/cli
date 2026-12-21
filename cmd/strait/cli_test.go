@@ -39,7 +39,7 @@ func TestLaunchCommandList(t *testing.T) {
 	for _, c := range root.Commands() {
 		got = append(got, c.Name())
 	}
-	for _, want := range []string{"api", "commands", "guide", "context", "alias", "config", "completion", "version", "sync", "apply", "diff"} {
+	for _, want := range []string{"api", "commands", "guide", "context", "alias", "config", "completion", "version", "login", "logout", "whoami", "runs", "trigger", "events", "dead-letters", "approvals", "init", "dev", "test", "sync", "apply", "diff"} {
 		if !slices.Contains(got, want) {
 			t.Errorf("root lacks the %q command; has %v", want, got)
 		}
@@ -84,7 +84,7 @@ func TestCommandsJSONShape(t *testing.T) {
 	if err := json.Unmarshal([]byte(r.stdout), &tree); err != nil {
 		t.Fatalf("not JSON: %v", err)
 	}
-	if tree.Name != "strait" || len(tree.ExitCodes) != 9 {
+	if tree.Name != "strait" || len(tree.ExitCodes) != 11 {
 		t.Errorf("name %q, %d exit codes", tree.Name, len(tree.ExitCodes))
 	}
 	var global []string

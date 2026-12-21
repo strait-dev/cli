@@ -27,6 +27,8 @@ const (
 	CodeUpgradeRequired = "upgrade_required"
 	// CodeForeignHost is a call that would send the key to a host the context does not name.
 	CodeForeignHost = "foreign_host"
+	// CodeWaitTimeout is a wait for a run that ended before the run did.
+	CodeWaitTimeout = "wait_timeout"
 	// CodeValidation is a request body that does not fit its schema.
 	CodeValidation = "validation_failed"
 	// CodeInternal is an error with no better name.

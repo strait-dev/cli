@@ -12,7 +12,8 @@
 | `internal/output/`   | Renderers, redaction of keys and secrets, the JSON error shape.      |
 | `internal/styles/`   | Terminal styling (`charm.land/lipgloss/v2`).                         |
 | `internal/config/`   | Config file and context resolution.                                  |
-| `internal/auth/`     | Keyring storage of the key. Replaced by `internal/credentials`.      |
+| `internal/credentials/` | Key of a context: STRAIT_API_KEY, keychain, 0600 file. Never prints.  |
+| `internal/login/`    | Device-code login on `/v2/device-codes`, polling, `--with-token`.     |
 
 ## Rules
 

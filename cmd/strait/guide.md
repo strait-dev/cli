@@ -14,7 +14,7 @@ is live.
 
 ## The loop
 
-Run these in order. Each step has a command; `strait <command> --help` and `strait commands --json` give
+Run these in order (`init`, `dev --detach`, run the app, `trigger --wait`, `runs steps`, `test`). Each step has a command; `strait <command> --help` and `strait commands --json` give
 its exact flags. A command that your build does not have yet is missing from `strait commands --json`: that
 list is the truth about this binary.
 
@@ -22,12 +22,19 @@ list is the truth about this binary.
    nothing is stored.
 2. `strait init --host <vercel|cloudflare|express|lambda|netlify>` writes a TypeScript project with one
    workflow, one test and the scripts. It also writes an `AGENTS.md` section and a skill file.
-3. `strait dev --detach` starts the local stack (a Strait server, Postgres and Redis in Docker) and the
-   app, and returns at once. `strait dev status`, `strait dev logs` and `strait dev stop` manage it.
+3. `strait dev` starts the local stack (a Strait server, Postgres and Redis in Docker), runs the `dev` script
+   of the project with the stack's settings in its environment, and streams the app's output; Ctrl-C drains
+   and removes the stack. An agent cannot hold a foreground process, so it uses `strait dev --detach`: it
+   starts the stack only and prints its status as JSON (`api_url`, `worker_addr`, `project_id`), then you run
+   the app yourself. `strait dev status`, `strait dev logs [--follow]` and `strait dev stop` manage it. Until
+   the server publishes an image, pass `--image <ref>` or set `STRAIT_DEV_IMAGE`. `dev` needs no key: it uses
+   the key of its own local server and never reads or sends the one you signed in with.
 4. `strait trigger <workflow-or-job> --input '{...}' --wait` starts a run and returns the final run.
 5. `strait runs list --status failed`, `strait runs get <run-id>`, `strait runs steps <run-id>` and
    `strait runs logs <run-id>` show what happened. `strait runs replay <run-id> --from start` runs it again.
-6. `strait test` runs the project's tests offline, with no key and no server.
+6. `strait test [-- args]` runs the `test` script with `STRAIT_TEST=1` and without any key or server address,
+   so the tests run offline against the SDK's in-memory engine. Its exit code is the script's. No `test`
+   script is exit 3.
 7. In CI, after the host deploys: `strait sync --url <serve-url> --env production [--wait-ready 2m]` tells
    Strait which code is live: Strait makes a signed call to that URL and registers the code version, the
    per-build URL and the workflows and jobs it answers with. The same code gives `"changed": false` and
@@ -39,6 +46,29 @@ list is the truth about this binary.
    `apply` needs `--yes`, and it applies exactly the diff it printed.
 
 Ids carry a prefix: `run_01H...`, `job_...`, `evt_...`. Pass them as they are.
+
+## On call: runs, trigger, events, dead letters, approvals
+
+- `strait trigger <slug-or-id> [--input '{...}' | --input-file f | -f k=v] [--env e] [--idempotency-key K]
+  [--wait [--timeout 10m]]`. An id starting with `wf_` is a workflow and `job_` a job; a slug is looked up in
+  workflows, then jobs. A slug that matches both is a usage error (exit 3) that lists them: trigger one by id, or
+  narrow it with `--env`. `--wait` prints the final run, with its `result`.
+- `strait runs watch <run-id> --until-done [--timeout d]` waits like `trigger --wait`. Without a terminal nothing is
+  printed until the run ends; then stdout is the final run as one JSON document. The exit code tells how it ended:
+  0 `completed`; 9 `failed`, `dead_letter`, `timed_out`, `canceled` or `expired` (the reason is on stderr, the run on
+  stdout); 10 when `--timeout` ran out and the run is still going (a JSON error with code `wait_timeout` whose
+  hint names `strait runs get <id>`). Without `--until-done`, `watch` prints each status change, one JSON object
+  per line, and exits 0 at the end.
+- `strait runs list [--status s]... [--kind k] [--target-id id] [--top-level] [--limit n] [--all]` answers
+  `{"data", "has_more", "next_cursor"}`; pass `--cursor` or use `--all`. `runs steps <id>` lists the steps,
+  `runs logs <id> [--follow]` the events and log lines (`--follow` ends with the run, one JSON object per line),
+  `runs cancel <id> [--reason r]`, and `runs replay <id> [--from start|unfinished|step --step ref]` makes a new run.
+- `strait events send --source s [--key k] [--payload json | -f k=v] [--dedupe-key K]`.
+- `strait dead-letters list`, `dead-letters replay <run-id>` and `dead-letters purge <run-id> --yes`. Purge
+  deletes for good: without `--yes` and without a terminal it exits 3 and does nothing.
+- `strait approvals list [--status pending] [--waiting]` and
+  `strait approvals decide <approval-id> --approve|--deny [--comment c] [--reason-code r]`. The reason code
+  defaults to the first one the approval allows.
 
 ## Discover, never guess
 
@@ -92,6 +122,8 @@ error is one styled line on stderr. The exit code is fixed:
 | 6 | conflict: the state of the resource refuses it (HTTP 409) |
 | 7 | validation: the request or the body is invalid (HTTP 400, 413, 422) |
 | 8 | the server failed or cannot be reached (HTTP 5xx, 429 after the retries, network) |
+| 9 | a run you waited for ended failed, dead_letter, timed_out, canceled or expired (its final state is on stdout) |
+| 10 | the `--timeout` of a wait ended before the run did: the run is still going |
 
 Calls that get HTTP 429 or 503 are retried by the CLI, waiting for `Retry-After` (at most 30 seconds). An
 exit of 8 after that means waiting longer will not help yet.
