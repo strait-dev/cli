@@ -42,7 +42,8 @@ internal/
   output/                Renderers (table, json, yaml, ...), redaction of keys, the JSON error shape
   styles/                Terminal styling (lipgloss v2)
   config/                Config file and context resolution
-  auth/                  Keyring credential storage (replaced by internal/credentials)
+  credentials/           API keys of contexts: STRAIT_API_KEY, OS keychain, 0600 file
+  login/                 Device-code login against /v2/device-codes
 tools/genapi/            Regenerates internal/api/gen
 ```
 

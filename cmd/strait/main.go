@@ -8,9 +8,10 @@ import (
 	"os/signal"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/strait-dev/cli/internal/api"
-	cliauth "github.com/strait-dev/cli/internal/auth"
+	"github.com/strait-dev/cli/internal/credentials"
 	"github.com/strait-dev/cli/internal/output"
 	"github.com/strait-dev/cli/internal/styles"
 )
@@ -33,17 +34,27 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	return runWith(ctx, args, stdout, stderr, osEnvironment())
 }
 
-// environment is what the CLI reads from the machine: environment variables
-// and the stored key. Tests pass their own.
+// environment is what the CLI reads from the machine: environment variables,
+// the stored keys and the terminal. Tests pass their own.
 type environment struct {
 	// Getenv reads an environment variable.
 	Getenv func(string) string
-	// LoadKey reads the key stored for a context.
-	LoadKey func(contextName string) (string, error)
+	// Credentials holds the keys of the contexts. STRAIT_API_KEY wins over it.
+	Credentials *credentials.Store
+	// OpenBrowser opens a URL for `strait login`. Nil opens nothing.
+	OpenBrowser func(ctx context.Context, url string) error
+	// Terminal reports whether stdin and stdout are terminals. Nil asks the process.
+	Terminal func() (stdin, stdout bool)
+	// Sleep waits between polls of the device code. Nil uses a timer.
+	Sleep func(ctx context.Context, d time.Duration) error
 }
 
 func osEnvironment() environment {
-	return environment{Getenv: os.Getenv, LoadKey: cliauth.LoadAPIKey}
+	return environment{
+		Getenv:      os.Getenv,
+		Credentials: credentials.New(credentials.Options{Getenv: os.Getenv}),
+		OpenBrowser: openBrowser,
+	}
 }
 
 func runWith(ctx context.Context, args []string, stdout, stderr io.Writer, env environment) (exitCode int) {

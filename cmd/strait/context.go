@@ -3,11 +3,12 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/strait-dev/cli/internal/api"
-	cliauth "github.com/strait-dev/cli/internal/auth"
 	cliconfig "github.com/strait-dev/cli/internal/config"
+	"github.com/strait-dev/cli/internal/credentials"
 	"github.com/strait-dev/cli/internal/output"
 	"github.com/strait-dev/cli/internal/styles"
 
@@ -35,7 +36,7 @@ func newContextCreateCommand(state *appState) *cobra.Command {
 		Use:   "create <name>",
 		Short: "Create or update a context",
 		Args:  usageArgs(cobra.ExactArgs(1)),
-		RunE: func(_ *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			name := args[0]
 			cfg, path, err := loadConfigForWrite(state)
 			if err != nil {
@@ -64,8 +65,11 @@ func newContextCreateCommand(state *appState) *cobra.Command {
 			}
 
 			if apiKey != "" {
-				if err := cliauth.SaveAPIKey(name, apiKey); err != nil {
-					return fmt.Errorf("save api key to keychain: %w", err)
+				if state.env.Credentials == nil {
+					return errors.New("no credential store available")
+				}
+				if _, err := state.env.Credentials.Save(cmd.Context(), name, credentials.NewKey(apiKey)); err != nil {
+					return fmt.Errorf("save api key: %w", err)
 				}
 			}
 

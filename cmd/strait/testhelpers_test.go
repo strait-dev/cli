@@ -4,11 +4,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"testing"
+
+	"github.com/strait-dev/cli/internal/credentials"
 )
 
 // result is what one run of the CLI printed and returned.
@@ -28,8 +29,8 @@ func runCLI(t *testing.T, args ...string) result {
 func runCLIEnv(t *testing.T, vars map[string]string, args ...string) result {
 	t.Helper()
 	env := environment{
-		Getenv:  func(name string) string { return vars[name] },
-		LoadKey: func(string) (string, error) { return "", errors.New("no stored key in tests") },
+		Getenv:      func(name string) string { return vars[name] },
+		Credentials: credentials.New(credentials.Options{Getenv: func(name string) string { return vars[name] }, Keyring: &fakeKeyring{}, ConfigDir: t.TempDir()}),
 	}
 	configPath := filepath.Join(t.TempDir(), "config.yaml")
 	args = append(append([]string{}, args...), "--config", configPath)

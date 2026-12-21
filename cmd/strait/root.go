@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"io"
 	"runtime"
@@ -11,6 +13,7 @@ import (
 
 	"github.com/strait-dev/cli/internal/api"
 	cliconfig "github.com/strait-dev/cli/internal/config"
+	"github.com/strait-dev/cli/internal/credentials"
 	"github.com/strait-dev/cli/internal/styles"
 )
 
@@ -46,6 +49,10 @@ type appState struct {
 	reveal bool
 	// env is what the CLI reads from the machine.
 	env environment
+	// keySource says where opts.apiKey came from: env, config, keychain or file.
+	keySource credentials.Source
+	// keyErr is why the stored key could not be read, when it could not.
+	keyErr error
 	// ttyFn overrides the terminal check of stdout. Tests set it.
 	ttyFn func() bool
 }
@@ -98,6 +105,9 @@ func newRootCommand(args []string, stdout, stderr io.Writer, env environment) (*
 	cmd.AddCommand(newAPICommand(state))
 	cmd.AddCommand(newCommandsCommand(state))
 	cmd.AddCommand(newGuideCommand(state))
+	cmd.AddCommand(newLoginCommand(state))
+	cmd.AddCommand(newLogoutCommand(state))
+	cmd.AddCommand(newWhoamiCommand(state))
 
 	cmd.SetArgs(expandAliasArgs(args, extractConfigPath(args)))
 	registerRootCompletions(cmd)
@@ -135,11 +145,7 @@ func (s *appState) resolve(cmd *cobra.Command) error {
 		Env:             cliEnv(s.env.Getenv),
 		ContextOverride: opts.contextName,
 	})
-	if resolved.Credential == "" {
-		if key, keyErr := s.env.LoadKey(resolved.ContextName); keyErr == nil {
-			resolved.Credential = key
-		}
-	}
+	s.loadKey(cmd.Context(), &resolved)
 	timeout, err := time.ParseDuration(resolved.Timeout)
 	if err != nil {
 		return &api.UsageError{Message: fmt.Sprintf("invalid timeout %q: %v", resolved.Timeout, err), Hint: "use a duration such as 30s or 2m"}
@@ -162,6 +168,35 @@ func (s *appState) resolve(cmd *cobra.Command) error {
 		styles.ForceNoColor()
 	}
 	return nil
+}
+
+// loadKey fills the key of resolved when the flags, the environment and the
+// config gave none: it reads the keychain, then the file. STRAIT_API_KEY, which
+// the resolution already read, always wins. A key that cannot be read is kept
+// in s.keyErr so the command that needs it can say why.
+func (s *appState) loadKey(ctx context.Context, resolved *cliconfig.Resolved) {
+	s.keySource, s.keyErr = "", nil
+	if resolved.Credential != "" {
+		s.keySource = credentials.SourceEnv
+		if s.env.Getenv == nil || strings.TrimSpace(s.env.Getenv(credentials.EnvVar)) != resolved.Credential {
+			s.keySource = credentialSourceConfig
+		}
+		return
+	}
+	if s.env.Credentials == nil {
+		return
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	key, source, err := s.env.Credentials.Load(ctx, resolved.ContextName)
+	switch {
+	case err == nil:
+		resolved.Credential = key.Reveal()
+		s.keySource = source
+	case !errors.Is(err, credentials.ErrNoKey):
+		s.keyErr = err
+	}
 }
 
 func registerRootCompletions(cmd *cobra.Command) {
