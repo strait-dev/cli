@@ -84,6 +84,10 @@ func reportError(state *appState, err error, args []string, stdout, stderr io.Wr
 		styles.Fprintln(stderr, output.ErrorLine(body))
 		return api.ExitCode(err)
 	}
+	// cobra's own check of a required flag is a plain error: it is a wrong command line, exit 3.
+	if strings.HasPrefix(err.Error(), "required flag(s)") {
+		err = &api.UsageError{Message: err.Error(), Hint: "run `strait commands --json` for the flags of every command"}
+	}
 	code := api.ExitCode(err)
 	shaped := api.As(err)
 	var chosen *exitError
