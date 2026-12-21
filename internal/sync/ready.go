@@ -13,6 +13,8 @@ import (
 const (
 	defaultReadyInterval = 2 * time.Second
 	readyProbeTimeout    = 10 * time.Second
+	// probeBodyLimit is how much of an answer WaitReady drains, so the connection can be reused.
+	probeBodyLimit = 1 << 16
 )
 
 // WaitOptions tunes WaitReady.
@@ -40,7 +42,7 @@ func WaitReady(ctx context.Context, url string, limit time.Duration, opts WaitOp
 	}
 	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
-	last := "no answer yet"
+	var last string
 	for {
 		status, err := probe(ctx, client, url)
 		switch {
@@ -64,7 +66,7 @@ func WaitReady(ctx context.Context, url string, limit time.Duration, opts WaitOp
 }
 
 func probe(ctx context.Context, client *http.Client, url string) (int, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, http.NoBody)
 	if err != nil {
 		return 0, fmt.Errorf("build probe: %w", err)
 	}
@@ -73,6 +75,6 @@ func probe(ctx context.Context, client *http.Client, url string) (int, error) {
 		return 0, fmt.Errorf("probe %s: %w", url, err)
 	}
 	defer resp.Body.Close()
-	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<16))
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, probeBodyLimit))
 	return resp.StatusCode, nil
 }

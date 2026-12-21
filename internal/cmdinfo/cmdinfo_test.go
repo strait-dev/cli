@@ -35,9 +35,9 @@ func sampleTree() *cobra.Command {
 
 func find(t *testing.T, tree cmdinfo.Tree, path string) cmdinfo.Command {
 	t.Helper()
-	for _, c := range tree.Commands {
-		if c.Path == path {
-			return c
+	for i := range tree.Commands {
+		if tree.Commands[i].Path == path {
+			return tree.Commands[i]
 		}
 	}
 	t.Fatalf("command %q not in tree: %+v", path, tree.Commands)
@@ -75,7 +75,7 @@ func TestDescribeCommandsArgsAndFlags(t *testing.T) {
 func TestDescribeGlobalFlagsAndGroups(t *testing.T) {
 	t.Parallel()
 	tree := cmdinfo.Describe(sampleTree())
-	var names []string
+	names := make([]string, 0, len(tree.GlobalFlags))
 	for _, f := range tree.GlobalFlags {
 		names = append(names, f.Name)
 		if f.Name == "format" && (f.Shorthand != "o" || f.Default != "table") {

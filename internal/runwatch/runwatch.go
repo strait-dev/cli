@@ -79,30 +79,45 @@ func Watch(ctx context.Context, src Source, id string, opts Options) (*gen.Run, 
 		deadline = clock.Now().Add(opts.Timeout)
 	}
 	for {
-		run, err := src.Run(ctx, id)
-		if err != nil {
-			return nil, fmt.Errorf("read run %s: %w", id, err)
+		run, done, err := pollOnce(ctx, src, id, opts.OnPoll)
+		if err != nil || done {
+			return run, err
 		}
-		if opts.OnPoll != nil {
-			if err := opts.OnPoll(ctx, run); err != nil {
-				return run, err
-			}
-		}
-		if Final(run.Status) {
-			return run, nil
-		}
-		wait := interval
-		if !deadline.IsZero() {
-			left := deadline.Sub(clock.Now())
-			if left <= 0 {
-				return run, fmt.Errorf("run %s is still %s after %s: %w", id, run.Status, opts.Timeout, ErrTimeout)
-			}
-			wait = min(wait, left)
+		wait, ok := nextWait(clock, deadline, interval)
+		if !ok {
+			return run, fmt.Errorf("run %s is still %s after %s: %w", id, run.Status, opts.Timeout, ErrTimeout)
 		}
 		if err := clock.Sleep(ctx, wait); err != nil {
 			return run, fmt.Errorf("wait for run %s: %w", id, err)
 		}
 	}
+}
+
+// pollOnce reads the run and tells onPoll, when it is set. done reports a final run.
+func pollOnce(ctx context.Context, src Source, id string, onPoll func(ctx context.Context, run *gen.Run) error) (run *gen.Run, done bool, err error) {
+	run, err = src.Run(ctx, id)
+	if err != nil {
+		return nil, false, fmt.Errorf("read run %s: %w", id, err)
+	}
+	if onPoll != nil {
+		if err := onPoll(ctx, run); err != nil {
+			return run, false, err
+		}
+	}
+	return run, Final(run.Status), nil
+}
+
+// nextWait is how long to sleep before the next poll: the interval, cut short at
+// a deadline. ok is false when the deadline has passed. A zero deadline is none.
+func nextWait(clock Clock, deadline time.Time, interval time.Duration) (wait time.Duration, ok bool) {
+	if deadline.IsZero() {
+		return interval, true
+	}
+	left := deadline.Sub(clock.Now())
+	if left <= 0 {
+		return 0, false
+	}
+	return min(interval, left), true
 }
 
 type realClock struct{}
