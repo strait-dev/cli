@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"slices"
 	"strings"
@@ -19,7 +20,7 @@ import (
 
 const (
 	stdinMarker = "-"
-	noContent   = 204
+	noContent   = http.StatusNoContent
 )
 
 func newAPICommand(state *appState) *cobra.Command {
@@ -66,7 +67,7 @@ type apiListRow struct {
 func newAPIListCommand(state *appState, load specLoader) *cobra.Command {
 	var filter string
 	cmd := &cobra.Command{
-		Use:   "list",
+		Use:   verbList,
 		Short: "List the operations of the API",
 		Long: `Lists every operation: its id, method, path, summary and the permission it needs.
 
@@ -79,18 +80,7 @@ func newAPIListCommand(state *appState, load specLoader) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			needle := strings.ToLower(strings.TrimSpace(filter))
-			rows := []apiListRow{}
-			for _, op := range sp.Operations() {
-				if needle != "" && !matches(op, needle) {
-					continue
-				}
-				tags := op.Tags
-				if tags == nil {
-					tags = []string{}
-				}
-				rows = append(rows, apiListRow{ID: op.ID, Method: op.Method, Path: op.Path, Summary: op.Summary, Permission: op.Permission, Tags: tags})
-			}
+			rows := listOperations(sp, filter)
 			return printDataColumns(state, rows, []string{"id", "method", "path", "summary"})
 		},
 	}
@@ -98,7 +88,26 @@ func newAPIListCommand(state *appState, load specLoader) *cobra.Command {
 	return cmd
 }
 
-func matches(op spec.Operation, needle string) bool {
+// listOperations returns the rows of `strait api list`: every operation, or those that hold filter.
+func listOperations(sp *spec.Spec, filter string) []apiListRow {
+	needle := strings.ToLower(strings.TrimSpace(filter))
+	rows := []apiListRow{}
+	ops := sp.Operations()
+	for i := range ops {
+		op := &ops[i]
+		if needle != "" && !matches(op, needle) {
+			continue
+		}
+		tags := op.Tags
+		if tags == nil {
+			tags = []string{}
+		}
+		rows = append(rows, apiListRow{ID: op.ID, Method: op.Method, Path: op.Path, Summary: op.Summary, Permission: op.Permission, Tags: tags})
+	}
+	return rows
+}
+
+func matches(op *spec.Operation, needle string) bool {
 	fields := append([]string{op.ID, op.Path, op.Summary}, op.Tags...)
 	return slices.ContainsFunc(fields, func(f string) bool { return strings.Contains(strings.ToLower(f), needle) })
 }
@@ -122,23 +131,26 @@ The body of "strait api call" is checked against this schema before anything is 
 				return api.Usagef("run `strait api list --filter <text>`", "%v", err)
 			}
 			// A table of nested schemas says nothing: describe is JSON unless another format is asked for.
-			if f := state.opts.outputFormat; f == "" || f == "table" {
-				state.opts.outputFormat = "json"
+			if f := state.opts.outputFormat; f == "" || f == formatTable {
+				state.opts.outputFormat = formatJSON
 			}
 			return printData(state, op)
 		},
 	}
 }
 
+// apiCallFlags are the flags of `strait api call`.
+type apiCallFlags struct {
+	params         []string
+	fields         []string
+	input          string
+	paginate       bool
+	idempotencyKey string
+	reveal         bool
+}
+
 func newAPICallCommand(state *appState, load specLoader) *cobra.Command {
-	var (
-		params         []string
-		fields         []string
-		input          string
-		paginate       bool
-		idempotencyKey string
-		reveal         bool
-	)
+	var flags apiCallFlags
 	cmd := &cobra.Command{
 		Use:   "call <operation-id>",
 		Short: "Call an operation by id and print its JSON answer",
@@ -159,67 +171,82 @@ the one answer that carries a new key, such as create-api-key.`,
   echo '{"name":"qa","slug":"qa"}' | strait api call create-environment --input -`,
 		Args: usageArgs(cobra.ExactArgs(1)),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			id := args[0]
-			if strings.Contains(id, "/") || strings.Contains(id, "://") || strings.Contains(id, ".") {
-				return api.Usagef("list the operations with `strait api list`", "api call takes an operation id, never a URL or a path (got %q)", id)
-			}
-			sp, err := load(cmd.Context())
-			if err != nil {
-				return err
-			}
-			op, err := sp.Describe(id)
-			if err != nil {
-				return api.Usagef("run `strait api list --filter <text>`", "%v", err)
-			}
-			in, err := state.callInput(op, params, fields, input)
-			if err != nil {
-				return err
-			}
-			client, err := state.clientFor(op)
-			if err != nil {
-				return err
-			}
-			ctx := cmd.Context()
-			if idempotencyKey != "" {
-				ctx = api.WithIdempotencyKey(ctx, idempotencyKey)
-			}
-			state.reveal = reveal
-
-			var data any
-			if paginate {
-				items := []any{}
-				for item, perr := range client.CallPages(ctx, sp, id, in) {
-					if perr != nil {
-						return explainFailure(ctx, client, perr)
-					}
-					var decoded any
-					if uerr := json.Unmarshal(item, &decoded); uerr != nil {
-						return fmt.Errorf("decode item: %w", uerr)
-					}
-					items = append(items, decoded)
-				}
-				data = items
-			} else {
-				res, cerr := client.Call(ctx, sp, id, in)
-				if cerr != nil {
-					return explainFailure(ctx, client, cerr)
-				}
-				if res.Status == noContent || len(res.Body) == 0 {
-					data = map[string]any{"status": res.Status}
-				} else {
-					data = res.Body
-				}
-			}
-			return printData(state, data)
+			return state.runAPICall(cmd.Context(), load, args[0], flags)
 		},
 	}
-	cmd.Flags().StringArrayVarP(&params, "param", "p", nil, "parameter as name=value (path, query or header); repeatable")
-	cmd.Flags().StringArrayVarP(&fields, "field", "f", nil, "body field as name=value; a dotted name nests; repeatable")
-	cmd.Flags().StringVar(&input, "input", "", "JSON body from a file, or - for stdin")
-	cmd.Flags().BoolVar(&paginate, "paginate", false, "follow next_cursor and print every item")
-	cmd.Flags().StringVar(&idempotencyKey, "idempotency-key", "", "send this Idempotency-Key")
-	cmd.Flags().BoolVar(&reveal, "reveal", false, "do not redact keys and secrets in the answer")
+	cmd.Flags().StringArrayVarP(&flags.params, "param", "p", nil, "parameter as name=value (path, query or header); repeatable")
+	cmd.Flags().StringArrayVarP(&flags.fields, "field", "f", nil, "body field as name=value; a dotted name nests; repeatable")
+	cmd.Flags().StringVar(&flags.input, "input", "", "JSON body from a file, or - for stdin")
+	cmd.Flags().BoolVar(&flags.paginate, "paginate", false, "follow next_cursor and print every item")
+	cmd.Flags().StringVar(&flags.idempotencyKey, "idempotency-key", "", "send this Idempotency-Key")
+	cmd.Flags().BoolVar(&flags.reveal, "reveal", false, "do not redact keys and secrets in the answer")
 	return needsKey(cmd)
+}
+
+// runAPICall describes operation id, builds its input from flags, calls it and prints the answer.
+func (s *appState) runAPICall(ctx context.Context, load specLoader, id string, flags apiCallFlags) error {
+	if strings.Contains(id, "/") || strings.Contains(id, "://") || strings.Contains(id, ".") {
+		return api.Usagef("list the operations with `strait api list`", "api call takes an operation id, never a URL or a path (got %q)", id)
+	}
+	sp, err := load(ctx)
+	if err != nil {
+		return err
+	}
+	op, err := sp.Describe(id)
+	if err != nil {
+		return api.Usagef("run `strait api list --filter <text>`", "%v", err)
+	}
+	in, err := s.callInput(op, flags.params, flags.fields, flags.input)
+	if err != nil {
+		return err
+	}
+	client, err := s.clientFor(op)
+	if err != nil {
+		return err
+	}
+	if flags.idempotencyKey != "" {
+		ctx = api.WithIdempotencyKey(ctx, flags.idempotencyKey)
+	}
+	s.reveal = flags.reveal
+
+	var data any
+	if flags.paginate {
+		data, err = collectPages(ctx, client, sp, id, in)
+	} else {
+		data, err = callOnce(ctx, client, sp, id, in)
+	}
+	if err != nil {
+		return err
+	}
+	return printData(s, data)
+}
+
+// collectPages follows next_cursor and returns every item as one array.
+func collectPages(ctx context.Context, client *api.Client, sp *spec.Spec, id string, in api.CallInput) ([]any, error) {
+	items := []any{}
+	for item, perr := range client.CallPages(ctx, sp, id, in) {
+		if perr != nil {
+			return nil, explainFailure(ctx, client, perr)
+		}
+		var decoded any
+		if uerr := json.Unmarshal(item, &decoded); uerr != nil {
+			return nil, fmt.Errorf("decode item: %w", uerr)
+		}
+		items = append(items, decoded)
+	}
+	return items, nil
+}
+
+// callOnce makes one call and returns its body, or the status when the answer has none.
+func callOnce(ctx context.Context, client *api.Client, sp *spec.Spec, id string, in api.CallInput) (any, error) {
+	res, err := client.Call(ctx, sp, id, in)
+	if err != nil {
+		return nil, explainFailure(ctx, client, err)
+	}
+	if res.Status == noContent || len(res.Body) == 0 {
+		return map[string]any{fieldStatus: res.Status}, nil
+	}
+	return res.Body, nil
 }
 
 // clientFor builds the client for op: an operation that needs no permission
@@ -240,7 +267,7 @@ func explainFailure(ctx context.Context, client *api.Client, err error) error {
 		return err
 	}
 	switch apiErr.Status {
-	case 400, 404, 422:
+	case http.StatusBadRequest, http.StatusNotFound, http.StatusUnprocessableEntity:
 	default:
 		if apiErr.Code != api.CodeUnexpected {
 			return err
@@ -254,13 +281,10 @@ func explainFailure(ctx context.Context, client *api.Client, err error) error {
 
 // callInput turns the flags of `api call` into an api.CallInput.
 func (s *appState) callInput(op spec.Operation, params, fields []string, input string) (api.CallInput, error) {
-	in := api.CallInput{Params: map[string][]string{}}
-	for _, p := range params {
-		name, value, ok := strings.Cut(p, "=")
-		if !ok || name == "" {
-			return in, api.Usagef("write it as -p name=value", "parameter %q is not name=value", p)
-		}
-		in.Params[name] = append(in.Params[name], value)
+	in := api.CallInput{}
+	var err error
+	if in.Params, err = parseParams(params); err != nil {
+		return in, err
 	}
 	body := map[string]any{}
 	hasBody := false
@@ -272,7 +296,6 @@ func (s *appState) callInput(op spec.Operation, params, fields []string, input s
 		trimmed := bytes.TrimSpace(raw)
 		if len(fields) == 0 {
 			in.Body = trimmed
-			hasBody = len(trimmed) > 0
 			return in, nil
 		}
 		if err := json.Unmarshal(trimmed, &body); err != nil {
@@ -281,13 +304,8 @@ func (s *appState) callInput(op spec.Operation, params, fields []string, input s
 		hasBody = true
 	}
 	if len(fields) > 0 {
-		schema := describedProperties(op)
-		for _, f := range fields {
-			name, value, ok := strings.Cut(f, "=")
-			if !ok || name == "" {
-				return in, api.Usagef("write it as -f name=value", "field %q is not name=value", f)
-			}
-			setField(body, name, fieldValue(schema, name, value))
+		if err := mergeFields(body, describedProperties(op), fields); err != nil {
+			return in, err
 		}
 		hasBody = true
 	}
@@ -299,6 +317,31 @@ func (s *appState) callInput(op spec.Operation, params, fields []string, input s
 		in.Body = data
 	}
 	return in, nil
+}
+
+// parseParams groups the -p name=value flags by name.
+func parseParams(params []string) (map[string][]string, error) {
+	out := map[string][]string{}
+	for _, p := range params {
+		name, value, ok := strings.Cut(p, "=")
+		if !ok || name == "" {
+			return nil, api.Usagef("write it as -p name=value", "parameter %q is not name=value", p)
+		}
+		out[name] = append(out[name], value)
+	}
+	return out, nil
+}
+
+// mergeFields sets every -f name=value of fields in body, typed by the schema.
+func mergeFields(body map[string]any, schema map[string]string, fields []string) error {
+	for _, f := range fields {
+		name, value, ok := strings.Cut(f, "=")
+		if !ok || name == "" {
+			return api.Usagef("write it as -f name=value", "field %q is not name=value", f)
+		}
+		setField(body, name, fieldValue(schema, name, value))
+	}
+	return nil
 }
 
 func (s *appState) readInput(input string) ([]byte, error) {

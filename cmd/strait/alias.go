@@ -1,15 +1,16 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
 
+	"github.com/spf13/cobra"
+
 	"github.com/strait-dev/cli/internal/api"
 	cliconfig "github.com/strait-dev/cli/internal/config"
 	"github.com/strait-dev/cli/internal/styles"
-
-	"github.com/spf13/cobra"
 )
 
 func newAliasCommand(state *appState) *cobra.Command {
@@ -32,7 +33,7 @@ func loadHomeConfigForWrite() (*cliconfig.File, string, error) {
 		return nil, "", err
 	}
 	if loaded.Data == nil {
-		return nil, "", fmt.Errorf("unable to load home config")
+		return nil, "", errors.New("unable to load home config")
 	}
 	return loaded.Data, loaded.Path, nil
 }

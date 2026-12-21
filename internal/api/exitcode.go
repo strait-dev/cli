@@ -82,20 +82,16 @@ func ExitCode(err error) int {
 	if err == nil {
 		return ExitOK
 	}
-	var exit *ExitError
-	if errors.As(err, &exit) {
+	if exit, ok := errors.AsType[*ExitError](err); ok {
 		return exit.Code
 	}
-	var verr *spec.ValidationError
-	if errors.As(err, &verr) {
+	if _, ok := errors.AsType[*spec.ValidationError](err); ok {
 		return ExitValidation
 	}
-	var usage *UsageError
-	if errors.As(err, &usage) {
+	if _, ok := errors.AsType[*UsageError](err); ok {
 		return ExitConfigError
 	}
-	var apiErr *Error
-	if errors.As(err, &apiErr) {
+	if apiErr, ok := errors.AsType[*Error](err); ok {
 		return apiErr.exitCode()
 	}
 	if errors.Is(err, context.DeadlineExceeded) {

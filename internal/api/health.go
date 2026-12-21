@@ -23,7 +23,7 @@ type Health struct {
 
 // Health reads GET /health.
 func (c *Client) Health(ctx context.Context) (Health, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.BaseURL()+"/health", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.BaseURL()+"/health", http.NoBody)
 	if err != nil {
 		return Health{}, fmt.Errorf("build health request: %w", err)
 	}

@@ -16,7 +16,7 @@ import (
 
 const (
 	startPath    = "/v2/device-codes"
-	tokenPath    = "/v2/device-codes/token"
+	pollPath     = "/v2/device-codes/token"
 	grantType    = "device_code"
 	maxBodyBytes = 1 << 20
 
@@ -32,10 +32,10 @@ type httpAPI struct {
 }
 
 // NewHTTP returns a DeviceAPI that talks to the v2 device-code routes at
-// baseURL. These routes need no key. A nil client uses http.DefaultClient.
+// baseURL. These routes need no key. A nil client uses a default http.Client.
 func NewHTTP(baseURL string, client *http.Client) DeviceAPI {
 	if client == nil {
-		client = http.DefaultClient
+		client = &http.Client{}
 	}
 	return &httpAPI{baseURL: strings.TrimRight(baseURL, "/"), client: client}
 }
@@ -91,12 +91,12 @@ func (a *httpAPI) Poll(ctx context.Context, deviceCode string) (Token, error) {
 	if err != nil {
 		return Token{}, fmt.Errorf("encode poll request: %w", err)
 	}
-	status, body, err := a.post(ctx, tokenPath, req)
+	status, body, err := a.post(ctx, pollPath, req)
 	if err != nil {
 		return Token{}, err
 	}
-	switch {
-	case status == http.StatusOK:
+	switch status {
+	case http.StatusOK:
 		var w tokenWire
 		if err := json.Unmarshal(body, &w); err != nil {
 			return Token{}, fmt.Errorf("decode token: %w", err)
@@ -110,9 +110,9 @@ func (a *httpAPI) Poll(ctx context.Context, deviceCode string) (Token, error) {
 			Scopes:    w.Scopes,
 			ExpiresAt: w.ExpiresAt,
 		}, nil
-	case status == http.StatusTooManyRequests:
+	case http.StatusTooManyRequests:
 		return Token{}, ErrSlowDown
-	case status == http.StatusBadRequest:
+	case http.StatusBadRequest:
 		var e errorWire
 		_ = json.Unmarshal(body, &e)
 		switch e.Error {
@@ -129,7 +129,8 @@ func (a *httpAPI) Poll(ctx context.Context, deviceCode string) (Token, error) {
 	return Token{}, fmt.Errorf("poll device code: server answered %d", status)
 }
 
-func (a *httpAPI) post(ctx context.Context, path string, payload []byte) (int, []byte, error) {
+// post sends payload as JSON, or no body when payload is nil, and returns the status and the body of the answer.
+func (a *httpAPI) post(ctx context.Context, path string, payload []byte) (status int, body []byte, err error) {
 	var rd io.Reader
 	if payload != nil {
 		rd = bytes.NewReader(payload)
@@ -147,7 +148,7 @@ func (a *httpAPI) post(ctx context.Context, path string, payload []byte) (int, [
 		return 0, nil, fmt.Errorf("call %s: %w", path, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBodyBytes))
+	body, err = io.ReadAll(io.LimitReader(resp.Body, maxBodyBytes))
 	if err != nil {
 		return 0, nil, fmt.Errorf("read %s response: %w", path, err)
 	}

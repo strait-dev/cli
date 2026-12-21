@@ -20,7 +20,7 @@ the CLI, so it needs no network. With --format json it prints {"guide": "<markdo
 		Example: "  strait guide\n  strait guide > AGENTS.md",
 		Args:    usageArgs(cobra.NoArgs),
 		RunE: func(_ *cobra.Command, _ []string) error {
-			if state.opts.outputFormat == "json" {
+			if state.opts.outputFormat == formatJSON {
 				return printData(state, map[string]string{"guide": guideText})
 			}
 			_, err := fmt.Fprint(state.out(), guideText)

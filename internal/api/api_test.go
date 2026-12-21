@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -54,9 +55,7 @@ func newClient(t *testing.T, h http.Handler, opts api.Options) (*api.Client, *re
 
 func writeError(w http.ResponseWriter, status int, code, message string, extra map[string]any) {
 	body := map[string]any{"code": code, "message": message}
-	for k, v := range extra {
-		body[k] = v
-	}
+	maps.Copy(body, extra)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(map[string]any{"error": body, "request_id": "req_abc"})
@@ -363,7 +362,7 @@ func TestIdempotencyKeyOption(t *testing.T) {
 func TestAPIRefusesOtherHost(t *testing.T) {
 	t.Parallel()
 	var leaked atomic.Bool
-	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		leaked.Store(true)
 		_, _ = w.Write([]byte(`{}`))
 	}))

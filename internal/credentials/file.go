@@ -15,6 +15,9 @@ const (
 	fileMode     = 0o600
 	fileDirName  = "strait"
 	fileBaseName = "credentials"
+
+	// goosWindows is runtime.GOOS on Windows, where file modes do not apply.
+	goosWindows = "windows"
 )
 
 // fileStore keeps keys of named contexts in one JSON file.
@@ -36,7 +39,7 @@ func (f fileStore) read(checkMode bool) (map[string]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("stat credentials file: %w", err)
 	}
-	if checkMode && runtime.GOOS != "windows" && info.Mode().Perm()&^fileMode != 0 {
+	if checkMode && runtime.GOOS != goosWindows && info.Mode().Perm()&^fileMode != 0 {
 		return nil, &Error{
 			code:    CodeFileMode,
 			message: fmt.Sprintf("credentials file %s has mode %04o, want 0600", f.path, info.Mode().Perm()),
@@ -68,7 +71,7 @@ func (f fileStore) write(contexts map[string]string) error {
 	if err := os.MkdirAll(dir, dirMode); err != nil {
 		return fmt.Errorf("create credentials folder: %w", err)
 	}
-	if err := os.Chmod(dir, dirMode); err != nil && runtime.GOOS != "windows" {
+	if err := os.Chmod(dir, dirMode); err != nil && runtime.GOOS != goosWindows { //nolint:gosec // G302: a folder needs the execute bit; 0700 is owner only
 		return fmt.Errorf("restrict credentials folder: %w", err)
 	}
 	data, err := json.Marshal(contexts)
@@ -81,7 +84,7 @@ func (f fileStore) write(contexts map[string]string) error {
 	}
 	tmpName := tmp.Name()
 	cleanup := func() { _ = os.Remove(tmpName) }
-	if err := tmp.Chmod(fileMode); err != nil && runtime.GOOS != "windows" {
+	if err := tmp.Chmod(fileMode); err != nil && runtime.GOOS != goosWindows {
 		_ = tmp.Close()
 		cleanup()
 		return fmt.Errorf("restrict credentials file: %w", err)
@@ -107,13 +110,14 @@ func (f fileStore) write(contexts map[string]string) error {
 	return nil
 }
 
-func (f fileStore) get(name string) (string, bool, error) {
+// get returns the key of a context, and whether the file holds one.
+func (f fileStore) get(name string) (key string, found bool, err error) {
 	m, err := f.read(true)
 	if err != nil {
 		return "", false, err
 	}
-	v, ok := m[name]
-	return v, ok && v != "", nil
+	key, ok := m[name]
+	return key, ok && key != "", nil
 }
 
 func (f fileStore) set(name, raw string) error {

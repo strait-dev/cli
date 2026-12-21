@@ -148,7 +148,9 @@ func TestCallPagesYieldsEveryItem(t *testing.T) {
 		if err != nil {
 			t.Fatalf("CallPages: %v", err)
 		}
-		var run struct{ ID string }
+		var run struct {
+			ID string `json:"id"`
+		}
 		if err := json.Unmarshal(item, &run); err != nil {
 			t.Fatal(err)
 		}
@@ -168,8 +170,7 @@ func TestCallPagesRefusesWhatIsNotPaginated(t *testing.T) {
 			got = err
 			break
 		}
-		var usage *api.UsageError
-		if !errors.As(got, &usage) {
+		if _, ok := errors.AsType[*api.UsageError](got); !ok {
 			t.Errorf("%s: err = %v, want a usage error", id, got)
 		}
 	}

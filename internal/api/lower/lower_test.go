@@ -68,19 +68,19 @@ func TestLowerRewrites31Constructs(t *testing.T) {
 		t.Error("examples list was kept")
 	}
 	tags := props["tags"].(map[string]any)
-	if tags["type"] != "array" || tags["nullable"] != true {
+	if tags["type"] != "array" || !isNullable(tags) {
 		t.Errorf("tags = %v, want array and nullable", tags)
 	}
 	n := props["n"].(map[string]any)
-	if n["type"] != "integer" || n["nullable"] != true {
+	if n["type"] != "integer" || !isNullable(n) {
 		t.Errorf("n = %v, want integer and nullable", n)
 	}
 	anything := props["anything"].(map[string]any)
-	if _, ok := anything["type"]; ok || anything["nullable"] != true {
+	if _, ok := anything["type"]; ok || !isNullable(anything) {
 		t.Errorf("anything = %v, want no type and nullable", anything)
 	}
 	ref := props["ref"].(map[string]any)
-	if _, ok := ref["anyOf"]; ok || ref["nullable"] != true || len(ref["allOf"].([]any)) != 1 {
+	if _, ok := ref["anyOf"]; ok || !isNullable(ref) || len(ref["allOf"].([]any)) != 1 {
 		t.Errorf("ref = %v, want allOf with the $ref and nullable", ref)
 	}
 	blob := props["blob"].(map[string]any)
@@ -111,4 +111,10 @@ func TestLowerRejectsNonOpenAPI(t *testing.T) {
 			t.Errorf("Lower(%q) succeeded, want an error", in)
 		}
 	}
+}
+
+// isNullable reports whether a lowered schema is marked nullable.
+func isNullable(schema map[string]any) bool {
+	v, _ := schema["nullable"].(bool)
+	return v
 }

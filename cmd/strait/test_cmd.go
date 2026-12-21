@@ -66,8 +66,7 @@ func (s *appState) runTest(ctx context.Context, extra []string) error {
 	if runErr == nil {
 		return nil
 	}
-	var ee *app.ExitError
-	if errors.As(runErr, &ee) {
+	if ee, ok := errors.AsType[*app.ExitError](runErr); ok {
 		code := ee.Code
 		if ctx.Err() != nil && code == 0 {
 			code = exitInterrupted

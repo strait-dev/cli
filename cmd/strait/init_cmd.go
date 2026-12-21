@@ -33,7 +33,7 @@ Without --host, a terminal is asked; without a terminal the command exits 3 and 
 The answer lists the files created, updated and skipped. The next step is ` + "`strait dev`" + `.`,
 		Example: "  strait init --host vercel\n  strait init ./my-app --host express --name my-app",
 		Args:    usageArgs(cobra.MaximumNArgs(1)),
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(_ *cobra.Command, args []string) error {
 			chosen, err := state.chooseHost(host)
 			if err != nil {
 				return err

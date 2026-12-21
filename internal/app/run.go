@@ -14,7 +14,11 @@ import (
 	"time"
 )
 
-const groupPollInterval = 50 * time.Millisecond
+const (
+	groupPollInterval = 50 * time.Millisecond
+	// signalBuffer lets a second Ctrl-C arrive without blocking the sender.
+	signalBuffer = 2
+)
 
 // ExitError is a script that ended with an exit code other than zero, or that
 // Run stopped because its context ended.
@@ -54,7 +58,7 @@ func (a App) Run(ctx context.Context, script string, env []string, stdout, stder
 	if err := ctx.Err(); err != nil {
 		return &ExitError{Script: script, Code: 0, Err: err}
 	}
-	cmd := exec.Command(string(a.PackageManager), a.runArgs(script)...) //nolint:gosec // the package manager is one of four known names
+	cmd := exec.CommandContext(context.WithoutCancel(ctx), string(a.PackageManager), a.runArgs(script)...) //nolint:gosec // G204: the package manager is one of four known names
 	cmd.Dir = a.Dir
 	cmd.Env = append(a.inheritedEnv(), env...)
 	cmd.Stdout, cmd.Stderr = stdout, stderr
@@ -71,7 +75,7 @@ func (a App) Exec(ctx context.Context, argv, env []string, stdout, stderr io.Wri
 	if err := ctx.Err(); err != nil {
 		return &ExitError{Script: argv[0], Code: 0, Err: err}
 	}
-	cmd := exec.Command(argv[0], argv[1:]...) //nolint:gosec // running the command the user gave is the point
+	cmd := exec.CommandContext(context.WithoutCancel(ctx), argv[0], argv[1:]...) //nolint:gosec // G204: running the command the user gave is the point
 	cmd.Dir = a.Dir
 	cmd.Env = append(a.inheritedEnv(), env...)
 	cmd.Stdout, cmd.Stderr = stdout, stderr
@@ -84,7 +88,7 @@ func runGroup(ctx context.Context, cmd *exec.Cmd, script, what string, grace tim
 	cmd.Stdin = nil
 	configureGroup(cmd)
 
-	sigs := make(chan os.Signal, 2) //nolint:mnd // a second Ctrl-C must not block the sender
+	sigs := make(chan os.Signal, signalBuffer)
 	signal.Notify(sigs, os.Interrupt, syscall.SIGTERM)
 	defer signal.Stop(sigs)
 
@@ -120,7 +124,11 @@ func (a App) runArgs(script string) []string {
 
 // inheritedEnv is the environment of this process without the DropEnv names.
 func (a App) inheritedEnv() []string {
-	env := os.Environ()
+	environ := a.Environ
+	if environ == nil {
+		environ = os.Environ //nolint:forbidigo // the one place the real environment goes to the script; tests set App.Environ
+	}
+	env := environ()
 	if len(a.DropEnv) == 0 {
 		return env
 	}
@@ -161,8 +169,7 @@ func waitResult(script string, err, cause error) error {
 		}
 		return nil
 	}
-	var ee *exec.ExitError
-	if errors.As(err, &ee) {
+	if ee, ok := errors.AsType[*exec.ExitError](err); ok {
 		out := &ExitError{Script: script, Code: exitCode(ee), Err: err}
 		if cause != nil {
 			out.Err = cause

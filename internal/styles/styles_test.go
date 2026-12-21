@@ -513,7 +513,8 @@ func TestStyleHelpersSanitizeServerInput(t *testing.T) {
 }
 
 func TestForceNoColor(t *testing.T) {
-	// Not parallel -- modifies global state, but init() already called it.
+	t.Parallel()
+	// init() already called ForceNoColor, so this only reads the global.
 	funcs := map[string]string{
 		"Success":      Success("ok"),
 		"Warn":         Warn("watch out"),

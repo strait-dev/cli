@@ -39,7 +39,7 @@ func statePath(dir string) string {
 
 // readState returns fs.ErrNotExist when there is no file.
 func readState(dir string) (state, error) {
-	raw, err := os.ReadFile(statePath(dir)) //nolint:gosec // the path is the state dir of the caller plus a fixed name
+	raw, err := os.ReadFile(statePath(dir))
 	if err != nil {
 		return state{}, err //nolint:wrapcheck // the caller matches fs.ErrNotExist
 	}

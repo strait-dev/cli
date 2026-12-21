@@ -72,3 +72,15 @@ func captureStateOutput(t *testing.T, state *appState, fn func()) string {
 	fn()
 	return buf.String()
 }
+
+// isTrue reports whether a decoded JSON value is the boolean true.
+func isTrue(v any) bool {
+	b, ok := v.(bool)
+	return ok && b
+}
+
+// isFalse reports whether a decoded JSON value is the boolean false.
+func isFalse(v any) bool {
+	b, ok := v.(bool)
+	return ok && !b
+}

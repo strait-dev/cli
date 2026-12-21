@@ -7,6 +7,7 @@ package lower
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 )
@@ -46,7 +47,7 @@ func Lower(doc []byte) ([]byte, error) {
 		return nil, fmt.Errorf("decode OpenAPI document: %w", err)
 	}
 	if _, ok := root["openapi"].(string); !ok {
-		return nil, fmt.Errorf("decode OpenAPI document: no openapi version")
+		return nil, errors.New("decode OpenAPI document: no openapi version")
 	}
 	root["openapi"] = targetVersion
 	walk(root, false)

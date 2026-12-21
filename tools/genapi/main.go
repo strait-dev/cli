@@ -4,9 +4,11 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 
 	"github.com/strait-dev/cli/internal/api/lower"
@@ -16,16 +18,21 @@ const (
 	specPath   = "internal/spec/openapi.json"
 	configPath = "internal/api/gen/cfg.yaml"
 	filePerm   = 0o600
+
+	loweredName = "openapi30.json"
 )
 
 func main() {
-	if err := run(); err != nil {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	err := run(ctx)
+	stop()
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "genapi:", err)
 		os.Exit(1)
 	}
 }
 
-func run() error {
+func run(ctx context.Context) error {
 	doc, err := os.ReadFile(specPath)
 	if err != nil {
 		return fmt.Errorf("read %s: %w", specPath, err)
@@ -39,11 +46,15 @@ func run() error {
 		return fmt.Errorf("make temp dir: %w", err)
 	}
 	defer os.RemoveAll(dir)
-	lowered := filepath.Join(dir, "openapi30.json")
-	if err := os.WriteFile(lowered, out, filePerm); err != nil {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return fmt.Errorf("open temp dir: %w", err)
+	}
+	defer root.Close()
+	if err := root.WriteFile(loweredName, out, filePerm); err != nil {
 		return fmt.Errorf("write lowered document: %w", err)
 	}
-	cmd := exec.Command("go", "tool", "oapi-codegen", "-config", configPath, lowered) //nolint:gosec // fixed arguments
+	cmd := exec.CommandContext(ctx, "go", "tool", "oapi-codegen", "-config", configPath, filepath.Join(root.Name(), loweredName)) //nolint:gosec // fixed arguments
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	if err := cmd.Run(); err != nil {

@@ -14,15 +14,14 @@ func openBrowser(ctx context.Context, rawURL string) error {
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return fmt.Errorf("refusing to open %q: not an http(s) URL", rawURL)
 	}
-	var cmd *exec.Cmd
+	name, args := "xdg-open", []string{u.String()}
 	switch runtime.GOOS {
 	case "darwin":
-		cmd = exec.CommandContext(ctx, "open", u.String())
+		name = "open"
 	case "windows":
-		cmd = exec.CommandContext(ctx, "rundll32", "url.dll,FileProtocolHandler", u.String())
-	default:
-		cmd = exec.CommandContext(ctx, "xdg-open", u.String())
+		name, args = "rundll32", []string{"url.dll,FileProtocolHandler", u.String()}
 	}
+	cmd := exec.CommandContext(ctx, name, args...)
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("open browser: %w", err)
 	}

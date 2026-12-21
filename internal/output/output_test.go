@@ -237,7 +237,7 @@ func TestRenderTable_Columns(t *testing.T) {
 		}
 	}
 	// Header order is preserved.
-	headerLine := strings.SplitN(out, "\n", 2)[0]
+	headerLine, _, _ := strings.Cut(out, "\n")
 	if strings.Index(headerLine, "id") > strings.Index(headerLine, "name") {
 		t.Fatalf("expected id before name in header: %q", headerLine)
 	}

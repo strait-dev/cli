@@ -212,7 +212,7 @@ func TestInitNeverOverwrites(t *testing.T) {
 				}
 			}
 			// The files that were missing are still added.
-			if _, err := os.Stat(filepath.Join(dest, "src/workflows/hello.test.ts")); err != nil {
+			if _, err := os.Stat(filepath.Join(dest, "src", "workflows", "hello.test.ts")); err != nil {
 				t.Errorf("missing file was not added: %v", err)
 			}
 		})

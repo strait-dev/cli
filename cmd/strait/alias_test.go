@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// TestExpandAliasArgs_IgnoresLocalConfig is not parallel: os.Chdir is process-global.
+// TestExpandAliasArgs_IgnoresLocalConfig is not parallel: t.Chdir is process-global.
 func TestExpandAliasArgs_IgnoresLocalConfig(t *testing.T) {
 	// Create a temp dir with a local .strait.yaml containing an alias
 	dir := t.TempDir()
@@ -18,11 +18,7 @@ func TestExpandAliasArgs_IgnoresLocalConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	origDir, _ := os.Getwd()
-	t.Cleanup(func() { _ = os.Chdir(origDir) })
-	if err := os.Chdir(dir); err != nil {
-		t.Fatal(err)
-	}
+	t.Chdir(dir)
 
 	// Without explicit --config, alias expansion should NOT use local config
 	args := expandAliasArgs([]string{"d", "--project", "proj-1"}, "")
@@ -48,7 +44,7 @@ func TestExpandAliasArgs_HonorsExplicitConfig(t *testing.T) {
 	}
 }
 
-// TestAliasSet_AlwaysWritesToHomeConfig is not parallel: os.Chdir is process-global.
+// TestAliasSet_AlwaysWritesToHomeConfig is not parallel: t.Chdir is process-global.
 func TestAliasSet_AlwaysWritesToHomeConfig(t *testing.T) {
 	// Create a temp dir with a local .strait.yaml
 	dir := t.TempDir()
@@ -57,11 +53,7 @@ func TestAliasSet_AlwaysWritesToHomeConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	origDir, _ := os.Getwd()
-	t.Cleanup(func() { _ = os.Chdir(origDir) })
-	if err := os.Chdir(dir); err != nil {
-		t.Fatal(err)
-	}
+	t.Chdir(dir)
 
 	// Set up state pointing to local config (simulating CWD with .strait.yaml)
 	state := &appState{

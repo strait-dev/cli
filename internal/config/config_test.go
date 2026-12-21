@@ -11,38 +11,30 @@ func TestLoad_IsLocal(t *testing.T) {
 
 	tests := []struct {
 		name    string
-		setup   func(t *testing.T) string // returns path override
+		setup   func(t *testing.T) (override, cwd string)
 		isLocal bool
 	}{
 		{
 			name: "home config is not local",
-			setup: func(t *testing.T) string {
+			setup: func(t *testing.T) (string, string) {
 				t.Helper()
-				dir := t.TempDir()
-				p := filepath.Join(dir, "config.yaml")
+				p := filepath.Join(t.TempDir(), "config.yaml")
 				if err := os.WriteFile(p, []byte("server: https://home.example\n"), 0o600); err != nil {
 					t.Fatal(err)
 				}
-				return p
+				return p, ""
 			},
 			isLocal: false,
 		},
 		{
 			name: "cwd config is local",
-			setup: func(t *testing.T) string {
+			setup: func(t *testing.T) (string, string) {
 				t.Helper()
 				dir := t.TempDir()
-				p := filepath.Join(dir, ".strait.yaml")
-				if err := os.WriteFile(p, []byte("server: https://local.example\n"), 0o600); err != nil {
+				if err := os.WriteFile(filepath.Join(dir, ".strait.yaml"), []byte("server: https://local.example\n"), 0o600); err != nil {
 					t.Fatal(err)
 				}
-				// Change to the directory so CWD-based detection kicks in
-				origDir, _ := os.Getwd()
-				t.Cleanup(func() { _ = os.Chdir(origDir) })
-				if err := os.Chdir(dir); err != nil {
-					t.Fatal(err)
-				}
-				return "" // no path override; uses CWD discovery
+				return "", dir // no path override: discovery starts in dir
 			},
 			isLocal: true,
 		},
@@ -50,10 +42,11 @@ func TestLoad_IsLocal(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			override := tt.setup(t)
-			res, err := Load(override)
+			t.Parallel()
+			override, cwd := tt.setup(t)
+			res, err := load(override, cwd)
 			if err != nil {
-				t.Fatalf("Load: %v", err)
+				t.Fatalf("load: %v", err)
 			}
 			if res.IsLocal != tt.isLocal {
 				t.Fatalf("IsLocal = %v, want %v", res.IsLocal, tt.isLocal)

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -70,42 +71,18 @@ type lister struct {
 }
 
 func (l lister) run(ctx context.Context, state *appState, pf *pageFlags) error {
-	var (
-		items   []map[string]any
-		hasMore bool
-		next    string
-	)
-	if pf.all {
-		all, err := api.Collect(api.Pages(ctx, l.fetch), 0)
-		if err != nil {
-			return err
-		}
-		items = all
-	} else {
-		page, err := l.fetch(ctx, pf.cursor)
-		if err != nil {
-			return err
-		}
-		items, hasMore, next = page.Items, page.HasMore, page.NextCursor
-	}
-	if items == nil {
-		items = []map[string]any{}
+	items, hasMore, next, err := l.read(ctx, pf)
+	if err != nil {
+		return err
 	}
 	switch {
 	case state.opts.quiet:
 		return printData(state, items)
 	case useTable(state):
-		rows := items
-		if l.project != nil {
-			rows = make([]map[string]any, len(items))
-			for i, it := range items {
-				rows[i] = l.project(it)
-			}
-		}
 		if hasMore {
 			styles.Fprintln(state.errOut(), styles.Muted("more: --cursor "+next+" (or --all)"))
 		}
-		return printDataColumns(state, rows, l.columns)
+		return printDataColumns(state, l.rows(items), l.columns)
 	}
 	out := map[string]any{"data": items, "has_more": hasMore}
 	if next != "" {
@@ -114,13 +91,43 @@ func (l lister) run(ctx context.Context, state *appState, pf *pageFlags) error {
 	return printData(state, out)
 }
 
+// read fetches the page asked for, or every page with --all.
+func (l lister) read(ctx context.Context, pf *pageFlags) (items []map[string]any, hasMore bool, next string, err error) {
+	if pf.all {
+		items, err = api.Collect(api.Pages(ctx, l.fetch), 0)
+	} else {
+		var page api.Page[map[string]any]
+		page, err = l.fetch(ctx, pf.cursor)
+		items, hasMore, next = page.Items, page.HasMore, page.NextCursor
+	}
+	if err != nil {
+		return nil, false, "", err
+	}
+	if items == nil {
+		items = []map[string]any{}
+	}
+	return items, hasMore, next, nil
+}
+
+// rows are the items as the table shows them: the compact row of each when the lister has one.
+func (l lister) rows(items []map[string]any) []map[string]any {
+	if l.project == nil {
+		return items
+	}
+	rows := make([]map[string]any, len(items))
+	for i, it := range items {
+		rows[i] = l.project(it)
+	}
+	return rows
+}
+
 // useTable reports whether the output is the compact table of a terminal.
 func useTable(state *appState) bool {
 	if state.opts.quiet || !state.stdoutIsTTY() {
 		return false
 	}
 	f := state.opts.outputFormat
-	return f == "" || f == "table" || f == "wide"
+	return f == "" || f == formatTable || f == formatWide
 }
 
 // printOne prints one object: the compact row on a terminal, everything otherwise.
@@ -189,18 +196,18 @@ func (s runSource) Run(ctx context.Context, id string) (*gen.Run, error) {
 }
 
 // runColumns are the columns of a run in a table.
-var runColumns = []string{"id", "kind", "target", "status", "attempt", "created_at"}
+var runColumns = []string{"id", "kind", fieldTarget, fieldStatus, fieldAttempt, fieldCreatedAt}
 
 // projectRun is the compact row of a run: the target as kind:id.
 func projectRun(m map[string]any) map[string]any {
 	row := map[string]any{}
-	for _, k := range []string{"id", "kind", "status", "attempt", "created_at", "finished_at", "failure_reason", "error"} {
+	for _, k := range []string{"id", "kind", fieldStatus, fieldAttempt, fieldCreatedAt, "finished_at", "failure_reason", "error"} {
 		if v, ok := m[k]; ok {
 			row[k] = v
 		}
 	}
-	if t, ok := m["target"].(map[string]any); ok {
-		row["target"] = fmt.Sprintf("%v:%v", t["kind"], t["id"])
+	if t, ok := m[fieldTarget].(map[string]any); ok {
+		row[fieldTarget] = fmt.Sprintf("%v:%v", t["kind"], t["id"])
 	}
 	return row
 }
@@ -245,7 +252,7 @@ func (p *progress) poll(_ context.Context, run *gen.Run) error {
 	}
 	line := map[string]any{"run_id": run.Id, "status": run.Status, "at": time.Now().UTC().Format(time.RFC3339)}
 	if run.Attempt != nil {
-		line["attempt"] = *run.Attempt
+		line[fieldAttempt] = *run.Attempt
 	}
 	raw, err := json.Marshal(line)
 	if err != nil {
@@ -287,10 +294,8 @@ func finishRun(state *appState, run *gen.Run) error {
 
 // oneOf makes a usage error for a flag value that is not in values.
 func oneOf(flag, value string, values ...string) error {
-	for _, v := range values {
-		if v == value {
-			return nil
-		}
+	if slices.Contains(values, value) {
+		return nil
 	}
 	return &api.UsageError{
 		Message: fmt.Sprintf("--%s %q is not one of %s", flag, value, strings.Join(values, ", ")),

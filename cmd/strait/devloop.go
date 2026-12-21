@@ -21,7 +21,7 @@ import (
 // of them from its own local stack and `test` removes all of them, so neither the
 // key of the user nor any other server ever reaches the app of the project.
 const (
-	envAPIKey        = "STRAIT_API_KEY"
+	envAPIKey        = "STRAIT_API_KEY" //nolint:gosec // G101: the name of a variable, not a credential
 	envAPIURL        = "STRAIT_API_URL"
 	envWorkerAddr    = "STRAIT_WORKER_ADDR"
 	envSigningSecret = "STRAIT_SIGNING_SECRET"

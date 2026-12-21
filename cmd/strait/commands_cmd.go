@@ -29,11 +29,12 @@ arguments, flags (type, default, required), whether it needs an API key, and the
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			tree := cmdinfo.Describe(cmd.Root())
 			tree.ExitCodes = api.ExitCodes()
-			if asJSON || state.opts.outputFormat == "json" {
+			if asJSON || state.opts.outputFormat == formatJSON {
 				return output.Render(state.out(), tree, output.Options{Format: "json", Reveal: true})
 			}
 			rows := make([]commandRow, 0, len(tree.Commands))
-			for _, c := range tree.Commands {
+			for i := range tree.Commands {
+				c := &tree.Commands[i]
 				rows = append(rows, commandRow{Path: c.Path, Short: c.Short, NeedsKey: c.NeedsKey})
 			}
 			return printData(state, rows)

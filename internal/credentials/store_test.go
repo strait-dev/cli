@@ -237,8 +237,8 @@ func TestDeleteRemovesFromBoth(t *testing.T) {
 }
 
 type holder struct {
-	Name string
-	Key  credentials.Key
+	Name string          `json:"name"`
+	Key  credentials.Key `json:"key"`
 	priv credentials.Key
 }
 
@@ -256,13 +256,7 @@ func TestKeyNeverPrinted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	outputs := []string{
-		fmt.Sprint(key), fmt.Sprintf("%v", key), fmt.Sprintf("%+v", key), fmt.Sprintf("%#v", key),
-		fmt.Sprintf("%s", key), fmt.Sprintf("%q", key), fmt.Sprintf("%x", key), fmt.Sprintf("%d", key),
-		fmt.Sprintf("%v", &key), fmt.Sprintf("%+v", h), fmt.Sprintf("%#v", h), fmt.Sprintf("%v", []credentials.Key{key}),
-		fmt.Sprintf("%v", map[string]credentials.Key{"k": key}),
-		logBuf.String(), string(jsonOut), string(textOut),
-	}
+	outputs := append(formattings(key, h), logBuf.String(), string(jsonOut), string(textOut))
 	for i, out := range outputs {
 		if strings.Contains(out, rawKey) || strings.Contains(out, "SECRET") {
 			t.Errorf("output %d leaks the key: %s", i, out)
@@ -276,5 +270,17 @@ func TestKeyNeverPrinted(t *testing.T) {
 	}
 	if got := credentials.NewKey("short").String(); got != "****" {
 		t.Fatalf("short mask = %q", got)
+	}
+}
+
+// formattings renders key and h with every formatting verb a caller could reach for.
+//
+//nolint:gocritic // redundantSprint: the test checks every formatting path of Key, not the idiomatic one
+func formattings(key credentials.Key, h holder) []string {
+	return []string{
+		fmt.Sprint(key), fmt.Sprintf("%v", key), fmt.Sprintf("%+v", key), fmt.Sprintf("%#v", key),
+		fmt.Sprintf("%s", key), fmt.Sprintf("%q", key), fmt.Sprintf("%x", key), fmt.Sprintf("%d", key),
+		fmt.Sprintf("%v", &key), fmt.Sprintf("%+v", h), fmt.Sprintf("%#v", h), fmt.Sprintf("%v", []credentials.Key{key}),
+		fmt.Sprintf("%v", map[string]credentials.Key{"k": key}),
 	}
 }

@@ -62,8 +62,7 @@ func (s *Spec) Validate(id string, body []byte) error {
 		return &ValidationError{Operation: id, Message: "the body is not valid JSON: " + err.Error()}
 	}
 	if err := v.schema.Validate(instance); err != nil {
-		var verr *jsonschema.ValidationError
-		if errors.As(err, &verr) {
+		if verr, ok := errors.AsType[*jsonschema.ValidationError](err); ok {
 			field, msg := leaf(verr)
 			return &ValidationError{Operation: id, Field: field, Message: msg}
 		}

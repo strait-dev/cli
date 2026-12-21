@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"strings"
@@ -93,9 +94,7 @@ func runDoc(id, status string, extra map[string]any) map[string]any {
 		"project_id": "proj_1", "status": status, "parent_run_id": nil, "replay_of_run_id": nil,
 		"schedule_id": nil, "triggered_by": "api", "created_at": "2026-12-21T10:00:00Z",
 	}
-	for k, v := range extra {
-		doc[k] = v
-	}
+	maps.Copy(doc, extra)
 	return doc
 }
 
@@ -168,7 +167,7 @@ func TestRunsListPaging(t *testing.T) {
 		r := f.cli(t, "runs", "list", "--status", "failed", "--target-id", "wf_01HX", "--kind", "workflow", "--top-level", "--limit", "2")
 		wantExit(t, r, 0)
 		out := decodeObject(t, r.stdout)
-		if items, _ := out["data"].([]any); len(items) != 2 || out["has_more"] != true || out["next_cursor"] != "c2" {
+		if items, _ := out["data"].([]any); len(items) != 2 || !isTrue(out["has_more"]) || out["next_cursor"] != "c2" {
 			t.Errorf("page = %v", out)
 		}
 		q := f.seen("GET", "/v2/runs")[0].query
@@ -184,7 +183,7 @@ func TestRunsListPaging(t *testing.T) {
 		r := f.cli(t, "runs", "list", "--all")
 		wantExit(t, r, 0)
 		out := decodeObject(t, r.stdout)
-		if items, _ := out["data"].([]any); len(items) != 3 || out["has_more"] != false {
+		if items, _ := out["data"].([]any); len(items) != 3 || !isFalse(out["has_more"]) {
 			t.Errorf("page = %v", out)
 		}
 	})
@@ -412,7 +411,7 @@ func TestEventsSend(t *testing.T) {
 		t.Fatal(err)
 	}
 	payload, _ := body["payload"].(map[string]any)
-	if body["source"] != "orders" || body["key"] != "order-42" || body["dedupe_key"] != "d1" || payload["order_id"] != float64(42) || payload["paid"] != true {
+	if body["source"] != "orders" || body["key"] != "order-42" || body["dedupe_key"] != "d1" || payload["order_id"] != float64(42) || !isTrue(payload["paid"]) {
 		t.Errorf("body = %v", body)
 	}
 	if none := f.cli(t, "events", "send", "-f", "a=1"); none.code != ExitConfigError {
@@ -461,7 +460,7 @@ func TestDeadLetters(t *testing.T) {
 
 	purged := f.cli(t, "dead-letters", "purge", "run_dl", "--yes")
 	wantExit(t, purged, 0)
-	if out := decodeObject(t, purged.stdout); out["ok"] != true || out["run_id"] != "run_dl" {
+	if out := decodeObject(t, purged.stdout); !isTrue(out["ok"]) || out["run_id"] != "run_dl" {
 		t.Errorf("stdout = %s", purged.stdout)
 	}
 }
@@ -518,8 +517,12 @@ func TestApprovals(t *testing.T) {
 func TestOnCallCommandsNeedAKey(t *testing.T) {
 	t.Parallel()
 	for _, args := range [][]string{
-		{"runs", "list"}, {"runs", "get", "run_1"}, {"trigger", "x"}, {"events", "send", "--source", "s"},
-		{"dead-letters", "list"}, {"approvals", "list"},
+		{"runs", "list"},
+		{"runs", "get", "run_1"},
+		{"trigger", "x"},
+		{"events", "send", "--source", "s"},
+		{"dead-letters", "list"},
+		{"approvals", "list"},
 	} {
 		r := runCLIEnv(t, map[string]string{"STRAIT_SERVER": "http://127.0.0.1:1"}, args...)
 		if r.code != ExitAuthError {

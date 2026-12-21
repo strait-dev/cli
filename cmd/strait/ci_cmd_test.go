@@ -77,7 +77,7 @@ func TestSyncCommandCreatedThenUnchanged(t *testing.T) {
 	if err := json.Unmarshal([]byte(r.stdout), &got); err != nil {
 		t.Fatalf("stdout: %v: %q", err, r.stdout)
 	}
-	if got["changed"] != true || got["code_version"] != "abc123" || got["environment"] != "production" {
+	if !isTrue(got["changed"]) || got["code_version"] != "abc123" || got["environment"] != "production" {
 		t.Fatalf("output = %v", got)
 	}
 	if !strings.Contains(r.stderr, "they stay on the server") {

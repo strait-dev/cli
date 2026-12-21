@@ -72,22 +72,20 @@ func (r *devRig) environ(extra []string) []string {
 }
 
 // strait runs the built CLI and returns its stdout, stderr and exit code.
-func (r *devRig) strait(ctx context.Context, dir string, extraEnv []string, args ...string) (string, string, int) {
+func (r *devRig) strait(ctx context.Context, dir string, extraEnv []string, args ...string) (out, errOut string, code int) {
 	cmd := exec.CommandContext(ctx, r.bin, append([]string{"--config", r.cfg}, args...)...)
 	cmd.Dir = dir
 	cmd.Env = r.environ(extraEnv)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	err := cmd.Run()
-	var exit *exec.ExitError
-	switch {
-	case err == nil:
-		return stdout.String(), stderr.String(), 0
-	case errors.As(err, &exit):
+	if exit, ok := errors.AsType[*exec.ExitError](err); ok {
 		return stdout.String(), stderr.String(), exit.ExitCode()
-	default:
+	}
+	if err != nil {
 		return stdout.String(), stderr.String() + err.Error(), -1
 	}
+	return stdout.String(), stderr.String(), 0
 }
 
 // stackKey reads the local key of the stack the way the CLI keeps it: in the credential store (the keychain,
@@ -226,7 +224,7 @@ func TestE2EDevCtrlCDrains(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Minute)
 	defer cancel()
-	cmd := exec.Command(r.bin, "--config", r.cfg, "dev", "--image", r.image) //nolint:gosec // the binary was built by this test
+	cmd := exec.Command(r.bin, "--config", r.cfg, "dev", "--image", r.image)
 	cmd.Dir = project
 	cmd.Env = r.environ(nil)
 	var stderr lockedBuffer

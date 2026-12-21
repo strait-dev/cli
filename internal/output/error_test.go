@@ -19,9 +19,13 @@ func TestErrorsAsJSON(t *testing.T) {
 		tty    bool
 		want   bool
 	}{
-		{"", false, true}, {"", true, false},
-		{"json", true, true}, {"jsonl", true, true}, {"compact", true, true},
-		{"table", false, false}, {"yaml", false, false},
+		{"", false, true},
+		{"", true, false},
+		{"json", true, true},
+		{"jsonl", true, true},
+		{"compact", true, true},
+		{"table", false, false},
+		{"yaml", false, false},
 	}
 	for _, tc := range cases {
 		if got := output.ErrorsAsJSON(tc.format, tc.tty); got != tc.want {

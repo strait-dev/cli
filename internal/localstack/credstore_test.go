@@ -2,9 +2,11 @@ package localstack_test
 
 import (
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -59,11 +61,7 @@ func (k *mapKeyring) Delete(_, user string) error {
 func (k *mapKeyring) names() []string {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	var out []string
-	for name := range k.data {
-		out = append(out, name)
-	}
-	return out
+	return slices.Collect(maps.Keys(k.data))
 }
 
 func TestCredentialSecretsKeepDevJSONFreeOfSecrets(t *testing.T) {

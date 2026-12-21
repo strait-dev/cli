@@ -166,6 +166,16 @@ func Sync(ctx context.Context, srv Server, t Target) (Report, error) {
 		}
 	}
 	req := Request{URL: t.URL, Environment: t.Environment, IdempotencyKey: IdempotencyKey(t.Environment, t.URL, nonce)}
+	resp, err := callWithRetry(ctx, srv, req, t)
+	if err != nil {
+		return Report{}, err
+	}
+	return report(t, resp), nil
+}
+
+// callWithRetry sends req, and sends it again with the same idempotency key
+// while the failure is one of the network and attempts remain.
+func callWithRetry(ctx context.Context, srv Server, req Request, t Target) (Response, error) {
 	attempts, wait := t.Attempts, t.RetryWait
 	if attempts <= 0 {
 		attempts = defaultAttempts
@@ -183,15 +193,15 @@ func Sync(ctx context.Context, srv Server, t Target) (Report, error) {
 		}
 		select {
 		case <-ctx.Done():
-			return Report{}, fmt.Errorf("sync canceled while waiting to retry: %w", ctx.Err())
+			return Response{}, fmt.Errorf("sync canceled while waiting to retry: %w", ctx.Err())
 		case <-time.After(wait):
 		}
 		wait *= 2
 	}
 	if err != nil {
-		return Report{}, explain(err, t)
+		return Response{}, explain(err, t)
 	}
-	return report(t, resp), nil
+	return resp, nil
 }
 
 // IdempotencyKey derives the key of a sync from the environment, the URL and the
@@ -224,8 +234,8 @@ func validate(t Target) error {
 }
 
 func retryable(err error) bool {
-	var apiErr *api.Error
-	if !errors.As(err, &apiErr) {
+	apiErr, ok := errors.AsType[*api.Error](err)
+	if !ok {
 		return false
 	}
 	return apiErr.Code == api.CodeNetwork || apiErr.Code == api.CodeTimeout
@@ -233,8 +243,8 @@ func retryable(err error) bool {
 
 // explain gives a refusal of the server its stable code and the next command to run.
 func explain(err error, t Target) error {
-	var apiErr *api.Error
-	if !errors.As(err, &apiErr) {
+	apiErr, ok := errors.AsType[*api.Error](err)
+	if !ok {
 		return fmt.Errorf("sync %s: %w", t.URL, err)
 	}
 	out := *apiErr

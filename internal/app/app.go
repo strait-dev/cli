@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -71,20 +72,24 @@ type App struct {
 	// Args are passed to the script after its name. npm needs a "--" before them; the
 	// other package managers take them as they are.
 	Args []string
+	// Environ returns the environment the script inherits, before DropEnv. Nil means the
+	// environment of this process.
+	Environ func() []string
 }
 
+// packageJSON reads the keys of npm's package.json, which are camelCase: tagliatelle wants snake case.
 type packageJSON struct {
 	Name                 string            `json:"name"`
-	PackageManager       string            `json:"packageManager"`
+	PackageManager       string            `json:"packageManager"` //nolint:tagliatelle // npm's key
 	Scripts              map[string]string `json:"scripts"`
 	Dependencies         map[string]string `json:"dependencies"`
-	DevDependencies      map[string]string `json:"devDependencies"`
-	OptionalDependencies map[string]string `json:"optionalDependencies"`
+	DevDependencies      map[string]string `json:"devDependencies"`      //nolint:tagliatelle // npm's key
+	OptionalDependencies map[string]string `json:"optionalDependencies"` //nolint:tagliatelle // npm's key
 }
 
 // Detect reads the project in dir. It returns ErrNoPackageJSON when dir has none.
 func Detect(dir string) (App, error) {
-	raw, err := os.ReadFile(filepath.Join(dir, "package.json")) //nolint:gosec // reading the project the user pointed at
+	raw, err := os.ReadFile(filepath.Join(dir, "package.json"))
 	if errors.Is(err, fs.ErrNotExist) {
 		return App{}, fmt.Errorf("%w: %s", ErrNoPackageJSON, dir)
 	}
@@ -141,35 +146,38 @@ var hostSigns = []struct {
 	{HostVercel, []string{"vercel.json", ".vercel"}, []string{"vercel", "@vercel/"}},
 	{HostCloudflare, []string{"wrangler.toml", "wrangler.json", "wrangler.jsonc"}, []string{"wrangler", "@cloudflare/"}},
 	{HostNetlify, []string{"netlify.toml"}, []string{"netlify-cli", "@netlify/"}},
-	{HostLambda, []string{"serverless.yml", "serverless.yaml", "serverless.ts", "samconfig.toml", "sst.config.ts"},
-		[]string{"aws-lambda", "@types/aws-lambda", "serverless", "sst", "@middy/core", "aws-lambda-ric"}},
+	{
+		HostLambda,
+		[]string{"serverless.yml", "serverless.yaml", "serverless.ts", "samconfig.toml", "sst.config.ts"},
+		[]string{"aws-lambda", "@types/aws-lambda", "serverless", "sst", "@middy/core", "aws-lambda-ric"},
+	},
 	{HostExpress, nil, []string{"express"}},
 }
 
 func detectHost(dir string, pkg packageJSON) Host {
 	for _, h := range hostSigns {
-		for _, f := range h.files {
-			if exists(filepath.Join(dir, f)) {
-				return h.host
-			}
+		if slices.ContainsFunc(h.files, func(f string) bool { return exists(filepath.Join(dir, f)) }) {
+			return h.host
 		}
 	}
 	names := make([]string, 0, len(pkg.Dependencies)+len(pkg.DevDependencies)+len(pkg.OptionalDependencies))
 	for _, m := range []map[string]string{pkg.Dependencies, pkg.DevDependencies, pkg.OptionalDependencies} {
-		for name := range m {
-			names = append(names, name)
-		}
+		names = slices.AppendSeq(names, maps.Keys(m))
 	}
 	for _, h := range hostSigns {
-		for _, dep := range h.deps {
-			for _, name := range names {
-				if name == dep || (strings.HasSuffix(dep, "/") && strings.HasPrefix(name, dep)) {
-					return h.host
-				}
-			}
+		if slices.ContainsFunc(h.deps, func(dep string) bool { return dependsOn(names, dep) }) {
+			return h.host
 		}
 	}
 	return HostUnknown
+}
+
+// dependsOn reports whether names has dep. A dep that ends in a slash is a scope, such as "@vercel/", and
+// matches every package under it.
+func dependsOn(names []string, dep string) bool {
+	return slices.ContainsFunc(names, func(name string) bool {
+		return name == dep || (strings.HasSuffix(dep, "/") && strings.HasPrefix(name, dep))
+	})
 }
 
 func exists(path string) bool {

@@ -52,14 +52,15 @@ func project(t *testing.T, scripts map[string]string) app.App {
 
 	bin := t.TempDir()
 	fake := filepath.Join(bin, "npm")
-	if err := os.WriteFile(fake, []byte("#!/bin/sh\nexec sh \"./$2.sh\"\n"), 0o700); err != nil { //nolint:gosec // a test helper must be executable
+	if err := os.WriteFile(fake, []byte("#!/bin/sh\nexec sh \"./$2.sh\"\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	a, err := app.Detect(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The fake is named by its path, so the test needs no PATH of its own and can run in parallel.
+	a.PackageManager = app.PackageManager(fake)
 	return a
 }
 
@@ -75,6 +76,7 @@ func waitFor(t *testing.T, what string, cond func() bool) {
 }
 
 func TestRunCarriesTheExitCode(t *testing.T) {
+	t.Parallel()
 	a := project(t, map[string]string{"ok": "exit 0", "fail": "echo boom >&2; exit 7"})
 	if err := a.Run(t.Context(), "ok", nil, nil, nil); err != nil {
 		t.Fatalf("ok: %v", err)
@@ -91,6 +93,7 @@ func TestRunCarriesTheExitCode(t *testing.T) {
 }
 
 func TestRunPassesEnvAndSeparatesStreams(t *testing.T) {
+	t.Parallel()
 	a := project(t, map[string]string{"show": `echo "out:$STRAIT_API_URL"; echo "err:$STRAIT_API_KEY" >&2`})
 	var out, errb bytes.Buffer
 	err := a.Run(t.Context(), "show", []string{"STRAIT_API_URL=http://127.0.0.1:9", "STRAIT_API_KEY=k"}, &out, &errb)
@@ -103,6 +106,7 @@ func TestRunPassesEnvAndSeparatesStreams(t *testing.T) {
 }
 
 func TestRunUnknownScript(t *testing.T) {
+	t.Parallel()
 	a := project(t, map[string]string{"dev": "exit 0"})
 	err := a.Run(t.Context(), "test", nil, nil, nil)
 	if !errors.Is(err, app.ErrScriptNotFound) || !strings.Contains(err.Error(), "dev") {
@@ -111,6 +115,7 @@ func TestRunUnknownScript(t *testing.T) {
 }
 
 func TestRunCancelStopsTheWholeGroup(t *testing.T) {
+	t.Parallel()
 	a := project(t, map[string]string{"dev": "sleep 300 &\necho $! > child.pid\necho ready\nwait\n"})
 	var out syncBuffer
 	ctx, cancel := context.WithCancel(t.Context())
@@ -145,6 +150,7 @@ func TestRunCancelStopsTheWholeGroup(t *testing.T) {
 }
 
 func TestRunKillsAScriptThatIgnoresSIGTERM(t *testing.T) {
+	t.Parallel()
 	a := project(t, map[string]string{"stubborn": "trap '' TERM\necho ready\nwhile :; do sleep 0.05; done\n"})
 	a.StopGrace = 200 * time.Millisecond
 	var out syncBuffer
@@ -172,7 +178,8 @@ func TestRunKillsAScriptThatIgnoresSIGTERM(t *testing.T) {
 	}
 }
 
-func TestRunForwardsSIGINT(t *testing.T) {
+// TestRunForwardsSIGINT stays serial: it signals the test process, and every Run of a parallel test would forward that signal too.
+func TestRunForwardsSIGINT(t *testing.T) { //nolint:paralleltest // see above
 	a := project(t, map[string]string{"dev": "trap 'exit 42' INT\necho ready\nwhile :; do sleep 0.05; done\n"})
 	var out syncBuffer
 	errc := make(chan error, 1)
