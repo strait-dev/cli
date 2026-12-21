@@ -1,13 +1,9 @@
 package auth
 
 import (
-	"context"
 	"errors"
 	"fmt"
-	"net/http"
-	"net/url"
 	"strings"
-	"time"
 
 	"github.com/zalando/go-keyring"
 )
@@ -59,40 +55,4 @@ func MaskAPIKey(key string) string {
 		return "***"
 	}
 	return "..." + key[len(key)-4:]
-}
-
-func ValidateAPIKey(ctx context.Context, serverURL, apiKey string, timeout time.Duration) error {
-	base := strings.TrimRight(strings.TrimSpace(serverURL), "/")
-	if base == "" {
-		return fmt.Errorf("server URL is required")
-	}
-	parsed, err := url.Parse(base)
-	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") {
-		return fmt.Errorf("server URL must be a valid http(s) URL")
-	}
-	if strings.TrimSpace(apiKey) == "" {
-		return fmt.Errorf("api key is required")
-	}
-
-	client := &http.Client{Timeout: timeout}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, parsed.String()+"/v1/stats", nil)
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Authorization", "Bearer "+apiKey)
-
-	resp, err := client.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-
-	switch resp.StatusCode {
-	case http.StatusOK, http.StatusForbidden:
-		return nil // 200 = full access, 403 = valid key missing stats:read
-	case http.StatusUnauthorized:
-		return fmt.Errorf("api key is invalid or revoked")
-	default:
-		return fmt.Errorf("api key validation failed with status %d", resp.StatusCode)
-	}
 }

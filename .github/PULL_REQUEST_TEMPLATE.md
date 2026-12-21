@@ -19,10 +19,10 @@ Describe the problem and fix in 2-5 bullets:
 ## Scope (select all touched areas)
 
 - [ ] Commands (`cmd/strait/`)
-- [ ] API client (`internal/client/`)
+- [ ] API client (`internal/api/`)
 - [ ] Auth / keyring (`internal/auth/`)
 - [ ] Config / contexts (`internal/config/`)
-- [ ] Types / API contract (`internal/types/`)
+- [ ] API contract (`internal/spec/`, generated `internal/api/gen`)
 - [ ] Output / formatting (`internal/output/`, `internal/styles/`)
 - [ ] Deployment (`internal/deploy/`)
 - [ ] Workflows / DAG (`internal/dag/`)

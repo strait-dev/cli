@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
@@ -66,6 +67,8 @@ func TestAliasSet_AlwaysWritesToHomeConfig(t *testing.T) {
 	state := &appState{
 		opts:       &rootOptions{},
 		configPath: localConfig,
+		stdout:     &bytes.Buffer{},
+		stderr:     &bytes.Buffer{},
 	}
 
 	cmd := newAliasSetCommand(state)
@@ -75,9 +78,7 @@ func TestAliasSet_AlwaysWritesToHomeConfig(t *testing.T) {
 	// loadHomeConfigForWrite will use HomePath() which points to ~/.config/strait/config.yaml
 	// In tests, this may not exist, so the command might error, which is fine -
 	// the important thing is that it does NOT write to the local config.
-	captureCommandOutput(t, func() {
-		_ = cmd.Execute()
-	})
+	_ = cmd.Execute()
 
 	// Read the local config and verify no alias was written there
 	content, err := os.ReadFile(localConfig)

@@ -78,3 +78,25 @@ func (e *Error) exitCode() int {
 	}
 	return ExitGeneralError
 }
+
+// ExitCodeInfo describes one exit code for `strait commands --json` and the guide.
+type ExitCodeInfo struct {
+	Code    int    `json:"code"`
+	Name    string `json:"name"`
+	Meaning string `json:"meaning"`
+}
+
+// ExitCodes lists every exit code of the CLI.
+func ExitCodes() []ExitCodeInfo {
+	return []ExitCodeInfo{
+		{ExitOK, "ok", "the command succeeded"},
+		{ExitGeneralError, "error", "an unexpected or unclassified error"},
+		{ExitPanic, "panic", "the CLI crashed: report it"},
+		{ExitConfigError, "usage", "a wrong flag, argument or configuration, or a CLI older than the server accepts"},
+		{ExitAuthError, "auth", "no key, an invalid key, or a key without the permission (HTTP 401, 403)"},
+		{ExitNotFound, "not_found", "the resource does not exist (HTTP 404, 410)"},
+		{ExitConflict, "conflict", "the state of the resource refuses the operation (HTTP 409)"},
+		{ExitValidation, "validation", "the request is invalid (HTTP 400, 413, 422), or the body does not fit the schema"},
+		{ExitServerError, "server", "the server failed or cannot be reached (HTTP 5xx, 429 after the retries, network)"},
+	}
+}

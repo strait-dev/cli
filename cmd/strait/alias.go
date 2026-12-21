@@ -2,10 +2,10 @@ package main
 
 import (
 	"fmt"
-	"os"
 	"sort"
 	"strings"
 
+	"github.com/strait-dev/cli/internal/api"
 	cliconfig "github.com/strait-dev/cli/internal/config"
 	"github.com/strait-dev/cli/internal/styles"
 
@@ -13,10 +13,7 @@ import (
 )
 
 func newAliasCommand(state *appState) *cobra.Command {
-	cmd := &cobra.Command{
-		Use:   "alias",
-		Short: "Manage command aliases",
-	}
+	cmd := groupCommand("alias", "Manage command aliases")
 
 	cmd.AddCommand(newAliasSetCommand(state))
 	cmd.AddCommand(newAliasListCommand(state))
@@ -44,7 +41,7 @@ func newAliasSetCommand(state *appState) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "set <name> <expansion>",
 		Short: "Set a command alias",
-		Args:  cobra.ExactArgs(2),
+		Args:  usageArgs(cobra.ExactArgs(2)),
 		RunE: func(_ *cobra.Command, args []string) error {
 			cfg, path, err := loadHomeConfigForWrite()
 			if err != nil {
@@ -58,7 +55,7 @@ func newAliasSetCommand(state *appState) *cobra.Command {
 				return err
 			}
 			if isTTYRich(state) {
-				fmt.Fprintln(os.Stderr, styles.Success("Set alias "+styles.Bold.Render(args[0])+" -> "+args[1]))
+				styles.Fprintln(state.errOut(), styles.Success("Set alias "+styles.Bold.Render(args[0])+" -> "+args[1]))
 				return nil
 			}
 			return printData(state, map[string]any{"alias": args[0], "expansion": args[1]})
@@ -85,9 +82,9 @@ func newAliasListCommand(state *appState) *cobra.Command {
 			sort.Strings(keys)
 
 			if isTTYRich(state) {
-				fmt.Fprintln(os.Stderr, styles.SectionHeader("Aliases", len(keys)))
+				styles.Fprintln(state.errOut(), styles.SectionHeader("Aliases", len(keys)))
 				for _, k := range keys {
-					fmt.Fprintf(os.Stderr, "  %s -> %s\n",
+					fmt.Fprintf(state.errOut(), "  %s -> %s\n",
 						styles.Bold.Render(k),
 						styles.MutedStyle.Render(cfg.Aliases[k]),
 					)
@@ -109,24 +106,24 @@ func newAliasDeleteCommand(state *appState) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "delete <name>",
 		Short: "Delete command alias",
-		Args:  cobra.ExactArgs(1),
+		Args:  usageArgs(cobra.ExactArgs(1)),
 		RunE: func(_ *cobra.Command, args []string) error {
 			cfg, path, err := loadHomeConfigForWrite()
 			if err != nil {
 				return err
 			}
 			if cfg.Aliases == nil {
-				return fmt.Errorf("alias %q not found", args[0])
+				return api.Usagef("list them with `strait alias list`", "alias %q not found", args[0])
 			}
 			if _, ok := cfg.Aliases[args[0]]; !ok {
-				return fmt.Errorf("alias %q not found", args[0])
+				return api.Usagef("list them with `strait alias list`", "alias %q not found", args[0])
 			}
 			delete(cfg.Aliases, args[0])
 			if err := cliconfig.Save(path, cfg); err != nil {
 				return err
 			}
 			if isTTYRich(state) {
-				fmt.Fprintln(os.Stderr, styles.Success("Deleted alias "+styles.Bold.Render(args[0])))
+				styles.Fprintln(state.errOut(), styles.Success("Deleted alias "+styles.Bold.Render(args[0])))
 				return nil
 			}
 			return printData(state, map[string]any{"deleted": args[0], "ok": true})

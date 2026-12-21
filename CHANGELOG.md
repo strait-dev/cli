@@ -6,6 +6,16 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### v2 base (breaking)
+
+The CLI now works with a Strait v2 server and needs one. Use CLI 0.1.x with a v1 server.
+
+- Added `strait api list|describe|call` (every operation of the API by operation id, with the body checked against its JSON Schema), `strait commands --json` (every command, flag and exit code as data), and `strait guide` (an embedded guide for coding agents).
+- Added a typed client generated from the server's OpenAPI file, retries of 429 and 503 that honor `Retry-After`, and one error shape: `{"error": {"code", "message", "field", "hint", "request_id"}}` on stdout when stdout is not a terminal.
+- Keys and secrets are redacted from all output (`strait api call --reveal` shows them).
+- Removed every v1 command: `auth`, `jobs`, `runs`, `workflows`, `workflow-runs`, `triggers`, `webhooks`, `event-sources`, `log-drains`, `secrets`, `team`, `projects`, `env`, `analytics`, `billing`, `usage`, `deploy`, `deployments`, `sync` (v1), `endpoint`, `worker`, `dev` (v1), `init` (v1), `migrate`, `tui`, `extension`, `export`, `llms`, `debug`, `upgrade`, and the rest. `strait api call <operation-id>` reaches what they reached. `strait runs`, `trigger`, `login`, `init`, `dev`, `test` and `sync` return in v2 form.
+- Removed `--ci`, `--non-interactive`, `--verbose` and `--api-key`; the CLI never prompts without a terminal, and the key comes from `STRAIT_API_KEY` or the keyring.
+
 ### Orchestration-only refactor (STR-505)
 
 Strait pivoted from a managed-compute platform to **orchestration-only**.

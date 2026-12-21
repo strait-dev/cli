@@ -220,6 +220,14 @@ func (s *Spec) Describe(id string) (Operation, error) {
 	return op, nil
 }
 
+// Has reports whether the file has the operation id. A task command that
+// depends on an operation tests it, so a refresh of the file that drops the
+// operation fails a test instead of a user.
+func (s *Spec) Has(id string) bool {
+	_, ok := s.byID[id]
+	return ok
+}
+
 // Raw returns the document as it was read.
 func (s *Spec) Raw() []byte { return s.raw }
 

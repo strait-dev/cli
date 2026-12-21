@@ -1,68 +1,121 @@
 package main
 
 import (
-	"bufio"
-	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
-	"os/exec"
-	"runtime"
-	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
-	"github.com/strait-dev/cli/internal/client"
+	"golang.org/x/term"
+
+	"github.com/strait-dev/cli/internal/api"
+	"github.com/strait-dev/cli/internal/cmdinfo"
 	cliconfig "github.com/strait-dev/cli/internal/config"
-	"github.com/strait-dev/cli/internal/validate"
 )
 
-var stdoutIsTTYFunc = func() bool {
-	fi, err := os.Stdout.Stat() // printdata-ok: TTY detection on the actual fd, not a writer
+// out returns the writer for machine-readable output.
+func (s *appState) out() io.Writer {
+	if s.stdout == nil {
+		return os.Stdout // printdata-ok: this method is the official accessor for stdout
+	}
+	return s.stdout
+}
+
+// errOut returns the writer for styled text and diagnostics.
+func (s *appState) errOut() io.Writer {
+	if s.stderr == nil {
+		return os.Stderr
+	}
+	return s.stderr
+}
+
+// in returns the reader for `--input -`.
+func (s *appState) in() io.Reader {
+	if s.stdin == nil {
+		return os.Stdin
+	}
+	return s.stdin
+}
+
+// stdoutIsTTY reports whether machine output goes to a terminal.
+func (s *appState) stdoutIsTTY() bool {
+	if s.ttyFn != nil {
+		return s.ttyFn()
+	}
+	f, ok := s.out().(*os.File)
+	if !ok {
+		return false
+	}
+	return fileIsTerminal(f)
+}
+
+func stdinIsTerminal() bool {
+	return term.IsTerminal(int(os.Stdin.Fd()))
+}
+
+func fileIsTerminal(f *os.File) bool {
+	fi, err := f.Stat()
 	if err != nil {
 		return false
 	}
 	return (fi.Mode() & os.ModeCharDevice) != 0
 }
 
-// mustMarkFlagRequired panics if MarkFlagRequired returns an error — which
-// only happens when the flag name doesn't exist on the command. That is a
-// programmer error caught at command construction (i.e. process startup),
-// not a user-facing condition. Panicking guarantees we don't ship a binary
-// where a "required" flag is silently optional because of a typo.
+// secrets are the exact values the output must never print.
+func (s *appState) secrets() []string {
+	if s.opts == nil || s.opts.apiKey == "" {
+		return nil
+	}
+	return []string{s.opts.apiKey}
+}
+
+// isTTYRich reports whether styled text may be used: stdout is a terminal and
+// no machine format was asked for.
+func isTTYRich(state *appState) bool {
+	if !state.stdoutIsTTY() {
+		return false
+	}
+	f := state.opts.outputFormat
+	return f == "" || f == "table"
+}
+
+// usageArgs makes an argument check of cobra answer with a usage error, which
+// exits 3 with a hint, instead of a bare error.
+func usageArgs(check cobra.PositionalArgs) cobra.PositionalArgs {
+	return func(cmd *cobra.Command, args []string) error {
+		if err := check(cmd, args); err != nil {
+			return &api.UsageError{Message: err.Error(), Hint: "run `" + cmd.CommandPath() + " --help`, or `strait commands --json`"}
+		}
+		return nil
+	}
+}
+
+// groupCommand makes a command that only holds subcommands: it prints its help
+// when run alone and refuses an unknown subcommand with a usage error.
+func groupCommand(use, short string) *cobra.Command {
+	return &cobra.Command{
+		Use:   use,
+		Short: short,
+		Args:  usageArgs(cobra.NoArgs),
+		RunE:  func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
+	}
+}
+
+// needsKey marks cmd, and its subcommands, as calling the API with a key. It is
+// what `strait commands --json` reports as needs_key.
+func needsKey(cmd *cobra.Command) *cobra.Command {
+	return cmdinfo.NeedsKey(cmd)
+}
+
+// mustMarkFlagRequired panics if MarkFlagRequired returns an error, which only
+// happens when the flag name does not exist on the command. That is a
+// programmer error caught at command construction.
 func mustMarkFlagRequired(cmd *cobra.Command, name string) {
 	if err := cmd.MarkFlagRequired(name); err != nil {
 		panic(fmt.Sprintf("strait: MarkFlagRequired(%q) on %q: %v", name, cmd.Use, err))
 	}
-}
-
-// idOrSlugLong returns a standardized Long: docstring for resource command
-// groups whose sub-commands accept either a UUID or a slug as the identifier
-// argument. Slugs require an active project context; UUIDs do not.
-func idOrSlugLong(resource, shortDesc string) string {
-	return fmt.Sprintf(`%s
-
-Sub-commands that take an identifier argument accept either:
-  - The %s UUID (resolved directly), or
-  - The %s slug (resolved within the active project — set via
-    --project, STRAIT_PROJECT_ID, or 'strait use <project>')`, shortDesc, resource, resource)
-}
-
-// debugTransport wraps an http.RoundTripper and logs method, URL, status, and
-// latency to stderr for each request. It is activated by --debug.
-type debugTransport struct {
-	next http.RoundTripper
-}
-
-func (d *debugTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	start := time.Now()
-	resp, err := d.next.RoundTrip(req)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "debug: %s %s → error: %v (%s)\n", req.Method, req.URL, err, time.Since(start).Round(time.Millisecond))
-		return resp, err
-	}
-	fmt.Fprintf(os.Stderr, "debug: %s %s → %d (%s)\n", req.Method, req.URL, resp.StatusCode, time.Since(start).Round(time.Millisecond))
-	return resp, err
 }
 
 func loadConfigForWrite(state *appState) (*cliconfig.File, string, error) {
@@ -91,143 +144,80 @@ func loadConfigForWrite(state *appState) (*cliconfig.File, string, error) {
 	return loaded.Data, loaded.Path, nil
 }
 
-func stdoutIsTTY() bool {
-	return stdoutIsTTYFunc()
-}
+// userAgent is what the CLI sends as User-Agent.
+func userAgent() string { return "strait-cli/" + version }
 
-// isTTYRich returns true when styled/rich output should be used.
-// False when an explicit machine-readable format is requested (json, yaml, csv, etc.)
-// or when stdout is not a TTY (piped).
-func isTTYRich(state *appState) bool {
-	if !stdoutIsTTY() {
-		return false
+// newAPIClient builds the client of the resolved context. It fails with
+// api.MissingKey when there is no key, so a command that needs one exits 4.
+func (s *appState) newAPIClient() (*api.Client, error) {
+	if s.opts.apiKey == "" {
+		return nil, api.MissingKey()
 	}
-	f := state.opts.outputFormat
-	return f == "" || f == "table"
+	return s.buildClient(s.opts.apiKey)
 }
 
-func newAPIClient(state *appState) (*client.Client, error) {
-	c, err := client.New(state.opts.serverURL, state.opts.apiKey, state.opts.timeout)
+// newAPIClientNoKey builds a client for the calls that need no key.
+func (s *appState) newAPIClientNoKey() (*api.Client, error) {
+	return s.buildClient("")
+}
+
+func (s *appState) buildClient(key string) (*api.Client, error) {
+	httpClient := &http.Client{Timeout: s.opts.timeout}
+	if s.opts.debug {
+		httpClient.Transport = &debugTransport{next: http.DefaultTransport, w: s.errOut()}
+	}
+	c, err := api.New(api.Options{
+		BaseURL:    s.opts.serverURL,
+		Key:        key,
+		ProjectID:  s.opts.projectID,
+		HTTPClient: httpClient,
+		UserAgent:  userAgent(),
+	})
 	if err != nil {
-		return nil, err
-	}
-	if state.opts.debug {
-		c.SetTransport(&debugTransport{next: http.DefaultTransport})
+		return nil, fmt.Errorf("build API client: %w", err)
 	}
 	return c, nil
 }
 
-// requireConfirmation checks CI/non-interactive mode and prompts interactively if needed.
-// Pass yes=true when the user provided --yes flag.
+// debugTransport logs method, path, status and latency to stderr. It never logs
+// a header or a body, so it cannot print a key.
+type debugTransport struct {
+	next http.RoundTripper
+	w    io.Writer
+}
+
+func (d *debugTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	start := time.Now()
+	resp, err := d.next.RoundTrip(req)
+	if err != nil {
+		fmt.Fprintf(d.w, "debug: %s %s -> error: %v (%s)\n", req.Method, req.URL.Path, err, time.Since(start).Round(time.Millisecond))
+		return resp, err
+	}
+	fmt.Fprintf(d.w, "debug: %s %s -> %d (%s)\n", req.Method, req.URL.Path, resp.StatusCode, time.Since(start).Round(time.Millisecond))
+	return resp, err
+}
+
+// requireConfirmation never prompts without a terminal. With --yes it passes; on
+// a terminal it asks; anywhere else it fails with a usage error that names --yes.
 func requireConfirmation(state *appState, msg string, yes bool) error {
 	if yes {
 		return nil
 	}
-	if state.opts.nonInteractive || state.opts.ciMode {
-		return fmt.Errorf("interactive prompt blocked in non-interactive mode; use --yes to confirm")
+	if !state.stdoutIsTTY() || !stdinIsTerminal() {
+		return api.Usagef("add --yes to confirm: "+msg, "this command changes or deletes data and needs --yes when there is no terminal")
 	}
-	if !stdoutIsTTY() {
-		return fmt.Errorf("non-interactive terminal detected; use --yes to confirm")
+	fmt.Fprintf(state.errOut(), "%s [y/N]: ", msg)
+	var answer string
+	if _, err := fmt.Fscanln(state.in(), &answer); err != nil && answer == "" {
+		return api.Usagef("add --yes to confirm", "no answer was read")
 	}
-	fmt.Fprintf(os.Stderr, "%s [y/N]: ", msg)
-	reader := bufio.NewReader(os.Stdin)
-	answer, err := reader.ReadString('\n')
-	if err != nil {
-		return fmt.Errorf("failed to read confirmation: %w", err)
-	}
-	answer = strings.TrimSpace(strings.ToLower(answer))
-	if answer != "y" && answer != "yes" {
-		return fmt.Errorf("operation cancelled")
+	if answer != "y" && answer != "Y" && answer != "yes" {
+		return api.Usagef("", "operation canceled")
 	}
 	return nil
 }
 
-// resolveJobIdentifier accepts either a UUID or a slug and returns the
-// canonical identifier the API expects (UUIDs pass through; slugs are
-// resolved against the active project).
-func resolveJobIdentifier(ctx context.Context, cli *client.Client, state *appState, idOrSlug string) (string, error) {
-	if err := validate.SlugOrID(idOrSlug); err != nil {
-		return "", fmt.Errorf("invalid job identifier: %w", err)
-	}
-	if validate.IsUUID(idOrSlug) {
-		return idOrSlug, nil
-	}
-	_, err := cli.GetJob(ctx, idOrSlug)
-	if err == nil {
-		return idOrSlug, nil
-	}
-	if !client.IsNotFound(err) {
-		return "", fmt.Errorf("resolving job %q: %w", idOrSlug, err)
-	}
-
-	projectID := state.opts.projectID
-	if projectID == "" {
-		return "", fmt.Errorf("project is required to resolve slug %q", idOrSlug)
-	}
-
-	jobs, lerr := cli.ListJobs(ctx, projectID)
-	if lerr != nil {
-		return "", fmt.Errorf("resolving job %q: %w", idOrSlug, lerr)
-	}
-	for _, job := range jobs {
-		if job.Slug == idOrSlug {
-			return job.ID, nil
-		}
-	}
-
-	return "", fmt.Errorf("job %q not found", idOrSlug)
-}
-
-// parsePerfPeriodHours converts a human-friendly period string to hours for
-// the analytics performance API.
-func parsePerfPeriodHours(raw string) (int, error) {
-	switch strings.TrimSpace(strings.ToLower(raw)) {
-	case "", "24h":
-		return 24, nil
-	case "72h":
-		return 72, nil
-	case "7d":
-		return 24 * 7, nil
-	case "30d":
-		return 24 * 30, nil
-	case "90d":
-		return 24 * 90, nil
-	default:
-		return 0, fmt.Errorf("invalid --period %q: use one of 24h, 72h, 7d, 30d, 90d", raw)
-	}
-}
-
-// openBrowserFunc is a package-level indirection so tests can stub the
-// browser-open behavior without spawning real processes.
-var openBrowserFunc = openBrowser
-
-func openBrowser(url string) error {
-	var cmd *exec.Cmd
-	switch runtime.GOOS {
-	case "darwin":
-		cmd = exec.Command("open", url) //nolint:gosec // URL is derived from configured server URL
-	case "linux":
-		cmd = exec.Command("xdg-open", url) //nolint:gosec // URL is derived from configured server URL
-	case "windows":
-		cmd = exec.Command("cmd", "/c", "start", url) //nolint:gosec // URL is derived from configured server URL
-	default:
-		return fmt.Errorf("unsupported platform for browser open; visit: %s", url)
-	}
-	if err := cmd.Start(); err != nil {
-		return err
-	}
-	go func() {
-		defer func() {
-			if r := recover(); r != nil {
-				_ = r // swallow panic from detached browser process
-			}
-		}()
-		_ = cmd.Wait()
-	}()
-	return nil
-}
-
-// requireProjectID resolves the project ID from the flag value or appState default.
+// requireProjectID resolves the project id from a flag value or the context.
 func requireProjectID(state *appState, flagValue string) (string, error) {
 	if flagValue != "" {
 		return flagValue, nil
@@ -235,29 +225,5 @@ func requireProjectID(state *appState, flagValue string) (string, error) {
 	if state.opts.projectID != "" {
 		return state.opts.projectID, nil
 	}
-	return "", fmt.Errorf("project ID is required (use --project)")
-}
-
-// Curated table columns for raw (json.RawMessage) list payloads that share the
-// core resource shapes. They mirror the columns of the typed list commands so
-// table output is consistent. Missing fields degrade to empty cells; non-table
-// formats are unaffected.
-var (
-	jobTableColumns      = []string{"id", "slug", "name", "enabled", "cron", "source_type"}
-	runTableColumns      = []string{"id", "job_id", "status", "attempt", "triggered_by", "created_at"}
-	workflowTableColumns = []string{"id", "slug", "name", "version", "created_at"}
-)
-
-// requireOrgID resolves the organization ID from the --org flag, falling back
-// to the resolved config/env value (STRAIT_ORG, config "org", or the active
-// context's "org"). Org-scoped commands (billing, some usage views) use it so
-// the org need only be set once rather than passed on every invocation.
-func requireOrgID(state *appState, flagValue string) (string, error) {
-	if flagValue != "" {
-		return flagValue, nil
-	}
-	if state.resolved.OrgID != "" {
-		return state.resolved.OrgID, nil
-	}
-	return "", fmt.Errorf("organization ID is required (use --org or set STRAIT_ORG)")
+	return "", api.Usagef("pass --project <id>, or set STRAIT_PROJECT, or `strait context create <name> --project <id>`", "project id is required")
 }
