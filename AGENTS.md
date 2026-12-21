@@ -60,6 +60,7 @@ Update these in the same pull request:
 ```bash
 make check     # go vet, golangci-lint with --build-tags e2e, go test -race
 make e2e       # e2e/ against Docker and a v2 server built from source (minutes)
+make release-smoke VERSION=x.y.z   # after a release: checksums, and each binary this machine can run
 ```
 
 A change is done when `make check` passes, `make e2e` passes if the change touches `dev`, `login` or
