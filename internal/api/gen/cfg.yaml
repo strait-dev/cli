@@ -1,0 +1,8 @@
+package: gen
+output: internal/api/gen/api.gen.go
+generate:
+  models: true
+  client: true
+output-options:
+  skip-prune: true
+  resolve-type-name-collisions: true
