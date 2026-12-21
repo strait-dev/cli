@@ -25,6 +25,10 @@ const (
 	maxTokenBytes = 4096
 	// defaultContextName names the context a login creates when none exists.
 	defaultContextName = "default"
+	// envTestInteractiveLogin is set to "1" by the end-to-end test of `strait login` only, which runs
+	// the built binary without a terminal. It makes the device flow run as if there were one. It is not
+	// a setting: it is not in the help, the guide or the commands description.
+	envTestInteractiveLogin = "STRAIT_INTERNAL_TEST_INTERACTIVE_LOGIN"
 )
 
 // loginOutput is what `strait login` prints. It never holds the key.
@@ -100,8 +104,9 @@ func (s *appState) loginDevice(cmd *cobra.Command) error {
 	if getenv == nil {
 		getenv = func(string) string { return "" }
 	}
+	interactive := login.Interactive(getenv, stdin, stdout) || getenv(envTestInteractiveLogin) == "1"
 	res, err := login.Run(cmd.Context(), login.NewHTTP(s.opts.serverURL, s.httpClient()), login.Options{
-		Interactive:  login.Interactive(getenv, stdin, stdout),
+		Interactive:  interactive,
 		DashboardURL: login.DashboardURL(s.opts.serverURL),
 		Out:          s.errOut(),
 		OpenBrowser:  s.env.OpenBrowser,

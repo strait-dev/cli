@@ -58,6 +58,29 @@ func (a App) Run(ctx context.Context, script string, env []string, stdout, stder
 	cmd.Dir = a.Dir
 	cmd.Env = append(a.inheritedEnv(), env...)
 	cmd.Stdout, cmd.Stderr = stdout, stderr
+	return runGroup(ctx, cmd, script, string(a.PackageManager)+" run "+script, a.stopGrace())
+}
+
+// Exec runs any command, not a script, in Dir and in its own process group, with the same signal and
+// stop behavior as Run. argv[0] is looked up on PATH. The environment is the one of this process without
+// the DropEnv names, plus env. A command that exits non-zero gives an *ExitError whose Script is argv[0].
+func (a App) Exec(ctx context.Context, argv, env []string, stdout, stderr io.Writer) error {
+	if len(argv) == 0 {
+		return errors.New("no command to run")
+	}
+	if err := ctx.Err(); err != nil {
+		return &ExitError{Script: argv[0], Code: 0, Err: err}
+	}
+	cmd := exec.Command(argv[0], argv[1:]...) //nolint:gosec // running the command the user gave is the point
+	cmd.Dir = a.Dir
+	cmd.Env = append(a.inheritedEnv(), env...)
+	cmd.Stdout, cmd.Stderr = stdout, stderr
+	return runGroup(ctx, cmd, argv[0], argv[0], a.stopGrace())
+}
+
+// runGroup starts cmd in a process group of its own and waits for it. SIGINT and SIGTERM sent to this
+// process are forwarded to the group; when ctx ends the group gets SIGTERM and, after grace, a kill.
+func runGroup(ctx context.Context, cmd *exec.Cmd, script, what string, grace time.Duration) error {
 	cmd.Stdin = nil
 	configureGroup(cmd)
 
@@ -66,7 +89,7 @@ func (a App) Run(ctx context.Context, script string, env []string, stdout, stder
 	defer signal.Stop(sigs)
 
 	if err := cmd.Start(); err != nil {
-		return fmt.Errorf("start %s run %s: %w", a.PackageManager, script, err)
+		return fmt.Errorf("start %s: %w", what, err)
 	}
 	done := make(chan error, 1)
 	go func() { done <- cmd.Wait() }()
@@ -76,7 +99,7 @@ func (a App) Run(ctx context.Context, script string, env []string, stdout, stder
 		case sig := <-sigs:
 			signalGroup(cmd, sig)
 		case <-ctx.Done():
-			return a.stop(cmd, done, script, ctx.Err())
+			return stopGroup(cmd, done, script, ctx.Err(), grace)
 		case err := <-done:
 			return waitResult(script, err, nil)
 		}
@@ -107,10 +130,10 @@ func (a App) inheritedEnv() []string {
 	})
 }
 
-// stop ends the group: SIGTERM, then a kill after the grace period, and waits for the process.
-func (a App) stop(cmd *exec.Cmd, done <-chan error, script string, cause error) error {
+// stopGroup ends the group: SIGTERM, then a kill after the grace period, and waits for the process.
+func stopGroup(cmd *exec.Cmd, done <-chan error, script string, cause error, graceFor time.Duration) error {
 	terminateGroup(cmd)
-	grace := time.NewTimer(a.stopGrace())
+	grace := time.NewTimer(graceFor)
 	defer grace.Stop()
 	var waitErr error
 	select {

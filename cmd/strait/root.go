@@ -62,6 +62,7 @@ type appState struct {
 func newRootCommand(args []string, stdout, stderr io.Writer, env environment) (*cobra.Command, *appState) {
 	opts := &rootOptions{}
 	state := &appState{opts: opts, stdout: stdout, stderr: stderr, env: env}
+	state.dev.Stack.Secrets = env.DevSecrets
 
 	cmd := &cobra.Command{
 		Use:   "strait",

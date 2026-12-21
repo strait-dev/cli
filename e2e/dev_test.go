@@ -15,6 +15,9 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/strait-dev/cli/internal/credentials"
+	"github.com/strait-dev/cli/internal/localstack"
 )
 
 const (
@@ -27,6 +30,8 @@ const (
 type devRig struct {
 	bin   string
 	state string
+	// home is XDG_CONFIG_HOME of the CLI: the credential file lives under it when there is no keychain.
+	home  string
 	cfg   string
 	image string
 }
@@ -47,7 +52,10 @@ func newDevRig(t *testing.T) *devRig {
 	bin := filepath.Join(t.TempDir(), "strait")
 	run(ctx, t, root, "go", "build", "-o", bin, "./cmd/strait")
 
-	r := &devRig{bin: bin, state: filepath.Join(t.TempDir(), "state-home"), cfg: filepath.Join(t.TempDir(), "config.yaml"), image: image}
+	r := &devRig{
+		bin: bin, state: filepath.Join(t.TempDir(), "state-home"), home: filepath.Join(t.TempDir(), "config-home"),
+		cfg: filepath.Join(t.TempDir(), "config.yaml"), image: image,
+	}
 	t.Cleanup(func() {
 		// A failed test must not leave the stack behind.
 		c, cancel := context.WithTimeout(context.Background(), devStopWait)
@@ -58,7 +66,8 @@ func newDevRig(t *testing.T) *devRig {
 }
 
 func (r *devRig) environ(extra []string) []string {
-	env := []string{"XDG_STATE_HOME=" + r.state, "STRAIT_DEV_IMAGE=" + r.image}
+	// CI is cleared and the key of the machine removed: the CLI under test starts from nothing.
+	env := []string{"XDG_STATE_HOME=" + r.state, "XDG_CONFIG_HOME=" + r.home, "STRAIT_DEV_IMAGE=" + r.image, "CI=false", "STRAIT_API_KEY="}
 	return append(append(os.Environ(), env...), extra...)
 }
 
@@ -81,21 +90,28 @@ func (r *devRig) strait(ctx context.Context, dir string, extraEnv []string, args
 	}
 }
 
-// stackKey reads the local key of the stack from the state file, as an agent
-// with access to the folder could.
+// stackKey reads the local key of the stack the way the CLI keeps it: in the credential store (the keychain,
+// else the 0600 file under XDG_CONFIG_HOME), never in dev.json. It also checks dev.json holds none.
 func (r *devRig) stackKey(t *testing.T) string {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join(r.state, "strait", "dev.json"))
+	stateDir := filepath.Join(r.state, "strait")
+	raw, err := os.ReadFile(filepath.Join(stateDir, "dev.json"))
 	if err != nil {
 		t.Fatalf("read the state: %v", err)
 	}
-	var st struct {
-		Key string `json:"key"`
+	store := localstack.NewCredentialSecrets(credentials.Options{ConfigDir: r.home})
+	stack, err := localstack.Load(stateDir, localstack.WithSecretStore(store))
+	if err != nil {
+		t.Fatalf("load the stack: %v", err)
 	}
-	if err := json.Unmarshal(raw, &st); err != nil || st.Key == "" {
-		t.Fatalf("the state file has no key: %v", err)
+	key := stack.Key.Reveal()
+	if key == "" {
+		t.Fatal("the credential store has no key for the stack")
 	}
-	return st.Key
+	if strings.Contains(string(raw), key) || strings.Contains(string(raw), stack.SigningSecret.Reveal()) {
+		t.Fatalf("dev.json holds a secret: %s", raw)
+	}
+	return key
 }
 
 type devStatus struct {
@@ -129,7 +145,7 @@ func TestE2EDevRunCompletes(t *testing.T) {
 
 	upCtx, upCancel := context.WithTimeout(ctx, devReadyWait)
 	defer upCancel()
-	out, errOut, code := r.strait(upCtx, "", nil, "dev", "--detach", "--image", r.image)
+	out, errOut, code := r.strait(upCtx, "", nil, "dev", "--detach", "--no-app", "--image", r.image)
 	if code != 0 {
 		t.Fatalf("dev --detach exit %d\nstdout: %s\nstderr: %s", code, out, errOut)
 	}
@@ -159,6 +175,20 @@ func TestE2EDevRunCompletes(t *testing.T) {
 	if !json.Valid([]byte(out)) {
 		t.Fatalf("get-me answer is not JSON: %s", out)
 	}
+
+	t.Run("exec gives a command the stack environment and keeps the key out of the output", func(t *testing.T) {
+		check := `test "$STRAIT_API_KEY" = "` + key + `" && test -n "$STRAIT_API_URL" && test -n "$STRAIT_WORKER_ADDR" && test -n "$STRAIT_SIGNING_SECRET"`
+		if out, errOut, code := r.strait(ctx, t.TempDir(), nil, "dev", "exec", "--", "sh", "-c", check); code != 0 {
+			t.Fatalf("exec exit %d: %s%s", code, out, errOut)
+		}
+		out, errOut, code := r.strait(ctx, t.TempDir(), nil, "dev", "exec", "--", "sh", "-c", `echo "$STRAIT_API_KEY"; exit 5`)
+		if code != 5 {
+			t.Fatalf("exec exit %d, want the command's 5", code)
+		}
+		if strings.Contains(out+errOut, key) {
+			t.Error("dev exec printed the key")
+		}
+	})
 
 	t.Run("workflow run through the app", func(t *testing.T) {
 		if os.Getenv(straitTSPackageEnv) == "" {
