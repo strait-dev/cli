@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"sync"
+	"time"
 
 	"github.com/strait-dev/cli/internal/api"
 	"github.com/strait-dev/cli/internal/app"
@@ -44,6 +45,10 @@ type devEnv struct {
 	Dir string
 	// RunScript runs a package.json script. Nil runs it with the package manager.
 	RunScript scriptRunner
+	// AppSettle is how long `dev --detach` waits to see the app end at once. Zero means 300ms.
+	AppSettle time.Duration
+	// AppGrace is how long `dev stop` waits after SIGTERM before it kills the app. Zero means app.DefaultStopGrace.
+	AppGrace time.Duration
 }
 
 func (d devEnv) projectDir() (string, error) {
@@ -64,25 +69,6 @@ func (d devEnv) run(ctx context.Context, a app.App, script string, env []string,
 	return a.Run(ctx, script, env, stdout, stderr)
 }
 
-// exitError ends the CLI with a given exit code. Err, when set, is printed as the
-// error of the command; a nil Err prints nothing, for a script whose own output
-// already said what went wrong.
-type exitError struct {
-	Code int
-	Err  error
-}
-
-// Error implements error.
-func (e *exitError) Error() string {
-	if e.Err != nil {
-		return e.Err.Error()
-	}
-	return fmt.Sprintf("exit code %d", e.Code)
-}
-
-// Unwrap returns the printed error.
-func (e *exitError) Unwrap() error { return e.Err }
-
 // devError gives an error of the local stack its code, message and hint as the
 // error of the CLI. Other errors pass through. A stack that is not running is a
 // not found (5) and one that already runs is a conflict (6).
@@ -98,7 +84,7 @@ func devError(err error) error {
 	case localstack.CodeAlreadyRunning:
 		code = api.ExitConflict
 	}
-	return &exitError{Code: code, Err: &api.Error{Code: le.Code, Message: le.Error(), Hint: le.Hint}}
+	return &api.ExitError{Code: code, Err: &api.Error{Code: le.Code, Message: le.Error(), Hint: le.Hint}}
 }
 
 // asMap turns a value into a generic JSON object, so every output format renders

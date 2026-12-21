@@ -69,7 +69,7 @@ type Options struct {
 	Logs io.Writer
 	// Runner runs docker. Nil means ExecRunner{}.
 	Runner Runner
-	// Seeder makes the first project and key. Nil means SeedCommand, then SeedInternalRoutes.
+	// Seeder makes the first project and key. Nil means DefaultSeeder.
 	Seeder Seeder
 	// Secrets keeps the local key and signing secret away from dev.json. Nil puts them in
 	// dev.json, which is mode 0600 in a folder of mode 0700.
@@ -148,7 +148,7 @@ func Start(ctx context.Context, opts Options) (*Stack, error) {
 	}
 	seeder := opts.Seeder
 	if seeder == nil {
-		seeder = defaultSeeder()
+		seeder = DefaultSeeder()
 	}
 	if err := s.bringUp(ctx, logs, sec, seeder, cmp.Or(opts.ReadyTimeout, DefaultReadyTimeout)); err != nil {
 		cleanCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cleanupTimeout)
@@ -189,6 +189,14 @@ func newStack(opts Options) (*Stack, error) {
 	}, nil
 }
 
+// ResolveStateDir returns dir, or the default state folder when dir is empty: the folder of dev.json.
+func ResolveStateDir(dir string) (string, error) {
+	if dir != "" {
+		return dir, nil
+	}
+	return defaultStateDir()
+}
+
 func defaultStateDir() (string, error) {
 	if x := os.Getenv("XDG_STATE_HOME"); x != "" {
 		return filepath.Join(x, stateDirName), nil
@@ -199,6 +207,9 @@ func defaultStateDir() (string, error) {
 	}
 	return filepath.Join(home, ".local", "state", stateDirName), nil
 }
+
+// StateDir is the folder of dev.json. The CLI keeps the files of the app it started there too.
+func (s *Stack) StateDir() string { return s.stateDir }
 
 // Names of the resources.
 func (s *Stack) network() string  { return s.Name }

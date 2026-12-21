@@ -280,7 +280,7 @@ func finishRun(state *appState, run *gen.Run) error {
 		msg += ": " + *run.Error
 	}
 	return &api.ExitError{
-		Code: ExitRunFailed, Message: msg,
+		Code: ExitRunFailed, Message: msg, Printed: true,
 		Hint: "read why with `strait runs steps " + run.Id + "` and `strait runs logs " + run.Id + "`, then `strait runs replay " + run.Id + " --from start`",
 	}
 }

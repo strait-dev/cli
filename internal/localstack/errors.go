@@ -17,6 +17,7 @@ const (
 	CodeSeedFailed       = "dev_seed_failed"
 	CodeStartFailed      = "dev_start_failed"
 	CodeStopFailed       = "dev_stop_failed"
+	CodeNoSecrets        = "dev_secrets_missing"
 )
 
 // Error is a failure of the local stack with a stable code and a hint that

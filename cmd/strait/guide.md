@@ -14,7 +14,7 @@ is live.
 
 ## The loop
 
-Run these in order (`init`, `dev --detach`, run the app, `trigger --wait`, `runs steps`, `test`). Each step has a command; `strait <command> --help` and `strait commands --json` give
+Run these in order (`init`, `dev --detach`, `trigger --wait`, `runs steps`, `dev logs --app`, `dev stop`, `test`). Each step has a command; `strait <command> --help` and `strait commands --json` give
 its exact flags. A command that your build does not have yet is missing from `strait commands --json`: that
 list is the truth about this binary.
 
@@ -22,13 +22,25 @@ list is the truth about this binary.
    nothing is stored.
 2. `strait init --host <vercel|cloudflare|express|lambda|netlify>` writes a TypeScript project with one
    workflow, one test and the scripts. It also writes an `AGENTS.md` section and a skill file.
-3. `strait dev` starts the local stack (a Strait server, Postgres and Redis in Docker), runs the `dev` script
-   of the project with the stack's settings in its environment, and streams the app's output; Ctrl-C drains
-   and removes the stack. An agent cannot hold a foreground process, so it uses `strait dev --detach`: it
-   starts the stack only and prints its status as JSON (`api_url`, `worker_addr`, `project_id`), then you run
-   the app yourself. `strait dev status`, `strait dev logs [--follow]` and `strait dev stop` manage it. Until
-   the server publishes an image, pass `--image <ref>` or set `STRAIT_DEV_IMAGE`. `dev` needs no key: it uses
-   the key of its own local server and never reads or sends the one you signed in with.
+3. Run the stack and your app locally. An agent cannot hold a foreground process, so use
+   `strait dev --detach`: it starts the local stack (a Strait server, Postgres and Redis in Docker) AND the
+   `dev` script of the project in the background, with the stack's own settings (`STRAIT_API_URL`,
+   `STRAIT_API_KEY`, `STRAIT_WORKER_ADDR`, `STRAIT_SIGNING_SECRET`) in the app's environment, and prints
+   JSON: the stack (`api_url`, `worker_addr`, `project_id`) and the app (`app.running`, `app.pid`,
+   `app.exit_code` once it ended). Then:
+   - `strait trigger hello --wait` runs a workflow on the local stack and returns the final run;
+   - `strait runs steps <run-id>` shows each step;
+   - `strait dev status` shows the stack and the app again; `strait dev logs [--follow] [--app|--server]`
+     shows both logs by default (lines prefixed `[app]` and `[server]`), with keys and secrets removed;
+   - `strait dev stop` stops the app first, then the stack.
+   If you run your own app, or a one-off script, start the stack alone with `strait dev --detach --no-app`
+   and run `strait dev exec -- npm run dev` (or `strait dev exec -- node script.js`): `exec` runs any command
+   with the four settings above added to its environment, passes its output through with secrets removed, and
+   exits with its code. Neither the key nor the signing secret is ever printed by the CLI: they reach only the
+   child's environment, and they are stored in the OS keychain (else a 0600 file), never in `dev.json`.
+   A person at a terminal runs `strait dev`: stack and app in the foreground, Ctrl-C drains and removes both.
+   Until the server publishes an image, pass `--image <ref>` or set `STRAIT_DEV_IMAGE`. `dev` needs no key:
+   it uses the key of its own local server and never reads or sends the one you signed in with.
 4. `strait trigger <workflow-or-job> --input '{...}' --wait` starts a run and returns the final run.
 5. `strait runs list --status failed`, `strait runs get <run-id>`, `strait runs steps <run-id>` and
    `strait runs logs <run-id>` show what happened. `strait runs replay <run-id> --from start` runs it again.

@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 
 	"github.com/strait-dev/cli/internal/spec"
@@ -36,34 +37,59 @@ const (
 	ExitWaitTimeout = 10
 )
 
-// ExitError ends the command with an exit code and prints only Message and Hint on stderr: the command
-// already wrote its answer to stdout, so no JSON error follows it. It is for a failing run, whose final
-// state is the answer and not an error of the CLI.
+// ExitError ends the command with an exit code the command chose. It is the one error type for that:
+// a failing run (exit 9), a wait that ran out (10), a script whose own exit code is the CLI's, and a
+// local stack that failed. What it prints depends on its fields:
+//
+//   - Printed set: the command already wrote its answer to stdout, so only Message and Hint go to stderr
+//     as one line, never a JSON error. It is for a failing run, whose final state is the answer.
+//   - Err set (and Printed not): Err is printed as the error of the command, with its own code, message
+//     and hint, and Code is the exit code.
+//   - Neither Message nor Err: nothing is printed, for a script whose own output already said what failed.
 type ExitError struct {
 	// Code is the exit code.
 	Code int
-	// Message says why, in one line.
+	// Message says why, in one line. Empty with Err set means Err's message.
 	Message string
 	// Hint names the next command to run.
 	Hint string
+	// Err is the error to print as the error of the command, and the cause for errors.Is and As.
+	Err error
+	// Printed is true when the command already printed its answer on stdout.
+	Printed bool
 }
 
 // Error implements error.
-func (e *ExitError) Error() string { return e.Message }
+func (e *ExitError) Error() string {
+	switch {
+	case e.Message != "":
+		return e.Message
+	case e.Err != nil:
+		return e.Err.Error()
+	}
+	return fmt.Sprintf("exit code %d", e.Code)
+}
+
+// Unwrap returns the printed error.
+func (e *ExitError) Unwrap() error { return e.Err }
+
+// Silent reports whether the command printed everything it had to say: there is no message and no
+// error left to print.
+func (e *ExitError) Silent() bool { return e.Message == "" && e.Err == nil }
 
 // ExitCode is the exit code of the CLI for err. It is 0 for nil.
 func ExitCode(err error) int {
 	if err == nil {
 		return ExitOK
 	}
+	if exit, ok := errors.AsType[*ExitError](err); ok {
+		return exit.Code
+	}
 	if _, ok := errors.AsType[*spec.ValidationError](err); ok {
 		return ExitValidation
 	}
 	if _, ok := errors.AsType[*UsageError](err); ok {
 		return ExitConfigError
-	}
-	if exit, ok := errors.AsType[*ExitError](err); ok {
-		return exit.Code
 	}
 	if apiErr, ok := errors.AsType[*Error](err); ok {
 		return apiErr.exitCode()

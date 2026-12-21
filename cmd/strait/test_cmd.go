@@ -73,7 +73,7 @@ func (s *appState) runTest(ctx context.Context, extra []string) error {
 			code = exitInterrupted
 		}
 		// The script's own output said what failed: print no error of ours.
-		return &exitError{Code: code}
+		return &api.ExitError{Code: code}
 	}
 	return &api.Error{
 		Code:    "test_not_run",

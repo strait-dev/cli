@@ -9,7 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -56,47 +56,98 @@ type Seeder interface {
 	Seed(ctx context.Context, t SeedTarget) (Seed, error)
 }
 
-// SeedCommand runs `strait seed-dev` in the server container. The server
-// refuses it unless the database is empty and STRAIT_ENV is development.
+// SeedDevOutput is the whole contract of `strait seed-dev`, the command the server session plans
+// (it refuses to run unless the database is empty and STRAIT_ENV is development). It is the one place
+// this package says what the command must print, and ParseSeedDevOutput is the one place that reads it.
 //
-// Its output is read as a JSON object with "api_key" (or "key") and
-// "project_id", or else as text holding one strait_ key.
+// Standard output is exactly one JSON object and nothing else:
+//
+//	{"project_id": "<id of the local project>", "api_key": "strait_<secret>"}
+//
+// Both fields are required and the key must start with "strait_". Other fields are ignored, so the server
+// may add some. Anything else, such as text, a key under another name, or output after the object, is a
+// CodeSeedFailed error: the adapter does not guess. Standard error is for people and is never read.
+type SeedDevOutput struct {
+	ProjectID string `json:"project_id"`
+	APIKey    string `json:"api_key"`
+}
+
+const seedKeyPrefix = "strait_"
+
+// seedCommandExists says whether the server image has `strait seed-dev`. It does not yet (server plan Q7),
+// so DefaultSeeder uses the internal routes only. Flip it, and nothing else, when the command ships and
+// prints SeedDevOutput; SeedCommand then runs first and falls back to the routes only when the image
+// lacks the command.
+const seedCommandExists = false
+
+// DefaultSeeder is the Seeder Start uses when Options.Seeder is nil: the internal routes, until the
+// server has `strait seed-dev`.
+func DefaultSeeder() Seeder {
+	if seedCommandExists {
+		return SeedFirstOf(SeedCommand{}, SeedInternalRoutes{})
+	}
+	return SeedInternalRoutes{}
+}
+
+// SeedCommand runs `strait seed-dev` in the server container and reads its output as SeedDevOutput.
+// An image without the command gives ErrSeedUnsupported, so SeedFirstOf can move on; any other failure,
+// such as a refusal because the database is not empty, is final.
 type SeedCommand struct{}
 
-var keyPattern = regexp.MustCompile(`\bstrait_[A-Za-z0-9_-]{16,}\b`)
+// seedUnsupportedMarkers are what a command line tool prints when it has no such command.
+var seedUnsupportedMarkers = []string{"unknown command", "unknown subcommand", "no such command", "invalid command", "executable file not found"}
+
+// Exit codes of a shell that could not run the command at all.
+const (
+	exitNotExecutable = 126
+	exitNotFound      = 127
+)
 
 // Seed implements Seeder.
 func (SeedCommand) Seed(ctx context.Context, t SeedTarget) (Seed, error) {
 	out, err := t.Runner.Run(ctx, Command{Args: []string{"exec", t.Server, "strait", "seed-dev"}})
 	if err != nil {
 		var ce *CommandError
-		if errors.As(err, &ce) && strings.Contains(strings.ToLower(ce.Stderr), "unknown command") {
+		if errors.As(err, &ce) && seedCommandMissing(ce) {
 			return Seed{}, fmt.Errorf("seed-dev: %w", ErrSeedUnsupported)
 		}
 		return Seed{}, &Error{Code: CodeSeedFailed, Message: "strait seed-dev failed", Hint: "run `strait dev logs`, then `strait dev stop` and start again", Err: err}
 	}
-	return parseSeedOutput(out)
+	return ParseSeedDevOutput(out)
 }
 
-func parseSeedOutput(out []byte) (Seed, error) {
-	var parsed struct {
-		APIKey    string `json:"api_key"`
-		Key       string `json:"key"`
-		ProjectID string `json:"project_id"`
+func seedCommandMissing(ce *CommandError) bool {
+	if ce.ExitCode == exitNotExecutable || ce.ExitCode == exitNotFound {
+		return true
 	}
-	if err := json.Unmarshal(bytes.TrimSpace(out), &parsed); err == nil {
-		key := parsed.APIKey
-		if key == "" {
-			key = parsed.Key
+	low := strings.ToLower(ce.Stderr)
+	return slices.ContainsFunc(seedUnsupportedMarkers, func(m string) bool { return strings.Contains(low, m) })
+}
+
+// ParseSeedDevOutput reads the output of `strait seed-dev` as SeedDevOutput. See that type for the contract.
+func ParseSeedDevOutput(out []byte) (Seed, error) {
+	bad := func(why string) (Seed, error) {
+		return Seed{}, &Error{
+			Code:    CodeSeedFailed,
+			Message: "strait seed-dev printed output the CLI cannot read: " + why,
+			Hint:    "the server and this CLI disagree on `strait seed-dev`: upgrade the CLI, or run `strait dev logs`, then `strait dev stop` and start again",
 		}
-		if key != "" {
-			return Seed{ProjectID: parsed.ProjectID, Key: NewSecret(key)}, nil
-		}
 	}
-	if m := keyPattern.Find(out); m != nil {
-		return Seed{Key: NewSecret(string(m))}, nil
+	dec := json.NewDecoder(bytes.NewReader(bytes.TrimSpace(out)))
+	var parsed SeedDevOutput
+	if err := dec.Decode(&parsed); err != nil {
+		return bad("it is not one JSON object")
 	}
-	return Seed{}, &Error{Code: CodeSeedFailed, Message: "strait seed-dev printed no API key", Hint: "run `strait dev logs`, then `strait dev stop` and start again"}
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
+		return bad("there is output after the JSON object")
+	}
+	switch {
+	case parsed.ProjectID == "":
+		return bad("project_id is missing")
+	case !strings.HasPrefix(parsed.APIKey, seedKeyPrefix) || len(parsed.APIKey) == len(seedKeyPrefix):
+		return bad("api_key is missing or is not a strait_ key")
+	}
+	return Seed{ProjectID: parsed.ProjectID, Key: NewSecret(parsed.APIKey)}, nil
 }
 
 // SeedInternalRoutes makes the organization member, the project and the key
@@ -157,11 +208,6 @@ func (c seederChain) Seed(ctx context.Context, t SeedTarget) (Seed, error) {
 		unsupported = errors.Join(unsupported, err)
 	}
 	return Seed{}, fmt.Errorf("no seeder worked: %w", unsupported)
-}
-
-// defaultSeeder prefers the server's own seed command and falls back to the internal routes.
-func defaultSeeder() Seeder {
-	return SeedFirstOf(SeedCommand{}, SeedInternalRoutes{})
 }
 
 type internalClient struct {

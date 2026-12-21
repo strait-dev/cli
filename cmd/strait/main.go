@@ -13,6 +13,7 @@ import (
 
 	"github.com/strait-dev/cli/internal/api"
 	"github.com/strait-dev/cli/internal/credentials"
+	"github.com/strait-dev/cli/internal/localstack"
 	"github.com/strait-dev/cli/internal/output"
 	"github.com/strait-dev/cli/internal/styles"
 )
@@ -48,6 +49,9 @@ type environment struct {
 	Terminal func() (stdin, stdout bool)
 	// Sleep waits between polls of the device code. Nil uses a timer.
 	Sleep func(ctx context.Context, d time.Duration) error
+	// DevSecrets keeps the key and signing secret of the local stack of `strait dev`, apart from the
+	// key of a login. Nil keeps them in dev.json.
+	DevSecrets localstack.SecretStore
 }
 
 func osEnvironment() environment {
@@ -55,6 +59,7 @@ func osEnvironment() environment {
 		Getenv:      os.Getenv,
 		Credentials: credentials.New(credentials.Options{Getenv: os.Getenv}),
 		OpenBrowser: openBrowser,
+		DevSecrets:  localstack.NewCredentialSecrets(credentials.Options{Getenv: os.Getenv, Warn: os.Stderr}),
 	}
 }
 
@@ -77,27 +82,26 @@ func runWith(ctx context.Context, args []string, stdout, stderr io.Writer, env e
 // terminal, or with --format json) or as one styled line on stderr, and returns
 // the exit code for it.
 func reportError(state *appState, err error, args []string, stdout, stderr io.Writer) int {
-	var exit *api.ExitError
-	if errors.As(err, &exit) {
-		// The command already printed its answer on stdout; the reason is one line on stderr.
-		body := output.ErrorBody{Code: "run_failed", Message: exit.Message, Hint: exit.Hint}
-		styles.Fprintln(stderr, output.ErrorLine(body))
-		return api.ExitCode(err)
-	}
 	// cobra's own check of a required flag is a plain error: it is a wrong command line, exit 3.
 	if strings.HasPrefix(err.Error(), "required flag(s)") {
 		err = &api.UsageError{Message: err.Error(), Hint: "run `strait commands --json` for the flags of every command"}
 	}
 	code := api.ExitCode(err)
 	shaped := api.As(err)
-	var chosen *exitError
-	if errors.As(err, &chosen) {
-		// The command chose its exit code: a script's own, or one for a local stack.
-		code = chosen.Code
-		if chosen.Err == nil {
+	var exit *api.ExitError
+	if errors.As(err, &exit) {
+		switch {
+		case exit.Silent():
+			// The command's own output already said what went wrong.
 			return code
+		case exit.Printed:
+			// The command already printed its answer on stdout; the reason is one line on stderr.
+			body := output.ErrorBody{Code: "run_failed", Message: exit.Error(), Hint: exit.Hint}
+			styles.Fprintln(stderr, output.ErrorLine(body))
+			return code
+		case exit.Err == nil:
+			shaped = &api.Error{Code: api.CodeInternal, Message: exit.Message, Hint: exit.Hint}
 		}
-		shaped = api.As(chosen.Err)
 	}
 	format := state.opts.outputFormat
 	if format == "" {
