@@ -1,0 +1,63 @@
+---
+title: "runs"
+description: "Find, read, watch, cancel and replay runs"
+---
+
+Run ids look like `run_01H...`. Pass them as they are.
+
+## runs list
+
+```bash
+strait runs list [--status s]... [--kind k] [--target-id id] [--top-level] [--limit n] [--cursor c] [--all]
+```
+
+Newest first. Answers `{"data", "has_more", "next_cursor"}`.
+
+| Flag | Meaning |
+|---|---|
+| `--status` | scheduled, queued, running, waiting, paused, completed, failed, timed_out, expired, canceled, dead_letter; repeat for several |
+| `--kind` | job, pipeline or workflow |
+| `--target-id` | only runs of this job, pipeline or workflow id |
+| `--top-level` | only runs that no other run started |
+| `--limit` | items per page (50) |
+| `--cursor` | continue after this `next_cursor` |
+| `--all` | follow `next_cursor` and print every item |
+
+## runs get, steps
+
+```bash
+strait runs get <run-id>
+strait runs steps <run-id> [--limit n] [--cursor c] [--all]
+```
+
+`get` prints status, target, payload, result and error. `steps` lists each step with its status, attempt and error.
+
+## runs logs
+
+```bash
+strait runs logs <run-id> [--follow] [--level l] [--interval 2s] [--timeout d] [--limit n] [--cursor c] [--all]
+```
+
+Prints log lines and events. `--follow` reads until the run ends, one JSON object per line. `--timeout` stops after that long and exits 10.
+
+## runs watch
+
+```bash
+strait runs watch <run-id> [--until-done] [--interval 2s] [--timeout d]
+```
+
+Without `--until-done`, prints each status change as one JSON object per line and exits 0 at the end. With `--until-done`, prints only the final run. Exit 0 for `completed`, 9 for `failed`, `dead_letter`, `timed_out`, `canceled` or `expired`, and 10 when `--timeout` ran out and the run is still going (error code `wait_timeout`).
+
+## runs cancel
+
+```bash
+strait runs cancel <run-id> [--reason r]
+```
+
+## runs replay
+
+```bash
+strait runs replay <run-id> [--from start|unfinished|step] [--step step_ref]
+```
+
+Runs an ended run again, with the same input, as a new run. `start` runs everything again, `unfinished` keeps the steps that completed, `step` starts from `--step`.

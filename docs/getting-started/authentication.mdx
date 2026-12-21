@@ -1,0 +1,58 @@
+---
+title: "Authentication"
+description: "Sign in, API keys, where keys are stored, and contexts"
+---
+
+## Browser login
+
+```bash
+strait login
+```
+
+`login` runs the device flow: it prints a code and a URL, opens the browser and waits until you approve. It needs a terminal. Without one (a script, `CI=true`) it exits 4 and opens no browser.
+
+## Keys for CI and agents
+
+Set the key in the environment. Nothing is stored and it wins over anything stored.
+
+```bash
+export STRAIT_API_KEY=...
+```
+
+To store a key instead, read it from stdin. The CLI checks it with `GET /v2/me` and never prints it.
+
+```bash
+printf '%s' "$KEY" | strait login --with-token
+```
+
+## Where a key is stored
+
+Order of lookup: `STRAIT_API_KEY`, the OS keychain, then a credentials file of mode 0600 named `strait/credentials` in your user config folder (`~/.config` on Linux, `~/Library/Application Support` on macOS), in a folder of mode 0700. The file is used when there is no keychain, such as in a container. A credentials file that others can read is refused with the code `credentials_file_mode`; the hint says to run `chmod 600`.
+
+## Who am I
+
+```bash
+strait whoami
+```
+
+Prints the kind of key (`user`, `oidc_machine` or `internal`), the id, the project, the environment, the role and the permissions. It also says where the key comes from: `env`, `config`, `keychain` or `file`. The key itself is never printed.
+
+## Sign out
+
+```bash
+strait logout
+```
+
+Removes the stored key of the context. It succeeds when there is none. It cannot unset `STRAIT_API_KEY` and says so when that is set.
+
+## Contexts
+
+A context is a server, a project and a format under a name.
+
+```bash
+strait context create staging --server https://api.staging.example --project proj_01
+strait context use staging
+strait login --context staging
+```
+
+See [context](/cli-reference/context) and [Configuration](/guides/configuration).

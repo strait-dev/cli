@@ -1,0 +1,13 @@
+---
+title: "alias"
+description: "Short names for commands you type often"
+---
+
+```bash
+strait alias set failed "runs list --status failed"
+strait alias list
+strait alias delete failed
+strait failed
+```
+
+`set <name> <expansion>` stores the alias in the home config file (`~/.config/strait/config.yaml`). `list` prints them. `delete <name>` removes one.

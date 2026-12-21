@@ -1,0 +1,27 @@
+---
+title: "trigger"
+description: "Start a run of a workflow or a job, and optionally wait"
+---
+
+```bash
+strait trigger <workflow-or-job> [--input json | --input-file f | -f k=v] [--env e] [--idempotency-key K] [--wait [--timeout 10m] [--interval 2s]]
+```
+
+An id starting with `wf_` is a workflow and `job_` a job. A slug is looked up in workflows, then jobs. A slug that matches both is a usage error (exit 3) that lists them: trigger by id, or narrow with `--env`.
+
+| Flag | Meaning |
+|---|---|
+| `--input` | the payload as JSON, or `-` for stdin |
+| `--input-file` | the payload from a JSON file, or `-` for stdin |
+| `-f, --field` | a payload field as `name=value`; a value is JSON when it parses, else a string; a dotted name nests; repeatable |
+| `--env` | only look for the slug in this environment (slug or id) |
+| `--idempotency-key` | send `Idempotency-Key`, so a repeat returns the first run |
+| `--wait` | wait for the run to end and print it, with its `result` |
+| `--timeout` | stop waiting after this long and exit 10 |
+| `--interval` | time between two reads of the run (2s) |
+
+With `--wait` the exit code follows [runs watch](/cli-reference/runs): 0, 9 or 10.
+
+```bash
+strait trigger hello --input '{"name":"Ada"}' --wait --timeout 5m
+```

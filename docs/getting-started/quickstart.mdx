@@ -1,0 +1,58 @@
+---
+title: "Quickstart"
+description: "From sign in to a synced deploy in five minutes"
+---
+
+You need the CLI ([install](/getting-started/installation)), Node.js for the scaffolded project, and Docker for the local stack.
+
+<Steps>
+  <Step title="Sign in">
+    ```bash
+    strait login
+    ```
+    A browser opens and you approve the code shown in the terminal. In CI and in agents, set `STRAIT_API_KEY` instead and nothing is stored. Check who you are with `strait whoami`.
+  </Step>
+  <Step title="Scaffold a project">
+    ```bash
+    strait init --host vercel
+    ```
+    Hosts: `cloudflare`, `express`, `lambda`, `netlify`, `vercel`. This writes one workflow, one test, the `dev` and `test` scripts, an `AGENTS.md` section and a skill file. It never overwrites a file.
+  </Step>
+  <Step title="Run the stack and your app locally">
+    ```bash
+    strait dev --detach
+    ```
+    This starts a local Strait server, Postgres and Redis in Docker, and the `dev` script of your project, in the background. It prints the status as JSON. Until the server publishes an image, add `--image <ref>` or set `STRAIT_DEV_IMAGE`.
+  </Step>
+  <Step title="Trigger a run and wait for it">
+    ```bash
+    strait trigger hello --wait
+    strait runs steps <run-id>
+    ```
+    `--wait` prints the final run, with its `result`. `runs steps` shows each step.
+  </Step>
+  <Step title="Stop the stack">
+    ```bash
+    strait dev logs --app
+    strait dev stop
+    ```
+  </Step>
+  <Step title="Sync after your host deploys">
+    ```bash
+    strait sync --url https://app.example.com/api/strait --env production
+    ```
+    Strait calls your live endpoint and registers the code version and the workflows. Run it on every deploy: the same code answers `"changed": false` and exit 0.
+    <Note>
+    The server route for sync is still a proposal. Until it ships, `strait sync` fails with the error code `sync_not_supported` and exit 8.
+    </Note>
+  </Step>
+  <Step title="Apply the configuration bundle">
+    ```bash
+    strait diff
+    strait apply --env production --yes
+    ```
+    The bundle holds schedules, environments and subscriptions. `diff` shows what `apply` would create, update or skip.
+  </Step>
+</Steps>
+
+Next: [use the CLI with an agent](/guides/agents), or read the [CI guide](/guides/ci-cd).

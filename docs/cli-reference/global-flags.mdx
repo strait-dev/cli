@@ -1,0 +1,19 @@
+---
+title: "Global flags"
+description: "Flags that every command accepts"
+---
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--config` | | config file path |
+| `--context` | | context name override |
+| `--debug` | false | print HTTP method, path and status of each request to stderr |
+| `-o, --format` | | output format (see [output formats](/cli-reference/output-formats)); default json when stdout is not a terminal |
+| `--no-color` | false | disable color output |
+| `--no-headers` | false | omit headers for table output |
+| `--output-jsonpath` | | jsonpath for `--format jsonpath` |
+| `--output-template` | | go template for `--format go-template` |
+| `--project` | | project id, sent as `X-Project-Id` |
+| `-q, --quiet` | false | print only ids, one per line |
+| `--server` | | server URL (default: the context's, else `http://localhost:8080`) |
+| `--timeout` | 30s | API request timeout |

@@ -1,0 +1,43 @@
+---
+title: "Installation"
+description: "Install the strait CLI with Homebrew, go install or a release binary"
+---
+
+## Homebrew (macOS and Linux)
+
+```bash
+brew install strait-dev/tap/strait
+```
+
+## Go
+
+Needs Go 1.27 or newer.
+
+```bash
+go install github.com/strait-dev/cli/cmd/strait@latest
+```
+
+## Release binaries
+
+Download a binary for darwin, linux or windows from [GitHub Releases](https://github.com/strait-dev/cli/releases) and put it on your `PATH`.
+
+## Check the install
+
+```bash
+strait version
+strait version --check-server
+```
+
+`--check-server` reads the `/health` of your server and says whether this CLI is new enough for it. An exit code of 3 with the error code `upgrade_required` means you must upgrade the CLI.
+
+<Warning>
+CLI 0.2.0 needs a Strait v2 server. If a call to `/v2/me` answers 404, the server is v1: install CLI 0.1.x instead.
+</Warning>
+
+## Shell completion
+
+```bash
+strait completion zsh > "${fpath[1]}/_strait"
+```
+
+Supported shells: `bash`, `zsh`, `fish`, `powershell`. See [completion](/cli-reference/completion).

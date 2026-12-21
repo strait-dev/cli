@@ -1,0 +1,40 @@
+---
+title: "Configuration"
+description: "Environment variables, config files, contexts and precedence"
+---
+
+Precedence, highest first: flags, environment, the active context, the config file.
+
+## Environment
+
+| Variable | Meaning |
+|---|---|
+| `STRAIT_API_KEY` | The API key. Wins over anything stored. |
+| `STRAIT_SERVER` | The server URL. |
+| `STRAIT_PROJECT` | The project id, sent as `X-Project-Id`. |
+| `STRAIT_ORG` | The organization id. |
+| `STRAIT_FORMAT` | The default output format. |
+| `STRAIT_CONTEXT` | The context to use. |
+| `STRAIT_DEV_IMAGE` | The server image for `strait dev`. |
+| `NO_COLOR` | Disables color. |
+
+The default server is `http://localhost:8080`.
+
+## Config files
+
+The CLI reads `.strait.yaml` in the current folder first, else `~/.config/strait/config.yaml`. `strait config path` prints the one in use and `strait config edit` opens it. Keys of the config file: `server`, `api_key`, `project`, `org`, `format`, `aliases`, `active_context`, `contexts`. Prefer `strait login` over `api_key` in a file.
+
+## Contexts
+
+```bash
+strait context create staging --server https://api.staging.example --project proj_01
+strait context use staging
+strait context list
+strait context current
+```
+
+`--context` and `--project` override per command.
+
+## Where keys live
+
+`STRAIT_API_KEY`, then the OS keychain, then a 0600 credentials file. See [Authentication](/getting-started/authentication).

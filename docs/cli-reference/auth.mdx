@@ -1,0 +1,38 @@
+---
+title: "login, logout, whoami"
+description: "Sign in, sign out and see who the key is"
+---
+
+## login
+
+```bash
+strait login [--with-token] [--context name] [--server url]
+```
+
+Signs in to the server of the context and stores an API key for it, in the OS keychain, or in a file of mode 0600 when there is no keychain. Without a flag it runs the device flow: it prints a code and a URL, opens the browser and waits until you approve. It needs a terminal; without one it exits 4 and opens no browser.
+
+| Flag | Meaning |
+|---|---|
+| `--with-token` | read the API key from stdin, check it with `GET /v2/me`, and store it |
+
+The context is `--context`, else the active one, else `default`. `STRAIT_API_KEY` always wins over a stored key. The key is never printed.
+
+```bash
+printf '%s' "$KEY" | strait login --with-token
+```
+
+## logout
+
+```bash
+strait logout [--context name]
+```
+
+Removes the key of the context from the OS keychain and from the credentials file. It succeeds when there is no key. It cannot unset `STRAIT_API_KEY`.
+
+## whoami
+
+```bash
+strait whoami
+```
+
+Calls `GET /v2/me` and prints the kind of key (`user`, `oidc_machine` or `internal`), the id, the project and the environment, the role and the permissions, and where the key comes from (`env`, `config`, `keychain` or `file`).

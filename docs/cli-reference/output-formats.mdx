@@ -1,0 +1,19 @@
+---
+title: "Output formats"
+description: "JSON on stdout for machines, styled text on stderr for people"
+---
+
+Machine output goes to stdout. Styled text goes to stderr. When stdout is not a terminal, or with `--format json`, every command prints JSON.
+
+Formats: `table`, `json`, `jsonl`, `compact`, `yaml`, `csv`, `go-template`, `jsonpath`.
+
+```bash
+strait runs list --format table
+strait runs list --format jsonpath --output-jsonpath '$.data[*].id'
+strait runs list --format go-template --output-template '{{range .data}}{{.id}}{{"\n"}}{{end}}'
+strait runs list --quiet
+```
+
+A list answers `{"data": [...], "has_more": bool, "next_cursor": "..."}`. Pass `--cursor` or `--all`.
+
+Keys and secrets are redacted from all output. `strait api call --reveal` prints them: use it only for the one answer that creates a key.

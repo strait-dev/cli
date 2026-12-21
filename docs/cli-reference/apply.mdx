@@ -1,0 +1,17 @@
+---
+title: "apply"
+description: "Apply the project's configuration bundle"
+---
+
+```bash
+strait apply [bundle-file] [--env e] [--yes]
+```
+
+Checks the bundle as [diff](/cli-reference/diff) does, prints the diff, then applies exactly that diff. It sends the checksum of the check, and the server refuses with 409 if the project or the bundle changed since. Nothing is deleted. The bundle is applied all or none. An apply that would change nothing writes nothing.
+
+| Flag | Meaning |
+|---|---|
+| `--env` | the environment you mean, such as `production`; it is named in the output (the bundle API is project-wide) |
+| `--yes` | apply without asking; required when there is no terminal (exit 3 without it) |
+
+The bundle covers schedules, environments and subscriptions. The file is `strait.bundle.yaml`, then `.yml`, then `.json` in the current folder, unless you pass one (at most 1 MiB).

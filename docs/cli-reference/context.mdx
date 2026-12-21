@@ -1,0 +1,22 @@
+---
+title: "context"
+description: "Keep several servers or projects under names"
+---
+
+A context is a server, a project and a format under a name.
+
+```bash
+strait context create <name> [--server url] [--project id] [--format f] [--api-key key]
+strait context use <name>
+strait context list
+strait context current
+```
+
+| Flag of `create` | Meaning |
+|---|---|
+| `--server` | context server URL |
+| `--project` | default project for the context |
+| `--format` | default output format for the context |
+| `--api-key` | API key to store in the keychain for this context |
+
+`create` creates or updates. Override per command with `--context` and `--project`, or with `STRAIT_CONTEXT`. Sign in to a context with `strait login --context <name>`.

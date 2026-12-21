@@ -1,0 +1,1173 @@
+# Strait CLI (full documentation)
+
+> Command-line interface for Strait v2. CLI 0.2.0 needs a Strait v2 server; v1 servers need CLI 0.1.x.
+
+
+## Strait CLI
+
+Page: index
+
+`strait` is the command line of Strait v2. Strait runs durable background work: workflows, jobs, schedules, events, retries and approvals. Your code stays on your own infrastructure (Vercel, Cloudflare, AWS Lambda, Netlify, Express or a worker). Strait calls it, saves the result of every step and keeps the run alive.
+
+Because of that, the CLI never builds, uploads or hosts code. Your host ships the code. The CLI signs in, scaffolds a project, runs a local stack, operates runs and tells Strait which code is live.
+
+CLI 0.2.0 works only with a Strait v2 server. If your server is v1, use CLI 0.1.x. See [Upgrading from 0.1.x](/guides/upgrading).
+
+### Install
+Homebrew, go install or a release binary
+### Five minute path
+Log in, scaffold, run locally, trigger, sync, apply
+### Use it with an agent
+Discovery commands, JSON errors, exit codes, no prompts
+### Command reference
+Every command group, flag and exit code
+
+### The shape of the CLI
+
+- Task commands are thin: `runs`, `trigger`, `events`, `dead-letters`, `approvals`, `sync`, `apply`, `diff`.
+- `strait api list|describe|call` reaches every other operation of the server by operation id.
+- `strait guide` and `strait commands --json` describe the CLI itself, with no network.
+- Output is JSON on stdout when stdout is not a terminal, and styled text on stderr on a terminal.
+- Every error has a stable `code`, a `message` and a `hint` that names the next command.
+
+## Installation
+
+Page: getting-started/installation
+
+### Homebrew (macOS and Linux)
+
+```bash
+brew install strait-dev/tap/strait
+```
+
+### Go
+
+Needs Go 1.27 or newer.
+
+```bash
+go install github.com/strait-dev/cli/cmd/strait@latest
+```
+
+### Release binaries
+
+Download a binary for darwin, linux or windows from [GitHub Releases](https://github.com/strait-dev/cli/releases) and put it on your `PATH`.
+
+### Check the install
+
+```bash
+strait version
+strait version --check-server
+```
+
+`--check-server` reads the `/health` of your server and says whether this CLI is new enough for it. An exit code of 3 with the error code `upgrade_required` means you must upgrade the CLI.
+
+CLI 0.2.0 needs a Strait v2 server. If a call to `/v2/me` answers 404, the server is v1: install CLI 0.1.x instead.
+
+### Shell completion
+
+```bash
+strait completion zsh > "${fpath[1]}/_strait"
+```
+
+Supported shells: `bash`, `zsh`, `fish`, `powershell`. See [completion](/cli-reference/completion).
+
+## Quickstart
+
+Page: getting-started/quickstart
+
+You need the CLI ([install](/getting-started/installation)), Node.js for the scaffolded project, and Docker for the local stack.
+
+### Sign in
+```bash
+strait login
+```
+A browser opens and you approve the code shown in the terminal. In CI and in agents, set `STRAIT_API_KEY` instead and nothing is stored. Check who you are with `strait whoami`.
+### Scaffold a project
+```bash
+strait init --host vercel
+```
+Hosts: `cloudflare`, `express`, `lambda`, `netlify`, `vercel`. This writes one workflow, one test, the `dev` and `test` scripts, an `AGENTS.md` section and a skill file. It never overwrites a file.
+### Run the stack and your app locally
+```bash
+strait dev --detach
+```
+This starts a local Strait server, Postgres and Redis in Docker, and the `dev` script of your project, in the background. It prints the status as JSON. Until the server publishes an image, add `--image <ref>` or set `STRAIT_DEV_IMAGE`.
+### Trigger a run and wait for it
+```bash
+strait trigger hello --wait
+strait runs steps <run-id>
+```
+`--wait` prints the final run, with its `result`. `runs steps` shows each step.
+### Stop the stack
+```bash
+strait dev logs --app
+strait dev stop
+```
+### Sync after your host deploys
+```bash
+strait sync --url https://app.example.com/api/strait --env production
+```
+Strait calls your live endpoint and registers the code version and the workflows. Run it on every deploy: the same code answers `"changed": false` and exit 0.
+The server route for sync is still a proposal. Until it ships, `strait sync` fails with the error code `sync_not_supported` and exit 8.
+### Apply the configuration bundle
+```bash
+strait diff
+strait apply --env production --yes
+```
+The bundle holds schedules, environments and subscriptions. `diff` shows what `apply` would create, update or skip.
+
+Next: [use the CLI with an agent](/guides/agents), or read the [CI guide](/guides/ci-cd).
+
+## Authentication
+
+Page: getting-started/authentication
+
+### Browser login
+
+```bash
+strait login
+```
+
+`login` runs the device flow: it prints a code and a URL, opens the browser and waits until you approve. It needs a terminal. Without one (a script, `CI=true`) it exits 4 and opens no browser.
+
+### Keys for CI and agents
+
+Set the key in the environment. Nothing is stored and it wins over anything stored.
+
+```bash
+export STRAIT_API_KEY=...
+```
+
+To store a key instead, read it from stdin. The CLI checks it with `GET /v2/me` and never prints it.
+
+```bash
+printf '%s' "$KEY" | strait login --with-token
+```
+
+### Where a key is stored
+
+Order of lookup: `STRAIT_API_KEY`, the OS keychain, then a credentials file of mode 0600 named `strait/credentials` in your user config folder (`~/.config` on Linux, `~/Library/Application Support` on macOS), in a folder of mode 0700. The file is used when there is no keychain, such as in a container. A credentials file that others can read is refused with the code `credentials_file_mode`; the hint says to run `chmod 600`.
+
+### Who am I
+
+```bash
+strait whoami
+```
+
+Prints the kind of key (`user`, `oidc_machine` or `internal`), the id, the project, the environment, the role and the permissions. It also says where the key comes from: `env`, `config`, `keychain` or `file`. The key itself is never printed.
+
+### Sign out
+
+```bash
+strait logout
+```
+
+Removes the stored key of the context. It succeeds when there is none. It cannot unset `STRAIT_API_KEY` and says so when that is set.
+
+### Contexts
+
+A context is a server, a project and a format under a name.
+
+```bash
+strait context create staging --server https://api.staging.example --project proj_01
+strait context use staging
+strait login --context staging
+```
+
+See [context](/cli-reference/context) and [Configuration](/guides/configuration).
+
+## Use the CLI with a coding agent
+
+Page: guides/agents
+
+The CLI is designed for coding agents. It describes itself, answers JSON, never waits for input and tells the agent what to do after an error.
+
+### Discover, never guess
+
+```bash
+strait guide                          # what Strait is, the loop, the error shape, the exit codes
+strait commands --json                # every command, flag, type, default, exit code; no network
+strait api list --filter runs         # the operations of the API
+strait api describe trigger-job       # parameters and the JSON Schema of the body
+strait api call trigger-job -p job_id=job_01H -f payload='{"a":1}' --idempotency-key k1
+```
+
+`strait guide` is embedded in the binary. `strait commands --json` is the truth about this build: a command that is not in it does not exist yet.
+
+### The loop
+
+```bash
+strait init --host vercel
+strait dev --detach
+strait trigger hello --wait
+strait runs steps <run-id>
+strait dev logs --app
+strait dev stop
+strait test
+```
+
+An agent cannot hold a foreground process, so use `dev --detach`. It starts the stack and the app in the background and prints JSON: the stack (`api_url`, `worker_addr`, `project_id`) and the app (`app.running`, `app.pid`, `app.exit_code` once it ended). To run your own app or a one-off script against the stack, use `strait dev --detach --no-app` and `strait dev exec -- <command>`.
+
+### Waiting
+
+- `strait trigger <workflow-or-job> --wait` starts a run and prints the final run.
+- `strait runs watch <run-id> --until-done` waits for an existing run. Without a terminal, nothing is printed until the run ends, then stdout is the final run.
+- Exit 0 means `completed`. Exit 9 means the run ended `failed`, `dead_letter`, `timed_out`, `canceled` or `expired`. Exit 10 means `--timeout` ran out and the run is still going.
+
+### Output and errors
+
+- JSON on stdout whenever stdout is not a terminal, or with `--format json`.
+- A list answers `{"data": [...], "has_more": bool, "next_cursor": "..."}`. Use `--all` or `--cursor`.
+- On failure stdout holds only this object, and the exit code is fixed. See [Errors and exit codes](/guides/errors).
+
+```json
+{"error": {"code": "validation_failed", "message": "required field is missing", "field": "slug",
+           "hint": "read the schema with `strait api describe create-environment`", "request_id": "req_..."}}
+```
+
+Branch on `code`. Do what `hint` says before you retry.
+
+### Safety rules the CLI enforces
+
+- No command prompts without a terminal. Destructive commands need `--yes`: `dead-letters purge` and `apply`.
+- Keys and secrets are redacted from all output. Only `strait api call --reveal` shows them.
+- `strait api call` takes an operation id, never a URL, so the key goes only to the server of the current context.
+- Use `--idempotency-key` on a call you might repeat.
+
+## Local development
+
+Page: guides/local-development
+
+`strait dev` needs Docker. It starts a local Strait stack (the v2 server in all mode, Postgres and Redis) and then runs the `dev` script of your `package.json` with the stack's settings in its environment: `STRAIT_API_URL`, `STRAIT_API_KEY`, `STRAIT_WORKER_ADDR` and `STRAIT_SIGNING_SECRET`.
+
+`dev` needs no key from you. It uses the key of its own local server and never reads or sends the one you signed in with. The stack's key and signing secret are kept in the OS keychain (else a 0600 file), never in `dev.json`.
+
+### At a terminal
+
+```bash
+strait dev
+```
+
+Stack and app run in the foreground. Ctrl-C stops the app, drains the runs in flight and removes the stack. Exit code 0. If the app exits on its own, the stack stops and the exit code is the app's.
+
+### In the background
+
+```bash
+strait dev --detach
+strait trigger hello --wait
+strait runs steps <run-id>
+strait dev status
+strait dev logs --app --follow
+strait dev stop
+```
+
+### Your own app, or a one-off script
+
+```bash
+strait dev --detach --no-app
+strait dev exec -- npm run dev
+strait dev exec -- node scripts/seed.js
+```
+
+`exec` adds the four settings to the environment of one command, passes its output through with secrets removed and exits with its code. It exits 5 with the code `dev_not_running` when there is no stack.
+
+### The image
+
+Until the server publishes a v2 image, pass `--image <ref>` or set `STRAIT_DEV_IMAGE`. The default is `ghcr.io/strait-dev/strait:v2`.
+
+### Offline tests
+
+```bash
+strait test
+strait test -- --reporter=verbose
+```
+
+Runs the `test` script with `STRAIT_TEST=1` and without any key or server address, so the tests use the SDK's in-memory engine: no key, no network, no Docker. Without a `test` script the exit code is 3.
+
+### Dev errors
+
+`docker_missing`, `docker_not_running`, `port_in_use`, `image_not_found`. Each has a hint.
+
+## CI and deploys
+
+Page: guides/ci-cd
+
+Strait never deploys your code. Your host (Vercel, Cloudflare, Netlify, AWS Lambda, a Node server) ships it. Then CI tells Strait which code is live.
+
+```text
+host deploys code  ->  strait sync --url <serve URL> --env production  ->  strait apply --yes
+```
+
+### Sync
+
+```bash
+strait sync --url https://app.example.com/api/strait --env production --wait-ready 2m
+```
+
+Strait makes a signed call to the URL and registers the code version, the per-build URL and the workflows and jobs the endpoint answers with.
+
+- The same code gives `"changed": false` and exit 0, so run it on every deploy.
+- A retry after a network error registers nothing twice.
+- Workflows the endpoint no longer has are listed in `missing_workflows` and stay on the server. Sync removes nothing.
+- `--wait-ready` polls the URL until it answers (any status below 500), for a host that is still switching to the new build.
+
+The server route is still a proposal (`POST /v2/endpoints/sync`). Until it ships, sync fails with the error code `sync_not_supported` and exit 8.
+
+### Apply the configuration bundle
+
+```bash
+strait diff
+strait apply --env production --yes
+```
+
+The bundle (schedules, environments, subscriptions) is read from `strait.bundle.yaml`, then `.yml`, then `.json` in the current folder, or from the file you pass. `apply` applies exactly the diff it printed: the server refuses with 409 if the project or the bundle changed in between. Nothing is deleted. Without a terminal `apply` needs `--yes` and exits 3 without it.
+
+### GitHub Actions example
+
+```yaml
+- run: strait sync --url "$APP_URL/api/strait" --env production --wait-ready 2m
+  env:
+    STRAIT_API_KEY: ${{ secrets.STRAIT_API_KEY }}
+    STRAIT_PROJECT: ${{ vars.STRAIT_PROJECT }}
+    STRAIT_SERVER: ${{ vars.STRAIT_SERVER }}
+- run: strait apply --env production --yes
+  env:
+    STRAIT_API_KEY: ${{ secrets.STRAIT_API_KEY }}
+    STRAIT_PROJECT: ${{ vars.STRAIT_PROJECT }}
+    STRAIT_SERVER: ${{ vars.STRAIT_SERVER }}
+```
+
+Use exit codes to branch: 4 is a bad key, 7 is an invalid bundle, 8 is a server or network failure worth retrying.
+
+## Configuration
+
+Page: guides/configuration
+
+Precedence, highest first: flags, environment, the active context, the config file.
+
+### Environment
+
+| Variable | Meaning |
+|---|---|
+| `STRAIT_API_KEY` | The API key. Wins over anything stored. |
+| `STRAIT_SERVER` | The server URL. |
+| `STRAIT_PROJECT` | The project id, sent as `X-Project-Id`. |
+| `STRAIT_ORG` | The organization id. |
+| `STRAIT_FORMAT` | The default output format. |
+| `STRAIT_CONTEXT` | The context to use. |
+| `STRAIT_DEV_IMAGE` | The server image for `strait dev`. |
+| `NO_COLOR` | Disables color. |
+
+The default server is `http://localhost:8080`.
+
+### Config files
+
+The CLI reads `.strait.yaml` in the current folder first, else `~/.config/strait/config.yaml`. `strait config path` prints the one in use and `strait config edit` opens it. Keys of the config file: `server`, `api_key`, `project`, `org`, `format`, `aliases`, `active_context`, `contexts`. Prefer `strait login` over `api_key` in a file.
+
+### Contexts
+
+```bash
+strait context create staging --server https://api.staging.example --project proj_01
+strait context use staging
+strait context list
+strait context current
+```
+
+`--context` and `--project` override per command.
+
+### Where keys live
+
+`STRAIT_API_KEY`, then the OS keychain, then a 0600 credentials file. See [Authentication](/getting-started/authentication).
+
+## Errors and exit codes
+
+Page: guides/errors
+
+On failure nothing is printed to stdout except, when stdout is not a terminal or with `--format json`, this object. The keys `field`, `hint` and `request_id` are left out when empty.
+
+```json
+{"error": {"code": "validation_failed", "message": "required field is missing", "field": "slug",
+           "hint": "read the schema with `strait api describe create-environment`", "request_id": "req_..."}}
+```
+
+`code` is stable, so branch on it. `hint` names the next command to run. On a terminal the same error is one styled line on stderr.
+
+### Exit codes
+
+| Code | Name | Meaning |
+|---|---|---|
+| 0 | ok | the command succeeded |
+| 1 | error | an unexpected or unclassified error |
+| 2 | panic | the CLI crashed: report it |
+| 3 | usage | a wrong flag, argument or configuration, or a CLI older than the server accepts |
+| 4 | auth | no key, an invalid key, or a key without the permission (HTTP 401, 403) |
+| 5 | not_found | the resource does not exist (HTTP 404, 410) |
+| 6 | conflict | the state of the resource refuses the operation (HTTP 409) |
+| 7 | validation | the request is invalid (HTTP 400, 413, 422), or the body does not fit the schema |
+| 8 | server | the server failed or cannot be reached (HTTP 5xx, 429 after the retries, network) |
+| 9 | run_failed | a run you waited for ended failed, dead_letter, timed_out, canceled or expired |
+| 10 | wait_timeout | the `--timeout` of a wait ended before the run did: the run is still going |
+
+Calls that get HTTP 429 or 503 are retried, waiting for `Retry-After` (at most 30 seconds). An exit of 8 after that means waiting longer will not help yet.
+
+### Codes you will meet
+
+| Code | Where | What to do |
+|---|---|---|
+| `no_key` | any command | run `strait login`, or set `STRAIT_API_KEY` |
+| `credentials_file_mode` | any command | `chmod 600` the credentials file |
+| `upgrade_required` | any command | upgrade the CLI |
+| `sync_not_supported` | `sync` | the server has no sync route yet |
+| `environment_not_found` | `sync` | create the environment or fix `--env` |
+| `endpoint_unreachable` | `sync` | the server could not call your URL: check it and `--wait-ready` |
+| `describe_signature_invalid` | `sync` | the endpoint's signing secret does not match |
+| `wait_timeout` | `trigger --wait`, `runs watch` | read the run with `strait runs get <id>` |
+| `dev_not_running` | `dev exec` | run `strait dev --detach --no-app` |
+| `docker_missing`, `docker_not_running`, `port_in_use`, `image_not_found` | `dev` | see the hint |
+
+## Troubleshooting
+
+Page: guides/troubleshooting
+
+### Exit 4, code no_key
+No key was found. Run `strait login` at a terminal, or set `STRAIT_API_KEY`. `strait whoami` shows where the key comes from.
+### login exits 4 in CI
+`login` needs a terminal. In CI set `STRAIT_API_KEY`, or store a key with `printf '%s' "$KEY" | strait login --with-token`.
+### A call to /v2/me answers 404
+The server is v1. CLI 0.2.0 needs a v2 server. Install CLI 0.1.x for v1.
+### Exit 3, code upgrade_required
+The server asks for a newer CLI. Upgrade it. `strait version --check-server` shows the minimum.
+### sync says sync_not_supported
+The server has no sync route yet. The route is a proposal in `docs/proposals/sync-route.md`. Until it ships, register code with `strait api call`.
+### dev cannot start
+Check the code: `docker_missing` (install Docker), `docker_not_running` (start it), `port_in_use` (pass `--api-port` and `--worker-port`), `image_not_found` (pass `--image <ref>` or set `STRAIT_DEV_IMAGE`).
+### trigger says the slug matches a workflow and a job
+That is a usage error (exit 3) that lists both. Trigger by id (`wf_...` or `job_...`), or narrow with `--env`.
+### The credentials file is refused
+Run `chmod 600` on the path in the error.
+### Exit 8 after retries
+The server failed or is unreachable. Check `--server` and your network, or run `strait --debug <command>` to print each request's method, path and status to stderr.
+
+## Upgrading from 0.1.x
+
+Page: guides/upgrading
+
+CLI 0.2.0 works only with a Strait v2 server. A v1 server needs CLI 0.1.x.
+
+### What changed
+
+- The CLI never deploys. Your host ships the code, then `strait sync` tells Strait which code is live.
+- Every v1 command was removed. `strait api call <operation-id>` reaches what they reached.
+- `--ci`, `--non-interactive`, `--verbose` and `--api-key` are gone. The CLI never prompts without a terminal, and the key comes from `STRAIT_API_KEY` or the keyring.
+- Exit codes 9 and 10 were added for waited-for runs.
+- Errors use one shape: `{"error": {"code", "message", "field", "hint", "request_id"}}`.
+
+### Most used commands
+
+| v1 | v2 |
+|---|---|
+| `strait auth login` | `strait login` |
+| `strait auth whoami` | `strait whoami` |
+| `strait jobs trigger <job>` | `strait trigger <job>` |
+| `strait runs get <id>` | `strait runs get <id>` |
+| `strait runs cancel <id>` | `strait runs cancel <id>` |
+| `strait workflows trigger <wf>` | `strait trigger <wf>` |
+| `strait sync` (from `strait.json`) | `strait sync --url <serve URL> --env <env>` |
+| `strait deploy push` | removed: your host deploys; run `strait sync` after it |
+| `strait dev` (tunnel) | `strait dev` (local stack and app) |
+| `strait init --template <name>` | `strait init --host <host>` |
+| `strait secrets ...`, `strait jobs list`, and the rest | `strait api list`, then `strait api call <operation-id>` |
+
+See the [CHANGELOG](https://github.com/strait-dev/cli/blob/main/CHANGELOG.md) for the full list of removed commands.
+
+## CLI reference
+
+Page: cli-reference/index
+
+`strait commands --json` is the exact list for your build: every command, flag, type, default, whether it needs a key, and the exit codes. This reference follows it.
+
+| Group | Commands | Page |
+|---|---|---|
+| Discovery | `guide`, `commands`, `api list\|describe\|call` | [guide](/cli-reference/guide), [commands](/cli-reference/commands), [api](/cli-reference/api) |
+| Sign in | `login`, `logout`, `whoami` | [login, logout, whoami](/cli-reference/auth) |
+| Setup | `context`, `alias`, `config`, `completion`, `version` | [context](/cli-reference/context), [alias](/cli-reference/alias), [config](/cli-reference/config), [completion](/cli-reference/completion), [version](/cli-reference/version) |
+| On call | `runs`, `trigger`, `events`, `dead-letters`, `approvals` | [runs](/cli-reference/runs), [trigger](/cli-reference/trigger), [events](/cli-reference/events), [dead-letters](/cli-reference/dead-letters), [approvals](/cli-reference/approvals) |
+| Develop | `init`, `dev`, `test` | [init](/cli-reference/init), [dev](/cli-reference/dev), [test](/cli-reference/test) |
+| Ship | `sync`, `apply`, `diff` | [sync](/cli-reference/sync), [apply](/cli-reference/apply), [diff](/cli-reference/diff) |
+
+Also: [global flags](/cli-reference/global-flags), [output formats](/cli-reference/output-formats), [exit codes](/cli-reference/exit-codes) and [environment variables](/cli-reference/environment-variables).
+
+## Global flags
+
+Page: cli-reference/global-flags
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--config` | | config file path |
+| `--context` | | context name override |
+| `--debug` | false | print HTTP method, path and status of each request to stderr |
+| `-o, --format` | | output format (see [output formats](/cli-reference/output-formats)); default json when stdout is not a terminal |
+| `--no-color` | false | disable color output |
+| `--no-headers` | false | omit headers for table output |
+| `--output-jsonpath` | | jsonpath for `--format jsonpath` |
+| `--output-template` | | go template for `--format go-template` |
+| `--project` | | project id, sent as `X-Project-Id` |
+| `-q, --quiet` | false | print only ids, one per line |
+| `--server` | | server URL (default: the context's, else `http://localhost:8080`) |
+| `--timeout` | 30s | API request timeout |
+
+## Output formats
+
+Page: cli-reference/output-formats
+
+Machine output goes to stdout. Styled text goes to stderr. When stdout is not a terminal, or with `--format json`, every command prints JSON.
+
+Formats: `table`, `json`, `jsonl`, `compact`, `yaml`, `csv`, `go-template`, `jsonpath`.
+
+```bash
+strait runs list --format table
+strait runs list --format jsonpath --output-jsonpath '$.data[*].id'
+strait runs list --format go-template --output-template '{{range .data}}{{.id}}{{"\n"}}{{end}}'
+strait runs list --quiet
+```
+
+A list answers `{"data": [...], "has_more": bool, "next_cursor": "..."}`. Pass `--cursor` or `--all`.
+
+Keys and secrets are redacted from all output. `strait api call --reveal` prints them: use it only for the one answer that creates a key.
+
+## Exit codes
+
+Page: cli-reference/exit-codes
+
+| Code | Name | Meaning |
+|---|---|---|
+| 0 | ok | the command succeeded |
+| 1 | error | an unexpected or unclassified error |
+| 2 | panic | the CLI crashed: report it |
+| 3 | usage | a wrong flag, argument or configuration, or a CLI older than the server accepts |
+| 4 | auth | no key, an invalid key, or a key without the permission (HTTP 401, 403) |
+| 5 | not_found | the resource does not exist (HTTP 404, 410) |
+| 6 | conflict | the state of the resource refuses the operation (HTTP 409) |
+| 7 | validation | the request is invalid (HTTP 400, 413, 422), or the body does not fit the schema |
+| 8 | server | the server failed or cannot be reached (HTTP 5xx, 429 after the retries, network) |
+| 9 | run_failed | a run you waited for ended failed, dead_letter, timed_out, canceled or expired; its final state is on stdout |
+| 10 | wait_timeout | the `--timeout` of a wait ended before the run did; the run is still going |
+
+`strait test` and `strait dev exec` return the exit code of the command they run.
+
+## Environment variables
+
+Page: cli-reference/environment-variables
+
+### Read by the CLI
+
+| Variable | Meaning |
+|---|---|
+| `STRAIT_API_KEY` | The API key. Wins over anything stored. |
+| `STRAIT_SERVER` | The server URL. |
+| `STRAIT_PROJECT` | The project id, sent as `X-Project-Id`. |
+| `STRAIT_ORG` | The organization id. |
+| `STRAIT_FORMAT` | The default output format. |
+| `STRAIT_CONTEXT` | The context to use. |
+| `STRAIT_DEV_IMAGE` | The server image for `strait dev`. |
+| `NO_COLOR` | Disables color. |
+
+### Set for your app by `dev` and `dev exec`
+
+`STRAIT_API_URL`, `STRAIT_API_KEY`, `STRAIT_WORKER_ADDR` and `STRAIT_SIGNING_SECRET`, all of the local stack. Any `STRAIT_*` connection variable of your shell is replaced by the stack's.
+
+### Set for your tests by `test`
+
+`STRAIT_TEST=1`. The four variables above are removed.
+
+## guide
+
+Page: cli-reference/guide
+
+```bash
+strait guide
+```
+
+Prints the guide for coding agents: what Strait is, the loop, how to discover commands, the output and error shape, the exit codes and the configuration. It is embedded in the binary and needs no network.
+
+## commands
+
+Page: cli-reference/commands
+
+```bash
+strait commands --json
+```
+
+| Flag | Meaning |
+|---|---|
+| `--json` | print the whole tree as JSON |
+
+The JSON has four keys: `name`, `global_flags`, `commands` and `exit_codes`. Each command has its `path`, `short` and `long` text, `runnable`, positional `args` (with `required` and `variadic`), `flags` (with `type`, `default`, `required`, `usage`) and `needs_key`. It needs no network and no key.
+
+## api
+
+Page: cli-reference/api
+
+The server has over 300 operations. Task commands cover the common ones; `strait api` reaches all of them.
+
+### api list
+
+```bash
+strait api list [--filter text]
+```
+
+Lists operations: id, method, path, summary and permission. `--filter` keeps those whose id, path, summary or tag holds the text.
+
+### api describe
+
+```bash
+strait api describe <operation-id>
+```
+
+Prints the parameters, the JSON Schema of the request body and the schemas of the answers.
+
+### api call
+
+```bash
+strait api call <operation-id> -p name=value -f field=value [--input file|-] [--paginate] [--idempotency-key K] [--reveal]
+```
+
+| Flag | Meaning |
+|---|---|
+| `-p, --param` | parameter as `name=value` (path, query or header); repeatable |
+| `-f, --field` | body field as `name=value`; a dotted name nests; repeatable |
+| `--input` | JSON body from a file, or `-` for stdin |
+| `--paginate` | follow `next_cursor` and print every item |
+| `--idempotency-key` | send this `Idempotency-Key` |
+| `--reveal` | do not redact keys and secrets in the answer |
+
+The body is checked against its schema before it is sent, and an error names the failing field. You pass an operation id, never a URL: the key is sent only to the server of the current context.
+
+### Flag of the group
+
+| Flag | Meaning |
+|---|---|
+| `--remote` | read the OpenAPI file from the server instead of the copy built into the CLI (it can be newer) |
+
+## login, logout, whoami
+
+Page: cli-reference/auth
+
+### login
+
+```bash
+strait login [--with-token] [--context name] [--server url]
+```
+
+Signs in to the server of the context and stores an API key for it, in the OS keychain, or in a file of mode 0600 when there is no keychain. Without a flag it runs the device flow: it prints a code and a URL, opens the browser and waits until you approve. It needs a terminal; without one it exits 4 and opens no browser.
+
+| Flag | Meaning |
+|---|---|
+| `--with-token` | read the API key from stdin, check it with `GET /v2/me`, and store it |
+
+The context is `--context`, else the active one, else `default`. `STRAIT_API_KEY` always wins over a stored key. The key is never printed.
+
+```bash
+printf '%s' "$KEY" | strait login --with-token
+```
+
+### logout
+
+```bash
+strait logout [--context name]
+```
+
+Removes the key of the context from the OS keychain and from the credentials file. It succeeds when there is no key. It cannot unset `STRAIT_API_KEY`.
+
+### whoami
+
+```bash
+strait whoami
+```
+
+Calls `GET /v2/me` and prints the kind of key (`user`, `oidc_machine` or `internal`), the id, the project and the environment, the role and the permissions, and where the key comes from (`env`, `config`, `keychain` or `file`).
+
+## context
+
+Page: cli-reference/context
+
+A context is a server, a project and a format under a name.
+
+```bash
+strait context create <name> [--server url] [--project id] [--format f] [--api-key key]
+strait context use <name>
+strait context list
+strait context current
+```
+
+| Flag of `create` | Meaning |
+|---|---|
+| `--server` | context server URL |
+| `--project` | default project for the context |
+| `--format` | default output format for the context |
+| `--api-key` | API key to store in the keychain for this context |
+
+`create` creates or updates. Override per command with `--context` and `--project`, or with `STRAIT_CONTEXT`. Sign in to a context with `strait login --context <name>`.
+
+## alias
+
+Page: cli-reference/alias
+
+```bash
+strait alias set failed "runs list --status failed"
+strait alias list
+strait alias delete failed
+strait failed
+```
+
+`set <name> <expansion>` stores the alias in the home config file (`~/.config/strait/config.yaml`). `list` prints them. `delete <name>` removes one.
+
+## config
+
+Page: cli-reference/config
+
+```bash
+strait config path
+strait config edit [--editor cmd]
+```
+
+`path` prints the config file in use: `.strait.yaml` in the current folder, else `~/.config/strait/config.yaml`. `edit` opens it. The editor is `--editor`, else `$EDITOR`, else `vi`.
+
+## completion
+
+Page: cli-reference/completion
+
+```bash
+strait completion bash|zsh|fish|powershell
+```
+
+```bash
+strait completion zsh > "${fpath[1]}/_strait"
+strait completion bash > /etc/bash_completion.d/strait
+```
+
+## version
+
+Page: cli-reference/version
+
+```bash
+strait version [--short] [--check-server]
+```
+
+| Flag | Meaning |
+|---|---|
+| `--short` | print only the version number |
+| `--check-server` | read the server's `/health` and compare its minimum CLI version |
+
+Exit 3 with the code `upgrade_required` means upgrade the CLI.
+
+## runs
+
+Page: cli-reference/runs
+
+Run ids look like `run_01H...`. Pass them as they are.
+
+### runs list
+
+```bash
+strait runs list [--status s]... [--kind k] [--target-id id] [--top-level] [--limit n] [--cursor c] [--all]
+```
+
+Newest first. Answers `{"data", "has_more", "next_cursor"}`.
+
+| Flag | Meaning |
+|---|---|
+| `--status` | scheduled, queued, running, waiting, paused, completed, failed, timed_out, expired, canceled, dead_letter; repeat for several |
+| `--kind` | job, pipeline or workflow |
+| `--target-id` | only runs of this job, pipeline or workflow id |
+| `--top-level` | only runs that no other run started |
+| `--limit` | items per page (50) |
+| `--cursor` | continue after this `next_cursor` |
+| `--all` | follow `next_cursor` and print every item |
+
+### runs get, steps
+
+```bash
+strait runs get <run-id>
+strait runs steps <run-id> [--limit n] [--cursor c] [--all]
+```
+
+`get` prints status, target, payload, result and error. `steps` lists each step with its status, attempt and error.
+
+### runs logs
+
+```bash
+strait runs logs <run-id> [--follow] [--level l] [--interval 2s] [--timeout d] [--limit n] [--cursor c] [--all]
+```
+
+Prints log lines and events. `--follow` reads until the run ends, one JSON object per line. `--timeout` stops after that long and exits 10.
+
+### runs watch
+
+```bash
+strait runs watch <run-id> [--until-done] [--interval 2s] [--timeout d]
+```
+
+Without `--until-done`, prints each status change as one JSON object per line and exits 0 at the end. With `--until-done`, prints only the final run. Exit 0 for `completed`, 9 for `failed`, `dead_letter`, `timed_out`, `canceled` or `expired`, and 10 when `--timeout` ran out and the run is still going (error code `wait_timeout`).
+
+### runs cancel
+
+```bash
+strait runs cancel <run-id> [--reason r]
+```
+
+### runs replay
+
+```bash
+strait runs replay <run-id> [--from start|unfinished|step] [--step step_ref]
+```
+
+Runs an ended run again, with the same input, as a new run. `start` runs everything again, `unfinished` keeps the steps that completed, `step` starts from `--step`.
+
+## trigger
+
+Page: cli-reference/trigger
+
+```bash
+strait trigger <workflow-or-job> [--input json | --input-file f | -f k=v] [--env e] [--idempotency-key K] [--wait [--timeout 10m] [--interval 2s]]
+```
+
+An id starting with `wf_` is a workflow and `job_` a job. A slug is looked up in workflows, then jobs. A slug that matches both is a usage error (exit 3) that lists them: trigger by id, or narrow with `--env`.
+
+| Flag | Meaning |
+|---|---|
+| `--input` | the payload as JSON, or `-` for stdin |
+| `--input-file` | the payload from a JSON file, or `-` for stdin |
+| `-f, --field` | a payload field as `name=value`; a value is JSON when it parses, else a string; a dotted name nests; repeatable |
+| `--env` | only look for the slug in this environment (slug or id) |
+| `--idempotency-key` | send `Idempotency-Key`, so a repeat returns the first run |
+| `--wait` | wait for the run to end and print it, with its `result` |
+| `--timeout` | stop waiting after this long and exit 10 |
+| `--interval` | time between two reads of the run (2s) |
+
+With `--wait` the exit code follows [runs watch](/cli-reference/runs): 0, 9 or 10.
+
+```bash
+strait trigger hello --input '{"name":"Ada"}' --wait --timeout 5m
+```
+
+## events
+
+Page: cli-reference/events
+
+```bash
+strait events send --source s [--key k] [--payload json | -f k=v] [--dedupe-key K]
+```
+
+Sends an event to an event source, to the waits on a key, or both.
+
+| Flag | Meaning |
+|---|---|
+| `--source` | the event source |
+| `--key` | also send the event to every wait on this key |
+| `--payload` | the payload as JSON, or `-` for stdin |
+| `-f, --field` | a payload field as `name=value`; repeatable |
+| `--dedupe-key` | name the event for 24 hours so a repeat does not do the work twice |
+
+## dead-letters
+
+Page: cli-reference/dead-letters
+
+```bash
+strait dead-letters list [--kind job|workflow] [--target-id id] [--failure-reason r] [--limit n] [--cursor c] [--all]
+strait dead-letters replay <run-id> [--from start|unfinished|step] [--step step_ref]
+strait dead-letters purge <run-id> --yes
+```
+
+`replay` makes a new run. `purge` deletes for good: without `--yes` and without a terminal it exits 3 and does nothing.
+
+## approvals
+
+Page: cli-reference/approvals
+
+```bash
+strait approvals list [--status s] [--waiting] [--limit n] [--cursor c] [--all]
+strait approvals decide <approval-id> --approve|--deny [--comment c] [--reason-code r]
+```
+
+| Flag | Meaning |
+|---|---|
+| `--status` | pending, approved, rejected, expired or canceled |
+| `--waiting` | only approvals that wait for an answer of the caller |
+| `--approve`, `--deny` | the decision (the server calls deny "reject") |
+| `--comment` | a note kept with the decision |
+| `--reason-code` | one of the reason codes the approval allows (default: the first) |
+
+## init
+
+Page: cli-reference/init
+
+```bash
+strait init [dir] --host cloudflare|express|lambda|netlify|vercel [--name pkg]
+```
+
+Writes into `dir` (default: the current folder): a workflow, a test, a `package.json` with the `dev` and `test` scripts, an `AGENTS.md` section and a skill file for coding agents. It never overwrites: a file that exists is skipped, and an existing `AGENTS.md` only gets the Strait section once. Running it twice changes nothing. The answer lists the files created, updated and skipped.
+
+| Flag | Meaning |
+|---|---|
+| `--host` | where the code runs; without it a terminal is asked, and without a terminal the command exits 3 and lists the hosts |
+| `--name` | package name (default: the name of the folder) |
+
+Next step: `strait dev`.
+
+## dev
+
+Page: cli-reference/dev
+
+Needs Docker. See [Local development](/guides/local-development).
+
+```bash
+strait dev [--detach] [--no-app] [--image ref] [--api-port n] [--worker-port n]
+strait dev status
+strait dev logs [--app] [--server] [--follow]
+strait dev stop
+strait dev exec -- <command> [args...]
+```
+
+| Flag of `dev` | Meaning |
+|---|---|
+| `--detach` | start the stack and the app in the background, print their status as JSON and return |
+| `--no-app` | start the stack without the app; run your own with `dev exec` |
+| `--image` | server image (default `$STRAIT_DEV_IMAGE`, else `ghcr.io/strait-dev/strait:v2`) |
+| `--api-port` | host port of the local API (default: a free port) |
+| `--worker-port` | host port of the worker gateway (default: a free port) |
+
+The app's environment has `STRAIT_API_URL`, `STRAIT_API_KEY`, `STRAIT_WORKER_ADDR` and `STRAIT_SIGNING_SECRET`. The key and signing secret are never printed and never written to `dev.json`.
+
+- `status` shows the stack and the app: URLs, project, containers, the app's pid and exit code.
+- `logs` prints the app and the server logs (lines prefixed `[app]` and `[server]`) with secrets removed. `--app` or `--server` narrows; `-f, --follow` keeps streaming.
+- `stop` stops the app, then stops and removes the stack.
+- `exec` runs any command with those four settings added, passes its output through with secrets removed and exits with its code. Exit 5 with `dev_not_running` when there is no stack.
+
+## test
+
+Page: cli-reference/test
+
+```bash
+strait test [-- args...]
+```
+
+Runs the `test` script of `package.json` with `STRAIT_TEST=1`. The environment has no `STRAIT_API_KEY`, `STRAIT_API_URL`, `STRAIT_WORKER_ADDR` or `STRAIT_SIGNING_SECRET`, so the tests use the SDK's in-memory engine: no key, no network, no Docker. Output passes through and the exit code is the script's. Arguments after `--` go to the script. Without a `test` script the exit code is 3: `strait init` writes one.
+
+## sync
+
+Page: cli-reference/sync
+
+```bash
+strait sync --url <serve URL> --env <environment> [--wait-ready 2m]
+```
+
+Run it in CI after the host deploy. Strait makes a signed describe call to your live endpoint and registers what it answers with: the code version, the per-build URL, and the workflows and jobs.
+
+| Flag | Meaning |
+|---|---|
+| `--url` | the URL where your app's `serve()` answers (required) |
+| `--env` | the environment that receives the code, such as `production` (required) |
+| `--wait-ready` | poll the URL until it answers (any status below 500), for at most this long, before syncing |
+
+- The same code version with the same definitions answers `"changed": false` and exits 0.
+- A retry after a network error registers nothing twice.
+- Workflows the endpoint no longer has are listed in `missing_workflows` and stay on the server: sync removes nothing.
+- There is no canary mode. A job canary stays reachable through `strait api`.
+
+The answer has `environment`, `code_version`, `url`, `per_build_url`, `status`, `workflows`, `jobs`, `missing_workflows` and `changed`.
+
+The server route (`POST /v2/endpoints/sync`) is a proposal. Until it ships, sync fails with the error code `sync_not_supported` and exit 8. Other codes: `environment_not_found`, `endpoint_unreachable`, `describe_signature_invalid`.
+
+## apply
+
+Page: cli-reference/apply
+
+```bash
+strait apply [bundle-file] [--env e] [--yes]
+```
+
+Checks the bundle as [diff](/cli-reference/diff) does, prints the diff, then applies exactly that diff. It sends the checksum of the check, and the server refuses with 409 if the project or the bundle changed since. Nothing is deleted. The bundle is applied all or none. An apply that would change nothing writes nothing.
+
+| Flag | Meaning |
+|---|---|
+| `--env` | the environment you mean, such as `production`; it is named in the output (the bundle API is project-wide) |
+| `--yes` | apply without asking; required when there is no terminal (exit 3 without it) |
+
+The bundle covers schedules, environments and subscriptions. The file is `strait.bundle.yaml`, then `.yml`, then `.json` in the current folder, unless you pass one (at most 1 MiB).
+
+## diff
+
+Page: cli-reference/diff
+
+```bash
+strait diff [bundle-file] [--env e]
+```
+
+Reads the bundle (YAML or JSON), asks the server to check it against the project and prints what an apply would CREATE, UPDATE or SKIP, with the fields that change. A problem in the bundle is named with its path, such as `resources.jobs[2].slug`. Nothing is written. The output has a checksum that `apply` sends back.
+
+The answer has `file`, `environment`, `checksum`, `applied`, `created`, `updated`, `skipped`, `failed` and `diff` (rows with `action`, `resource_type`, `slug`, `path` and `fields`).
+
+---
+
+# The embedded guide (`strait guide`)
+
+## Strait guide for coding agents
+
+You are driving `strait`, the command line of Strait. This guide is embedded in the binary and needs no
+network. Read it once, then discover the rest with `strait commands --json` and `strait api list`.
+
+### What Strait is
+
+Strait runs durable background work: workflows, jobs, schedules, events, retries, approvals. The customer's
+code does not run on Strait. It runs on the customer's own infrastructure (Vercel, Cloudflare, AWS Lambda,
+Netlify, an Express server, or a worker process). Strait calls that code, saves the result of every step,
+and keeps the run alive across failures. Because of that, this CLI never builds, uploads or hosts code. It
+signs in, scaffolds a project, runs the stack locally, reads and operates runs, and tells Strait which code
+is live.
+
+### The loop
+
+Run these in order (`init`, `dev --detach`, `trigger --wait`, `runs steps`, `dev logs --app`, `dev stop`, `test`). Each step has a command; `strait <command> --help` and `strait commands --json` give
+its exact flags. A command that your build does not have yet is missing from `strait commands --json`: that
+list is the truth about this binary.
+
+1. `strait login` signs in (a browser approves a code). In CI and in agents set `STRAIT_API_KEY` instead:
+   nothing is stored.
+2. `strait init --host <vercel|cloudflare|express|lambda|netlify>` writes a TypeScript project with one
+   workflow, one test and the scripts. It also writes an `AGENTS.md` section and a skill file.
+3. Run the stack and your app locally. An agent cannot hold a foreground process, so use
+   `strait dev --detach`: it starts the local stack (a Strait server, Postgres and Redis in Docker) AND the
+   `dev` script of the project in the background, with the stack's own settings (`STRAIT_API_URL`,
+   `STRAIT_API_KEY`, `STRAIT_WORKER_ADDR`, `STRAIT_SIGNING_SECRET`) in the app's environment, and prints
+   JSON: the stack (`api_url`, `worker_addr`, `project_id`) and the app (`app.running`, `app.pid`,
+   `app.exit_code` once it ended). Then:
+   - `strait trigger hello --wait` runs a workflow on the local stack and returns the final run;
+   - `strait runs steps <run-id>` shows each step;
+   - `strait dev status` shows the stack and the app again; `strait dev logs [--follow] [--app|--server]`
+     shows both logs by default (lines prefixed `[app]` and `[server]`), with keys and secrets removed;
+   - `strait dev stop` stops the app first, then the stack.
+   If you run your own app, or a one-off script, start the stack alone with `strait dev --detach --no-app`
+   and run `strait dev exec -- npm run dev` (or `strait dev exec -- node script.js`): `exec` runs any command
+   with the four settings above added to its environment, passes its output through with secrets removed, and
+   exits with its code. Neither the key nor the signing secret is ever printed by the CLI: they reach only the
+   child's environment, and they are stored in the OS keychain (else a 0600 file), never in `dev.json`.
+   A person at a terminal runs `strait dev`: stack and app in the foreground, Ctrl-C drains and removes both.
+   Until the server publishes an image, pass `--image <ref>` or set `STRAIT_DEV_IMAGE`. `dev` needs no key:
+   it uses the key of its own local server and never reads or sends the one you signed in with.
+4. `strait trigger <workflow-or-job> --input '{...}' --wait` starts a run and returns the final run.
+5. `strait runs list --status failed`, `strait runs get <run-id>`, `strait runs steps <run-id>` and
+   `strait runs logs <run-id>` show what happened. `strait runs replay <run-id> --from start` runs it again.
+6. `strait test [-- args]` runs the `test` script with `STRAIT_TEST=1` and without any key or server address,
+   so the tests run offline against the SDK's in-memory engine. Its exit code is the script's. No `test`
+   script is exit 3.
+7. In CI, after the host deploys: `strait sync --url <serve-url> --env production [--wait-ready 2m]` tells
+   Strait which code is live: Strait makes a signed call to that URL and registers the code version, the
+   per-build URL and the workflows and jobs it answers with. The same code gives `"changed": false` and
+   exit 0, so run it on every deploy; a retry after a network error registers nothing twice. Workflows the
+   endpoint no longer has are listed in `missing_workflows` and stay on the server. Error code
+   `sync_not_supported` means the server has no sync route yet. Then `strait diff [bundle-file]` shows what
+   `strait apply [bundle-file] --yes` would CREATE, UPDATE or SKIP in the project's configuration
+   (schedules, environments, subscriptions); a problem in the bundle names its path. Without a terminal
+   `apply` needs `--yes`, and it applies exactly the diff it printed.
+
+Ids carry a prefix: `run_01H...`, `job_...`, `evt_...`. Pass them as they are.
+
+### On call: runs, trigger, events, dead letters, approvals
+
+- `strait trigger <slug-or-id> [--input '{...}' | --input-file f | -f k=v] [--env e] [--idempotency-key K]
+  [--wait [--timeout 10m]]`. An id starting with `wf_` is a workflow and `job_` a job; a slug is looked up in
+  workflows, then jobs. A slug that matches both is a usage error (exit 3) that lists them: trigger one by id, or
+  narrow it with `--env`. `--wait` prints the final run, with its `result`.
+- `strait runs watch <run-id> --until-done [--timeout d]` waits like `trigger --wait`. Without a terminal nothing is
+  printed until the run ends; then stdout is the final run as one JSON document. The exit code tells how it ended:
+  0 `completed`; 9 `failed`, `dead_letter`, `timed_out`, `canceled` or `expired` (the reason is on stderr, the run on
+  stdout); 10 when `--timeout` ran out and the run is still going (a JSON error with code `wait_timeout` whose
+  hint names `strait runs get <id>`). Without `--until-done`, `watch` prints each status change, one JSON object
+  per line, and exits 0 at the end.
+- `strait runs list [--status s]... [--kind k] [--target-id id] [--top-level] [--limit n] [--all]` answers
+  `{"data", "has_more", "next_cursor"}`; pass `--cursor` or use `--all`. `runs steps <id>` lists the steps,
+  `runs logs <id> [--follow]` the events and log lines (`--follow` ends with the run, one JSON object per line),
+  `runs cancel <id> [--reason r]`, and `runs replay <id> [--from start|unfinished|step --step ref]` makes a new run.
+- `strait events send --source s [--key k] [--payload json | -f k=v] [--dedupe-key K]`.
+- `strait dead-letters list`, `dead-letters replay <run-id>` and `dead-letters purge <run-id> --yes`. Purge
+  deletes for good: without `--yes` and without a terminal it exits 3 and does nothing.
+- `strait approvals list [--status pending] [--waiting]` and
+  `strait approvals decide <approval-id> --approve|--deny [--comment c] [--reason-code r]`. The reason code
+  defaults to the first one the approval allows.
+
+### Discover, never guess
+
+- `strait commands --json` describes every command: its path, text, positional arguments, flags with type,
+  default and whether required, and whether it needs an API key. It also lists the exit codes. No network.
+- `strait api list [--filter text]` lists the operations of the API, over 300 of them (id, method, path, summary,
+  permission). `--filter runs` narrows it.
+- `strait api describe <operation-id>` prints one operation: its parameters, the JSON Schema of its request
+  body and the schemas of its answers. The body of `api call` is checked against this schema before it is
+  sent, and an error names the failing field.
+- `strait api call <operation-id> -p name=value -f field=value [--input file|-] [--paginate]
+  [--idempotency-key K]` calls any operation. `-p` sets a path, query or header parameter, `-f` sets a body
+  field (a dotted name nests), `--input` reads the body from a file or stdin, `--paginate` follows
+  `next_cursor` and prints every item. You pass an operation id, never a URL: the key is sent only to the
+  server of the current context.
+- `--remote` on `strait api ...` reads the OpenAPI file from the server, which can be newer than this CLI.
+
+### Output
+
+- Machine output goes to stdout, styled text to stderr. When stdout is not a terminal, or with
+  `--format json`, every command prints JSON. Other formats: `jsonl`, `compact`, `yaml`, `csv`, `table`,
+  `go-template`, `jsonpath`.
+- A list answers `{"data": [...], "has_more": bool, "next_cursor": "..."}`. Use `--paginate` on `api call`,
+  or pass `-p cursor=<next_cursor>` yourself.
+- Keys and secrets are redacted from all output. `strait api call --reveal` prints them: use it only for the
+  one answer that creates a key.
+- `--quiet` prints only ids, one per line, for piping.
+- No command ever prompts without a terminal. Destructive commands need `--yes`.
+
+### Errors and exit codes
+
+On failure nothing is printed to stdout except, when stdout is not a terminal or with `--format json`, this
+object (the keys `field`, `hint` and `request_id` are left out when empty):
+
+```json
+{"error": {"code": "validation_failed", "message": "required field is missing", "field": "slug",
+           "hint": "read the schema with `strait api describe create-environment`", "request_id": "req_..."}}
+```
+
+`code` is stable, so branch on it. `hint` names the next command to run: do that. On a terminal the same
+error is one styled line on stderr. The exit code is fixed:
+
+| Code | Meaning |
+|---|---|
+| 0 | ok |
+| 1 | an unexpected error |
+| 2 | the CLI crashed: report it |
+| 3 | usage or configuration: a wrong flag or argument, or a CLI older than the server accepts |
+| 4 | auth: no key, an invalid key, or a key without the permission (HTTP 401, 403) |
+| 5 | not found (HTTP 404, 410) |
+| 6 | conflict: the state of the resource refuses it (HTTP 409) |
+| 7 | validation: the request or the body is invalid (HTTP 400, 413, 422) |
+| 8 | the server failed or cannot be reached (HTTP 5xx, 429 after the retries, network) |
+| 9 | a run you waited for ended failed, dead_letter, timed_out, canceled or expired (its final state is on stdout) |
+| 10 | the `--timeout` of a wait ended before the run did: the run is still going |
+
+Calls that get HTTP 429 or 503 are retried by the CLI, waiting for `Retry-After` (at most 30 seconds). An
+exit of 8 after that means waiting longer will not help yet.
+
+### Configuration
+
+- `STRAIT_API_KEY` is the key. It wins over anything stored. `STRAIT_SERVER` is the server URL,
+  `STRAIT_PROJECT` the project id (sent as `X-Project-Id`), `STRAIT_FORMAT` the default format.
+- `strait context create <name> --server <url> --project <id>` and `strait context use <name>` keep
+  several servers or projects. `--context` and `--project` override per command.
+- `strait version --check-server` reads the server's `/health` and says whether this CLI must be upgraded.
+  An exit of 3 with code `upgrade_required` means upgrade the CLI. If a call to `/v2/me` answers 404, the
+  server is v1 and needs CLI 0.1.x.
+
+### Rules of thumb
+
+- Run `strait commands --json` before you assume a command or a flag exists.
+- Prefer a task command (`runs`, `trigger`, `sync`) when one exists, and `strait api call` for the rest.
+- Use `--idempotency-key` on a call you might repeat, so the server does the work once.
+- Read `hint` on every error before you retry.
+

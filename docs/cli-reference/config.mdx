@@ -1,0 +1,11 @@
+---
+title: "config"
+description: "Find and edit the config file"
+---
+
+```bash
+strait config path
+strait config edit [--editor cmd]
+```
+
+`path` prints the config file in use: `.strait.yaml` in the current folder, else `~/.config/strait/config.yaml`. `edit` opens it. The editor is `--editor`, else `$EDITOR`, else `vi`.

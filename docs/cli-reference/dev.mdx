@@ -1,0 +1,29 @@
+---
+title: "dev"
+description: "Run the local stack and your app"
+---
+
+Needs Docker. See [Local development](/guides/local-development).
+
+```bash
+strait dev [--detach] [--no-app] [--image ref] [--api-port n] [--worker-port n]
+strait dev status
+strait dev logs [--app] [--server] [--follow]
+strait dev stop
+strait dev exec -- <command> [args...]
+```
+
+| Flag of `dev` | Meaning |
+|---|---|
+| `--detach` | start the stack and the app in the background, print their status as JSON and return |
+| `--no-app` | start the stack without the app; run your own with `dev exec` |
+| `--image` | server image (default `$STRAIT_DEV_IMAGE`, else `ghcr.io/strait-dev/strait:v2`) |
+| `--api-port` | host port of the local API (default: a free port) |
+| `--worker-port` | host port of the worker gateway (default: a free port) |
+
+The app's environment has `STRAIT_API_URL`, `STRAIT_API_KEY`, `STRAIT_WORKER_ADDR` and `STRAIT_SIGNING_SECRET`. The key and signing secret are never printed and never written to `dev.json`.
+
+- `status` shows the stack and the app: URLs, project, containers, the app's pid and exit code.
+- `logs` prints the app and the server logs (lines prefixed `[app]` and `[server]`) with secrets removed. `--app` or `--server` narrows; `-f, --follow` keeps streaming.
+- `stop` stops the app, then stops and removes the stack.
+- `exec` runs any command with those four settings added, passes its output through with secrets removed and exits with its code. Exit 5 with `dev_not_running` when there is no stack.

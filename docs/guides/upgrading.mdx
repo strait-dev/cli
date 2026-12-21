@@ -1,0 +1,32 @@
+---
+title: "Upgrading from 0.1.x"
+description: "What changed in CLI 0.2.0 and how to do the same work in v2"
+---
+
+CLI 0.2.0 works only with a Strait v2 server. A v1 server needs CLI 0.1.x.
+
+## What changed
+
+- The CLI never deploys. Your host ships the code, then `strait sync` tells Strait which code is live.
+- Every v1 command was removed. `strait api call <operation-id>` reaches what they reached.
+- `--ci`, `--non-interactive`, `--verbose` and `--api-key` are gone. The CLI never prompts without a terminal, and the key comes from `STRAIT_API_KEY` or the keyring.
+- Exit codes 9 and 10 were added for waited-for runs.
+- Errors use one shape: `{"error": {"code", "message", "field", "hint", "request_id"}}`.
+
+## Most used commands
+
+| v1 | v2 |
+|---|---|
+| `strait auth login` | `strait login` |
+| `strait auth whoami` | `strait whoami` |
+| `strait jobs trigger <job>` | `strait trigger <job>` |
+| `strait runs get <id>` | `strait runs get <id>` |
+| `strait runs cancel <id>` | `strait runs cancel <id>` |
+| `strait workflows trigger <wf>` | `strait trigger <wf>` |
+| `strait sync` (from `strait.json`) | `strait sync --url <serve URL> --env <env>` |
+| `strait deploy push` | removed: your host deploys; run `strait sync` after it |
+| `strait dev` (tunnel) | `strait dev` (local stack and app) |
+| `strait init --template <name>` | `strait init --host <host>` |
+| `strait secrets ...`, `strait jobs list`, and the rest | `strait api list`, then `strait api call <operation-id>` |
+
+See the [CHANGELOG](https://github.com/strait-dev/cli/blob/main/CHANGELOG.md) for the full list of removed commands.

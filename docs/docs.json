@@ -1,7 +1,7 @@
 {
   "$schema": "https://mintlify.com/docs.json",
   "theme": "luma",
-  "name": "Strait \u2014 CLI",
+  "name": "Strait CLI",
   "colors": {
     "primary": "#FF4F00",
     "light": "#FF4F00",
@@ -22,23 +22,15 @@
             ]
           },
           {
-            "group": "Usage Guides",
+            "group": "Guides",
             "pages": [
-              "guides/configuration",
-              "guides/deployment",
-              "guides/gitops",
-              "guides/ci-cd",
+              "guides/agents",
               "guides/local-development",
-              "guides/monitoring",
-              "guides/logs-and-events",
-              "guides/interactive",
-              "guides/scripting",
-              "guides/extensions",
-              "guides/security",
-              "guides/examples",
-              "guides/upgrading",
+              "guides/ci-cd",
+              "guides/configuration",
               "guides/errors",
-              "guides/troubleshooting"
+              "guides/troubleshooting",
+              "guides/upgrading"
             ]
           }
         ]
@@ -52,42 +44,53 @@
               "cli-reference/index",
               "cli-reference/global-flags",
               "cli-reference/output-formats",
-              "cli-reference/environment-variables",
-              "cli-reference/config-files",
-              "cli-reference/manifest-schema",
-              "cli-reference/run-statuses",
-              "cli-reference/scopes",
-              "cli-reference/cron"
+              "cli-reference/exit-codes",
+              "cli-reference/environment-variables"
             ]
           },
           {
-            "group": "Commands",
+            "group": "Discovery",
+            "pages": [
+              "cli-reference/guide",
+              "cli-reference/commands",
+              "cli-reference/api"
+            ]
+          },
+          {
+            "group": "Sign in and setup",
             "pages": [
               "cli-reference/auth",
-              "cli-reference/jobs",
-              "cli-reference/job-groups",
-              "cli-reference/runs",
-              "cli-reference/workflows",
-              "cli-reference/workflow-runs",
-              "cli-reference/sync",
-              "cli-reference/deploy",
-              "cli-reference/secrets",
-              "cli-reference/api-keys",
-              "cli-reference/triggers",
-              "cli-reference/notifications",
-              "cli-reference/team",
-              "cli-reference/audit",
-              "cli-reference/config",
               "cli-reference/context",
-              "cli-reference/logs",
+              "cli-reference/alias",
+              "cli-reference/config",
+              "cli-reference/completion",
+              "cli-reference/version"
+            ]
+          },
+          {
+            "group": "On call",
+            "pages": [
+              "cli-reference/runs",
+              "cli-reference/trigger",
+              "cli-reference/events",
+              "cli-reference/dead-letters",
+              "cli-reference/approvals"
+            ]
+          },
+          {
+            "group": "Develop",
+            "pages": [
+              "cli-reference/init",
               "cli-reference/dev",
-              "cli-reference/ci",
-              "cli-reference/tui",
-              "cli-reference/api",
-              "cli-reference/project",
-              "cli-reference/backup",
-              "cli-reference/fixtures",
-              "cli-reference/utilities"
+              "cli-reference/test"
+            ]
+          },
+          {
+            "group": "Ship",
+            "pages": [
+              "cli-reference/sync",
+              "cli-reference/apply",
+              "cli-reference/diff"
             ]
           }
         ]

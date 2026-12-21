@@ -1,0 +1,20 @@
+---
+title: "Exit codes"
+description: "The fixed exit codes of the strait CLI"
+---
+
+| Code | Name | Meaning |
+|---|---|---|
+| 0 | ok | the command succeeded |
+| 1 | error | an unexpected or unclassified error |
+| 2 | panic | the CLI crashed: report it |
+| 3 | usage | a wrong flag, argument or configuration, or a CLI older than the server accepts |
+| 4 | auth | no key, an invalid key, or a key without the permission (HTTP 401, 403) |
+| 5 | not_found | the resource does not exist (HTTP 404, 410) |
+| 6 | conflict | the state of the resource refuses the operation (HTTP 409) |
+| 7 | validation | the request is invalid (HTTP 400, 413, 422), or the body does not fit the schema |
+| 8 | server | the server failed or cannot be reached (HTTP 5xx, 429 after the retries, network) |
+| 9 | run_failed | a run you waited for ended failed, dead_letter, timed_out, canceled or expired; its final state is on stdout |
+| 10 | wait_timeout | the `--timeout` of a wait ended before the run did; the run is still going |
+
+`strait test` and `strait dev exec` return the exit code of the command they run.

@@ -1,0 +1,49 @@
+# Strait CLI
+
+> Command-line interface for Strait v2: run, inspect and operate durable background work from a terminal, a script or a coding agent.
+
+Strait runs on your infrastructure. Your host ships the code; the CLI never deploys. CLI 0.2.0 needs a Strait v2 server; v1 servers need CLI 0.1.x.
+
+## Docs
+
+- [Strait CLI](index.mdx): Run, inspect and operate Strait v2 from a terminal, a script or a coding agent
+- [Installation](getting-started/installation.mdx): Install the strait CLI with Homebrew, go install or a release binary
+- [Quickstart](getting-started/quickstart.mdx): From sign in to a synced deploy in five minutes
+- [Authentication](getting-started/authentication.mdx): Sign in, API keys, where keys are stored, and contexts
+- [Use the CLI with a coding agent](guides/agents.mdx): How an agent discovers, drives and recovers with the strait CLI
+- [Local development](guides/local-development.mdx): Run the stack and your app on your machine, and test offline
+- [CI and deploys](guides/ci-cd.mdx): What the CLI does after your host deploys: sync and apply
+- [Configuration](guides/configuration.mdx): Environment variables, config files, contexts and precedence
+- [Errors and exit codes](guides/errors.mdx): The error shape and the fixed exit codes
+- [Troubleshooting](guides/troubleshooting.mdx): Common problems and the command that fixes them
+- [Upgrading from 0.1.x](guides/upgrading.mdx): What changed in CLI 0.2.0 and how to do the same work in v2
+- [CLI reference](cli-reference/index.mdx): Every command group of the strait CLI
+- [Global flags](cli-reference/global-flags.mdx): Flags that every command accepts
+- [Output formats](cli-reference/output-formats.mdx): JSON on stdout for machines, styled text on stderr for people
+- [Exit codes](cli-reference/exit-codes.mdx): The fixed exit codes of the strait CLI
+- [Environment variables](cli-reference/environment-variables.mdx): Variables the CLI reads, and the ones it sets for your app
+- [guide](cli-reference/guide.mdx): Print the guide for coding agents
+- [commands](cli-reference/commands.mdx): Describe every command, flag and exit code as data
+- [api](cli-reference/api.mdx): Reach any operation of the server by operation id
+- [login, logout, whoami](cli-reference/auth.mdx): Sign in, sign out and see who the key is
+- [context](cli-reference/context.mdx): Keep several servers or projects under names
+- [alias](cli-reference/alias.mdx): Short names for commands you type often
+- [config](cli-reference/config.mdx): Find and edit the config file
+- [completion](cli-reference/completion.mdx): Generate a shell completion script
+- [version](cli-reference/version.mdx): Print the CLI version and check it against the server
+- [runs](cli-reference/runs.mdx): Find, read, watch, cancel and replay runs
+- [trigger](cli-reference/trigger.mdx): Start a run of a workflow or a job, and optionally wait
+- [events](cli-reference/events.mdx): Send events to Strait
+- [dead-letters](cli-reference/dead-letters.mdx): List, replay and purge runs that used every attempt
+- [approvals](cli-reference/approvals.mdx): List approvals and decide the ones that wait
+- [init](cli-reference/init.mdx): Write a Strait TypeScript project
+- [dev](cli-reference/dev.mdx): Run the local stack and your app
+- [test](cli-reference/test.mdx): Run the project's tests offline
+- [sync](cli-reference/sync.mdx): Tell Strait which code is live at your serve URL
+- [apply](cli-reference/apply.mdx): Apply the project's configuration bundle
+- [diff](cli-reference/diff.mdx): Show what apply would change, without writing
+
+## Reference
+
+- [Full documentation in one file](llms-full.txt)
+- [Source of truth](https://github.com/strait-dev/cli): `strait guide` and `strait commands --json`

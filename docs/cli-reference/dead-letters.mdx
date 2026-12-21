@@ -1,0 +1,12 @@
+---
+title: "dead-letters"
+description: "List, replay and purge runs that used every attempt"
+---
+
+```bash
+strait dead-letters list [--kind job|workflow] [--target-id id] [--failure-reason r] [--limit n] [--cursor c] [--all]
+strait dead-letters replay <run-id> [--from start|unfinished|step] [--step step_ref]
+strait dead-letters purge <run-id> --yes
+```
+
+`replay` makes a new run. `purge` deletes for good: without `--yes` and without a terminal it exits 3 and does nothing.
