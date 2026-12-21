@@ -29,9 +29,9 @@
 
 ## What is Strait?
 
-[Strait](https://strait.dev) runs durable background work: workflows, jobs, schedules, events, retries and approvals. **Your code stays on your infrastructure** (Vercel, Cloudflare, AWS Lambda, Netlify, Express, or a worker). Strait calls it, saves each step, and keeps the run alive. This CLI never builds or hosts code: it signs in, scaffolds and runs a project, operates runs, and tells Strait which code is live.
+[Strait](https://strait.dev) runs durable background work: workflows, jobs, schedules, events, retries and approvals. **Your code stays on your infrastructure** (Vercel, Cloudflare, AWS Lambda, Netlify, Express, or a worker). Strait calls it, saves each step, and keeps the run alive. Your host ships the code. This CLI never builds, uploads or hosts code: it signs in, scaffolds and runs a project, operates runs, and tells Strait which code is live.
 
-The CLI works with a Strait **v2 server**. Use CLI 0.1.x with a v1 server.
+> **Version note.** CLI 0.2.0 works only with a Strait **v2** server. If your server is v1, use CLI 0.1.x.
 
 ## Installation
 
@@ -43,15 +43,29 @@ brew install strait-dev/tap/strait
 go install github.com/strait-dev/cli/cmd/strait@latest
 ```
 
-Pre-built binaries for darwin/linux/windows on [GitHub Releases](https://github.com/strait-dev/cli/releases).
+Pre-built binaries for darwin/linux/windows are on [GitHub Releases](https://github.com/strait-dev/cli/releases). Check the install with `strait version --check-server`.
+
+## The 5-minute path
+
+```bash
+strait login                                  # approve a code in the browser (CI: set STRAIT_API_KEY)
+strait init --host vercel                     # a TypeScript project: one workflow, one test, the scripts
+strait dev --detach                           # local stack in Docker plus your app, in the background
+strait trigger hello --wait                   # run a workflow locally and print the final run
+strait dev stop                               # stop the app, then the stack
+strait sync --url https://app.example.com/api/strait --env production   # in CI, after the host deploys
+strait diff && strait apply --env production --yes                      # schedules, environments, subscriptions
+```
+
+`strait sync` asks Strait to call your live endpoint and register the code version and the workflows. The server route is still a proposal (see [`docs/proposals/sync-route.md`](docs/proposals/sync-route.md)): until it ships, sync answers the error code `sync_not_supported` with exit 8. Until the server publishes a local image, pass `strait dev --image <ref>` or set `STRAIT_DEV_IMAGE`.
 
 ## For coding agents
 
 The CLI is built for agents first. Point your agent at it and say "do it".
 
 ```bash
-strait guide                 # what Strait is, the loop, the error shape, the exit codes
-strait commands --json       # every command, flag, type, default, exit code; no network
+strait guide                     # what Strait is, the loop, the error shape, the exit codes
+strait commands --json           # every command, flag, type, default, exit code; no network
 strait api list --filter runs    # the operations of the API
 strait api describe trigger-job  # parameters and the JSON Schema of the body
 strait api call trigger-job -p job_id=job_01H -f payload='{"a":1}' --idempotency-key k1
@@ -59,19 +73,41 @@ strait api call trigger-job -p job_id=job_01H -f payload='{"a":1}' --idempotency
 
 - JSON on stdout whenever stdout is not a terminal; styled text on stderr on a terminal.
 - Every error is `{"error": {"code", "message", "field", "hint", "request_id"}}` with a `hint` that names the next command.
-- Fixed exit codes: 0 ok, 1 general, 2 panic, 3 usage, 4 auth, 5 not found, 6 conflict, 7 validation, 8 server.
-- Keys and secrets are redacted from all output. No command prompts without a terminal.
+- `dev --detach` runs the stack and the app in the background; `dev exec -- <cmd>` runs a command with the stack's environment.
+- `trigger --wait` and `runs watch --until-done` wait for a run and exit 9 if it failed or 10 on timeout.
+- Keys and secrets are redacted from all output. No command prompts without a terminal; destructive commands need `--yes`.
 
 ## Configuration
 
-Precedence, highest first: flags, environment (`STRAIT_SERVER`, `STRAIT_API_KEY`, `STRAIT_PROJECT`, `STRAIT_FORMAT`, `STRAIT_CONTEXT`), the active context, the config file (`~/.config/strait/config.yaml`).
+Precedence, highest first: flags, environment (`STRAIT_SERVER`, `STRAIT_API_KEY`, `STRAIT_PROJECT`, `STRAIT_ORG`, `STRAIT_FORMAT`, `STRAIT_CONTEXT`), the active context, the config file (`.strait.yaml`, else `~/.config/strait/config.yaml`).
+
+**API key.** `STRAIT_API_KEY` wins over anything stored. `strait login` stores the key in the OS keychain, and in a file of mode 0600 when there is no keychain. `strait login --with-token` reads a key from stdin.
 
 ```bash
 strait context create staging --server https://api.example.com --project proj_01
 strait context use staging
+strait login --context staging
 ```
 
-Global flags: `--format`, `--quiet`, `--project`, `--context`, `--server`, `--config`, `--timeout`, `--no-color`, `--debug`.
+Global flags: `--format`, `--quiet`, `--project`, `--context`, `--server`, `--config`, `--timeout`, `--no-color`, `--no-headers`, `--debug`.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | ok |
+| 1 | an unexpected error |
+| 2 | the CLI crashed: report it |
+| 3 | usage or configuration, or a CLI older than the server accepts |
+| 4 | auth: no key, an invalid key, or a key without the permission |
+| 5 | not found |
+| 6 | conflict |
+| 7 | validation: the request or the body is invalid |
+| 8 | the server failed or cannot be reached |
+| 9 | a run you waited for ended failed, dead_letter, timed_out, canceled or expired |
+| 10 | the `--timeout` of a wait ended before the run did |
+
+Full documentation is in [`docs/`](docs/index.mdx) and at [docs.strait.dev](https://docs.strait.dev).
 
 ## Development
 
@@ -98,7 +134,7 @@ See [`AGENTS.md`](AGENTS.md) for the contributor operating guide.
 
 ## Reporting security issues
 
-Email **security@strait.dev** — see [`SECURITY.md`](SECURITY.md).
+Email **security@strait.dev**: see [`SECURITY.md`](SECURITY.md).
 
 ## License
 
