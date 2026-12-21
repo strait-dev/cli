@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/strait-dev/cli/internal/credentials"
 	"io"
 	"net"
 	"net/http"
@@ -145,9 +146,14 @@ func (r *devRig) run(ctx context.Context, t *testing.T, vars map[string]string, 
 
 func runWithDev(ctx context.Context, t *testing.T, dev devEnv, vars map[string]string, tweak func(*appState), args ...string) result {
 	t.Helper()
+	getenv := func(name string) string { return vars[name] }
 	env := environment{
-		Getenv:  func(name string) string { return vars[name] },
-		LoadKey: func(string) (string, error) { return storedKey, nil },
+		Getenv: getenv,
+		Credentials: credentials.New(credentials.Options{
+			Getenv:    getenv,
+			Keyring:   &fakeKeyring{data: map[string]string{"default": storedKey}},
+			ConfigDir: t.TempDir(),
+		}),
 	}
 	args = append([]string{"--config", filepath.Join(t.TempDir(), "config.yaml")}, args...)
 	var stdout, stderr bytes.Buffer
