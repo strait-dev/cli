@@ -45,20 +45,20 @@ func NewCredentialSecrets(opts credentials.Options) SecretStore {
 func entryName(name string) string { return secretEntryPrefix + name }
 
 // Save implements SecretStore.
-func (c *credentialSecrets) Save(name string, key, signingSecret Secret) error {
+func (c *credentialSecrets) Save(ctx context.Context, name string, key, signingSecret Secret) error {
 	raw, err := json.Marshal(storedSecrets{Key: key.Reveal(), SigningSecret: signingSecret.Reveal()})
 	if err != nil {
 		return fmt.Errorf("encode the stack secrets: %w", err)
 	}
-	if _, err := c.store.Save(context.Background(), entryName(name), credentials.NewKey(string(raw))); err != nil {
+	if _, err := c.store.Save(ctx, entryName(name), credentials.NewKey(string(raw))); err != nil {
 		return fmt.Errorf("save the secrets of stack %s: %w", name, err)
 	}
 	return nil
 }
 
 // Load implements SecretStore.
-func (c *credentialSecrets) Load(name string) (key, signingSecret Secret, err error) {
-	stored, _, err := c.store.Load(context.Background(), entryName(name))
+func (c *credentialSecrets) Load(ctx context.Context, name string) (key, signingSecret Secret, err error) {
+	stored, _, err := c.store.Load(ctx, entryName(name))
 	if err != nil {
 		if errors.Is(err, credentials.ErrNoKey) {
 			return Secret{}, Secret{}, &Error{
@@ -78,8 +78,8 @@ func (c *credentialSecrets) Load(name string) (key, signingSecret Secret, err er
 }
 
 // Delete implements SecretStore.
-func (c *credentialSecrets) Delete(name string) error {
-	if err := c.store.Delete(context.Background(), entryName(name)); err != nil {
+func (c *credentialSecrets) Delete(ctx context.Context, name string) error {
+	if err := c.store.Delete(ctx, entryName(name)); err != nil {
 		return fmt.Errorf("delete the secrets of stack %s: %w", name, err)
 	}
 	return nil

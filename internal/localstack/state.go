@@ -1,6 +1,7 @@
 package localstack
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -100,7 +101,7 @@ func removeState(dir string) error {
 // SecretStore keeps the local API key and signing secret outside the state
 // file, for example in the credential store.
 type SecretStore interface {
-	Save(name string, key, signingSecret Secret) error
-	Load(name string) (key, signingSecret Secret, err error)
-	Delete(name string) error
+	Save(ctx context.Context, name string, key, signingSecret Secret) error
+	Load(ctx context.Context, name string) (key, signingSecret Secret, err error)
+	Delete(ctx context.Context, name string) error
 }

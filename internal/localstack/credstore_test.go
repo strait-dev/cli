@@ -115,7 +115,7 @@ func TestCredentialSecretsKeepDevJSONFreeOfSecrets(t *testing.T) {
 				}
 			}
 
-			loaded, err := localstack.Load(opts.StateDir, localstack.WithRunner(&fakeRunner{}), localstack.WithSecretStore(store))
+			loaded, err := localstack.Load(t.Context(), opts.StateDir, localstack.WithRunner(&fakeRunner{}), localstack.WithSecretStore(store))
 			if err != nil {
 				t.Fatalf("Load: %v", err)
 			}
@@ -129,7 +129,7 @@ func TestCredentialSecretsKeepDevJSONFreeOfSecrets(t *testing.T) {
 			if err := loaded.Stop(t.Context()); err != nil {
 				t.Fatalf("Stop: %v", err)
 			}
-			if _, _, err := store.Load("t1"); err == nil {
+			if _, _, err := store.Load(t.Context(), "t1"); err == nil {
 				t.Error("Stop must delete the stored secrets")
 			}
 		})
@@ -141,7 +141,7 @@ func TestCredentialSecretsMissingEntryHasACode(t *testing.T) {
 	store := localstack.NewCredentialSecrets(credentials.Options{
 		Getenv: func(string) string { return "" }, Keyring: &mapKeyring{}, ConfigDir: t.TempDir(),
 	})
-	_, _, err := store.Load("gone")
+	_, _, err := store.Load(t.Context(), "gone")
 	var le *localstack.Error
 	if !errors.As(err, &le) || le.Code != localstack.CodeNoSecrets || le.Hint == "" {
 		t.Fatalf("err = %v, want code %s with a hint", err, localstack.CodeNoSecrets)

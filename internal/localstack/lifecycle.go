@@ -154,7 +154,7 @@ func (s *Stack) Stop(ctx context.Context) error {
 		}
 	}
 	if s.store != nil {
-		if err := s.store.Delete(s.Name); err != nil {
+		if err := s.store.Delete(ctx, s.Name); err != nil {
 			return fmt.Errorf("delete the stored local key: %w", err)
 		}
 	}
@@ -179,16 +179,28 @@ func WithRunner(r Runner) LoadOption { return func(s *Stack) { s.runner = r } }
 // WithSecretStore sets where the key and signing secret are read from.
 func WithSecretStore(store SecretStore) LoadOption { return func(s *Stack) { s.store = store } }
 
+// WithGetenv sets the function that reads XDG_STATE_HOME when Load has no state folder. Nil means the
+// real environment.
+func WithGetenv(getenv func(string) string) LoadOption { return func(s *Stack) { s.getenv = getenv } }
+
 // WithHTTPClient sets the client that probes /health/ready.
 func WithHTTPClient(c *http.Client) LoadOption { return func(s *Stack) { s.http = c } }
 
 // Load reads the stack that an earlier process started, for `dev status`, `dev logs`
 // and `dev stop`. It returns an *Error with CodeNoStack when there is none. The
 // key and signing secret come from the secret store when one is given, else from the
-// state file.
-func Load(stateDir string, opts ...LoadOption) (*Stack, error) {
+// state file. The context bounds the reads of the secret store.
+func Load(ctx context.Context, stateDir string, opts ...LoadOption) (*Stack, error) {
+	s := &Stack{poll: DefaultPollInterval, runner: ExecRunner{}, http: &http.Client{Timeout: seedHTTPTimeout}}
+	for _, o := range opts {
+		o(s)
+	}
 	if stateDir == "" {
-		dir, err := defaultStateDir(osGetenv)
+		getenv := s.getenv
+		if getenv == nil {
+			getenv = osGetenv
+		}
+		dir, err := defaultStateDir(getenv)
 		if err != nil {
 			return nil, err
 		}
@@ -201,19 +213,13 @@ func Load(stateDir string, opts ...LoadOption) (*Stack, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Stack{
-		Name: st.Name, Image: st.Image, ProjectID: st.ProjectID,
-		APIURL:     "http://" + loopback + ":" + strconv.Itoa(st.APIPort),
-		WorkerAddr: loopback + ":" + strconv.Itoa(st.WorkerPort),
-		stateDir:   stateDir, drain: time.Duration(st.DrainSeconds) * time.Second, poll: DefaultPollInterval,
-		runner: ExecRunner{}, http: &http.Client{Timeout: seedHTTPTimeout},
-		created: st.CreatedAt, apiPort: st.APIPort, wrkPort: st.WorkerPort,
-	}
-	for _, o := range opts {
-		o(s)
-	}
+	s.Name, s.Image, s.ProjectID = st.Name, st.Image, st.ProjectID
+	s.APIURL = "http://" + loopback + ":" + strconv.Itoa(st.APIPort)
+	s.WorkerAddr = loopback + ":" + strconv.Itoa(st.WorkerPort)
+	s.stateDir, s.drain = stateDir, time.Duration(st.DrainSeconds)*time.Second
+	s.created, s.apiPort, s.wrkPort = st.CreatedAt, st.APIPort, st.WorkerPort
 	if s.store != nil {
-		key, signing, err := s.store.Load(s.Name)
+		key, signing, err := s.store.Load(ctx, s.Name)
 		if err != nil {
 			return nil, fmt.Errorf("read the stored local key: %w", err)
 		}

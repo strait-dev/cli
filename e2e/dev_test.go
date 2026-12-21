@@ -98,7 +98,7 @@ func (r *devRig) stackKey(t *testing.T) string {
 		t.Fatalf("read the state: %v", err)
 	}
 	store := localstack.NewCredentialSecrets(credentials.Options{ConfigDir: r.home})
-	stack, err := localstack.Load(stateDir, localstack.WithSecretStore(store))
+	stack, err := localstack.Load(t.Context(), stateDir, localstack.WithSecretStore(store))
 	if err != nil {
 		t.Fatalf("load the stack: %v", err)
 	}
