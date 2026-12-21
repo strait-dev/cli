@@ -29,7 +29,7 @@ type errorEnvelope struct {
 // terminal. Otherwise they are one styled line on stderr.
 func ErrorsAsJSON(format string, stdoutIsTerminal bool) bool {
 	switch strings.TrimSpace(format) {
-	case "json", "jsonl", "compact":
+	case formatJSON, "jsonl", "compact":
 		return true
 	case "":
 		return !stdoutIsTerminal

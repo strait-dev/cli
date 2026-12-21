@@ -29,7 +29,7 @@ func FuzzRenderTemplate(f *testing.F) {
 		"Count": 42,
 	}
 
-	f.Fuzz(func(t *testing.T, tpl string) {
+	f.Fuzz(func(_ *testing.T, tpl string) {
 		var buf bytes.Buffer
 		// Must not panic.
 		_ = renderTemplate(&buf, data, tpl)
@@ -66,7 +66,7 @@ func FuzzRenderJSONPath(f *testing.F) {
 		"count": 42,
 	}
 
-	f.Fuzz(func(t *testing.T, expr string) {
+	f.Fuzz(func(_ *testing.T, expr string) {
 		var buf bytes.Buffer
 		// Must not panic.
 		_ = renderJSONPath(&buf, data, expr)
@@ -83,7 +83,7 @@ func FuzzRenderCSV(f *testing.F) {
 	f.Add("\x00", "\xff")
 	f.Add("a\"b\"c", "d,e,f")
 
-	f.Fuzz(func(t *testing.T, key, value string) {
+	f.Fuzz(func(_ *testing.T, key, value string) {
 		data := []map[string]string{
 			{key: value},
 		}
@@ -112,7 +112,7 @@ func FuzzRender(f *testing.F) {
 		"id":   "123",
 	}
 
-	f.Fuzz(func(t *testing.T, format string) {
+	f.Fuzz(func(_ *testing.T, format string) {
 		var buf bytes.Buffer
 		opts := Options{
 			Format:   format,
