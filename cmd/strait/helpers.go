@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"slices"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -66,10 +67,11 @@ func fileIsTerminal(f *os.File) bool {
 
 // secrets are the exact values the output must never print.
 func (s *appState) secrets() []string {
-	if s.opts == nil || s.opts.apiKey == "" {
-		return nil
+	out := slices.Clone(s.extraSecrets)
+	if s.opts != nil && s.opts.apiKey != "" {
+		out = append(out, s.opts.apiKey)
 	}
-	return []string{s.opts.apiKey}
+	return out
 }
 
 // isTTYRich reports whether styled text may be used: stdout is a terminal and

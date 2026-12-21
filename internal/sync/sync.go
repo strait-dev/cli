@@ -37,8 +37,11 @@ const (
 	CodeNotSupported = "sync_not_supported"
 	// CodeEndpointUnreachable is an endpoint the server could not call.
 	CodeEndpointUnreachable = "endpoint_unreachable"
-	// CodeDescribeSignatureInvalid is an endpoint whose answer failed the signature check.
+	// CodeDescribeSignatureInvalid is an endpoint that refused Strait's signed describe call (401 or 403),
+	// usually because Strait and the app hold different signing secrets.
 	CodeDescribeSignatureInvalid = "describe_signature_invalid"
+	// CodeSigningSecretRequired is an endpoint new to Strait, synced without its signing secret.
+	CodeSigningSecretRequired = "signing_secret_required"
 	// CodeEnvironmentNotFound is an environment the project does not have.
 	CodeEnvironmentNotFound = "environment_not_found"
 )
@@ -49,6 +52,9 @@ const (
 	nonceBytes       = 16
 	keyHexLen        = 32
 	keyPrefix        = "sync_"
+	// minSecretLen and maxSecretLen bound the signing secret, as the server does.
+	minSecretLen = 32
+	maxSecretLen = 4096
 )
 
 // Target is what to sync.
@@ -65,12 +71,17 @@ type Target struct {
 	Attempts int
 	// RetryWait is the pause between attempts: 0 means one second, doubled each time.
 	RetryWait time.Duration
+	// SigningSecret, when set, is sent so Strait stores it for the endpoint: needed when the endpoint is
+	// new to Strait or its secret changed, and the key then needs secrets:write. Empty sends none.
+	SigningSecret string
 }
 
 // Request is the body of the sync call, and the key that makes it safe to repeat.
 type Request struct {
 	URL         string `json:"url"`
 	Environment string `json:"environment"`
+	// SigningSecret is the endpoint's signing secret, sent only when the caller asked for it.
+	SigningSecret string `json:"signing_secret,omitempty"`
 	// IdempotencyKey travels as the Idempotency-Key header, never in the body.
 	IdempotencyKey string `json:"-"`
 }
@@ -165,7 +176,10 @@ func Sync(ctx context.Context, srv Server, t Target) (Report, error) {
 			return Report{}, err
 		}
 	}
-	req := Request{URL: t.URL, Environment: t.Environment, IdempotencyKey: IdempotencyKey(t.Environment, t.URL, nonce)}
+	req := Request{
+		URL: t.URL, Environment: t.Environment, SigningSecret: t.SigningSecret,
+		IdempotencyKey: IdempotencyKey(t.Environment, t.URL, nonce),
+	}
 	resp, err := callWithRetry(ctx, srv, req, t)
 	if err != nil {
 		return Report{}, err
@@ -230,6 +244,10 @@ func validate(t Target) error {
 	if u.User != nil {
 		return api.Usagef("remove the credentials from the URL", "the sync URL must not hold credentials")
 	}
+	if n := len(t.SigningSecret); n > 0 && (n < minSecretLen || n > maxSecretLen) {
+		return api.Usagef("set STRAIT_SIGNING_SECRET to the signing secret your app uses",
+			"the signing secret must be %d to %d bytes, it is %d", minSecretLen, maxSecretLen, n)
+	}
 	return nil
 }
 
@@ -262,7 +280,11 @@ func explain(err error, t Target) error {
 	case apiErr.Code == CodeEndpointUnreachable:
 		out.Hint = "check that " + t.URL + " answers from the internet (the host may still be deploying: add `--wait-ready 2m`), and that it is the serve() URL"
 	case apiErr.Code == CodeDescribeSignatureInvalid:
-		out.Hint = "the endpoint did not sign its answer with the signing secret Strait holds: check STRAIT_SIGNING_SECRET of the app against the environment, then run sync again"
+		out.Hint = "the endpoint refused Strait's signature, so Strait and the app hold different signing secrets: " +
+			"if you changed the app's secret, set STRAIT_SIGNING_SECRET to it and run sync again with --with-signing-secret"
+	case apiErr.Code == CodeSigningSecretRequired:
+		out.Hint = "this endpoint is new to Strait: set STRAIT_SIGNING_SECRET to the app's signing secret and run sync again " +
+			"with --with-signing-secret (the key needs secrets:write)"
 	}
 	return &out
 }

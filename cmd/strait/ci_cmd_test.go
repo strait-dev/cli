@@ -312,3 +312,81 @@ func TestReadBundleDefaultsInOrder(t *testing.T) {
 		t.Fatal("a named file that is missing is an error")
 	}
 }
+
+// syncBodyServer answers every sync with answer and keeps the last body it got.
+func syncBodyServer(t *testing.T, status int, answer any, got *atomic.Value) string {
+	t.Helper()
+	return newTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		got.Store(body)
+		respondJSON(t, w, status, answer)
+	})).URL
+}
+
+func TestSyncWithSigningSecretSendsItAndNeverPrintsIt(t *testing.T) {
+	t.Parallel()
+	secret := "whsec_" + strings.Repeat("a1", 20)
+	answer := map[string]any{
+		"code_version": "abc123", "url": "https://a.example.com", "status": "created",
+		"workflows": []map[string]string{}, "jobs": []map[string]string{}, "missing_workflows": []string{},
+	}
+	args := []string{"sync", "--url", "https://a.example.com", "--env", "production"}
+	tests := []struct {
+		name     string
+		withFlag bool
+		wantSent bool
+	}{
+		{"flag sends the variable", true, true},
+		{"variable alone sends nothing", false, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var got atomic.Value
+			env := ciEnv(syncBodyServer(t, http.StatusOK, answer, &got))
+			env["STRAIT_SIGNING_SECRET"] = secret
+			run := args
+			if tt.withFlag {
+				run = append(slices.Clone(args), "--with-signing-secret")
+			}
+			r := runCLIEnv(t, env, run...)
+			if r.code != 0 {
+				t.Fatalf("exit %d, stdout %q, stderr %q", r.code, r.stdout, r.stderr)
+			}
+			body, _ := got.Load().(map[string]any)
+			if sent, ok := body["signing_secret"]; ok != tt.wantSent || (tt.wantSent && sent != secret) {
+				t.Fatalf("body = %v, want the secret sent: %v", body, tt.wantSent)
+			}
+			if strings.Contains(r.stdout+r.stderr, secret) {
+				t.Fatal("the signing secret was printed")
+			}
+		})
+	}
+}
+
+func TestSyncWithSigningSecretNeedsTheVariable(t *testing.T) {
+	t.Parallel()
+	var calls atomic.Int32
+	url := syncServer(t, http.StatusOK, map[string]any{}, &calls)
+	r := runCLIEnv(t, ciEnv(url), "sync", "--url", "https://a.example.com", "--env", "production", "--with-signing-secret")
+	if r.code != ExitConfigError || calls.Load() != 0 || !strings.Contains(errorBody(t, r)["hint"].(string), "STRAIT_SIGNING_SECRET") {
+		t.Fatalf("exit %d, calls %d, stdout %q", r.code, calls.Load(), r.stdout)
+	}
+}
+
+func TestSyncRefusalNeverEchoesTheSigningSecret(t *testing.T) {
+	t.Parallel()
+	secret := strings.Repeat("z", 40)
+	var got atomic.Value
+	refusal := map[string]any{"error": map[string]any{"code": "describe_signature_invalid", "message": "endpoint refused secret " + secret}}
+	env := ciEnv(syncBodyServer(t, http.StatusBadGateway, refusal, &got))
+	env["STRAIT_SIGNING_SECRET"] = secret
+	r := runCLIEnv(t, env, "sync", "--url", "https://a.example.com", "--env", "production", "--with-signing-secret")
+	if r.code != ExitServerError || strings.Contains(r.stdout+r.stderr, secret) {
+		t.Fatalf("exit %d, output holds the secret: %v", r.code, strings.Contains(r.stdout+r.stderr, secret))
+	}
+	if !strings.Contains(errorBody(t, r)["hint"].(string), "--with-signing-secret") {
+		t.Fatalf("hint does not name the flag: %q", r.stdout)
+	}
+}
