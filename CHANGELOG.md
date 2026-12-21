@@ -4,6 +4,17 @@ All notable changes to the Strait CLI are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Fixed
+
+- `strait dev stop` and `dev status` no longer count a program that is just starting under a reused pid as the app the CLI started, so `dev stop` cannot signal it.
+
+### Changed
+
+- The Homebrew cask removes the macOS quarantine flag with install steps instead of a Ruby hook, which goreleaser deprecated; its description is updated for v2.
+- `make release-smoke VERSION=x.y.z` checks a published release: every checksum, and each binary this machine can run.
+
 ## [0.2.1] - 2026-12-21
 
 ### Changed
