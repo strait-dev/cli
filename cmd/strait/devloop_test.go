@@ -114,7 +114,7 @@ type devRig struct {
 	script   scriptRunner
 }
 
-func newRig(t *testing.T, packageJSON string) *devRig {
+func newDevRig(t *testing.T, packageJSON string) *devRig {
 	t.Helper()
 	dir := t.TempDir()
 	if packageJSON != "" {
@@ -273,7 +273,7 @@ func TestDevLoopCommandsNeedNoKey(t *testing.T) {
 
 func TestDevNeverSendsStoredKey(t *testing.T) {
 	t.Parallel()
-	rig := newRig(t, devPackage)
+	rig := newDevRig(t, devPackage)
 	var gotEnv []string
 	var gotDrop []string
 	rig.script = func(_ context.Context, a app.App, script string, env []string, stdout, _ io.Writer) error {
@@ -336,7 +336,7 @@ func TestDevNeverSendsStoredKey(t *testing.T) {
 
 func TestDevDockerMissing(t *testing.T) {
 	t.Parallel()
-	rig := newRig(t, devPackage)
+	rig := newDevRig(t, devPackage)
 	rig.docker.missing = true
 	ran := false
 	rig.script = func(context.Context, app.App, string, []string, io.Writer, io.Writer) error {
@@ -364,7 +364,7 @@ func TestDevPortInUse(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = l.Close() })
 	port := l.Addr().(*net.TCPAddr).Port //nolint:forcetypeassert // a TCP listener
-	rig := newRig(t, devPackage)
+	rig := newDevRig(t, devPackage)
 	r := rig.run(t.Context(), t, nil, "dev", "--detach", "--api-port", fmt.Sprint(port))
 	if r.code != ExitGeneralError {
 		t.Fatalf("exit %d, want 1: %s", r.code, r.stdout)
@@ -380,7 +380,7 @@ func TestDevPortInUse(t *testing.T) {
 
 func TestDevAppExits(t *testing.T) {
 	t.Parallel()
-	rig := newRig(t, devPackage)
+	rig := newDevRig(t, devPackage)
 	rig.script = func(_ context.Context, _ app.App, _ string, _ []string, _, _ io.Writer) error {
 		return &app.ExitError{Script: "dev", Code: 7, Err: errors.New("exit status 7")}
 	}
@@ -403,7 +403,7 @@ func TestDevAppExits(t *testing.T) {
 
 func TestDevAppExitsCleanlyStopsStack(t *testing.T) {
 	t.Parallel()
-	rig := newRig(t, devPackage)
+	rig := newDevRig(t, devPackage)
 	rig.script = func(context.Context, app.App, string, []string, io.Writer, io.Writer) error { return nil }
 	r := rig.run(t.Context(), t, nil, "dev")
 	if r.code != 0 {
@@ -416,7 +416,7 @@ func TestDevAppExitsCleanlyStopsStack(t *testing.T) {
 
 func TestDevCtrlCDrainsWithALiveContext(t *testing.T) {
 	t.Parallel()
-	rig := newRig(t, devPackage)
+	rig := newDevRig(t, devPackage)
 	ctx, cancel := context.WithCancel(t.Context())
 	rig.script = func(_ context.Context, _ app.App, _ string, _ []string, _, _ io.Writer) error {
 		cancel() // Ctrl-C
@@ -440,7 +440,7 @@ func TestDevCtrlCDrainsWithALiveContext(t *testing.T) {
 
 func TestDevWithoutDevScriptExits3(t *testing.T) {
 	t.Parallel()
-	rig := newRig(t, `{"name":"demo","scripts":{"build":"tsc"}}`)
+	rig := newDevRig(t, `{"name":"demo","scripts":{"build":"tsc"}}`)
 	r := rig.run(t.Context(), t, nil, "dev")
 	if r.code != ExitConfigError {
 		t.Fatalf("exit %d, want 3: %s", r.code, r.stdout)
@@ -452,7 +452,7 @@ func TestDevWithoutDevScriptExits3(t *testing.T) {
 
 func TestDevDetachStatusLogsStop(t *testing.T) {
 	t.Parallel()
-	rig := newRig(t, "")
+	rig := newDevRig(t, "")
 	rig.docker.logLine = "server ready with " + localKey + "\n"
 
 	up := rig.run(t.Context(), t, userVars, "dev", "--detach", "--image", "strait-server:test")
@@ -502,7 +502,7 @@ func TestDevDetachStatusLogsStop(t *testing.T) {
 
 func TestDevOutputHasNoSecret(t *testing.T) {
 	t.Parallel()
-	rig := newRig(t, devPackage)
+	rig := newDevRig(t, devPackage)
 	rig.docker.logLine = "key " + localKey + " signing esec_" + strings.Repeat("ab", 32) + "\n"
 	rig.script = func(_ context.Context, _ app.App, _ string, env []string, stdout, stderr io.Writer) error {
 		_, _ = io.WriteString(stdout, strings.Join(env, " ")+"\n")
@@ -546,7 +546,7 @@ func TestTestPassesExitCode(t *testing.T) { //nolint:paralleltest // it sets PAT
 		t.Run(fmt.Sprint(code), func(t *testing.T) {
 			fakeNPM(t)
 			t.Setenv("FAKE_EXIT", fmt.Sprint(code))
-			rig := newRig(t, devPackage)
+			rig := newDevRig(t, devPackage)
 			r := rig.run(t.Context(), t, nil, "test")
 			if r.code != code {
 				t.Fatalf("exit %d, want %d: %s%s", r.code, code, r.stdout, r.stderr)
@@ -567,7 +567,7 @@ func TestTestRunsWithoutKeyOrServer(t *testing.T) { //nolint:paralleltest // it 
 		t.Setenv(name, "from-the-user-"+name)
 	}
 	t.Setenv("STRAIT_API_KEY", envKeyValue)
-	rig := newRig(t, devPackage)
+	rig := newDevRig(t, devPackage)
 	r := rig.run(t.Context(), t, userVars, "test", "--", "-t", "my workflow")
 	if r.code != 0 {
 		t.Fatalf("exit %d: %s%s", r.code, r.stdout, r.stderr)
@@ -607,7 +607,7 @@ func TestTestWithoutScriptExits3(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			r := newRig(t, pkg).run(t.Context(), t, nil, "test")
+			r := newDevRig(t, pkg).run(t.Context(), t, nil, "test")
 			if r.code != ExitConfigError {
 				t.Fatalf("exit %d, want 3: %s", r.code, r.stdout)
 			}
@@ -620,7 +620,7 @@ func TestTestWithoutScriptExits3(t *testing.T) {
 
 func TestTestRefusesLooseArguments(t *testing.T) {
 	t.Parallel()
-	r := newRig(t, devPackage).run(t.Context(), t, nil, "test", "-t", "x")
+	r := newDevRig(t, devPackage).run(t.Context(), t, nil, "test", "-t", "x")
 	if r.code != ExitConfigError {
 		t.Fatalf("exit %d, want 3: %s", r.code, r.stdout)
 	}
