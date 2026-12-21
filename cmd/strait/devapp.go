@@ -114,7 +114,7 @@ func (f devAppFiles) openLog() (*os.File, error) {
 	if err := os.MkdirAll(f.dir, devAppDirMode); err != nil {
 		return nil, fmt.Errorf("create the state folder: %w", err)
 	}
-	log, err := os.OpenFile(f.log(), os.O_CREATE|os.O_WRONLY|os.O_APPEND, devAppFileMode) //nolint:gosec // the state folder of the stack plus a fixed name
+	log, err := os.OpenFile(f.log(), os.O_CREATE|os.O_WRONLY|os.O_APPEND, devAppFileMode)
 	if err != nil {
 		return nil, fmt.Errorf("open the app log: %w", err)
 	}
@@ -193,7 +193,7 @@ func (f devAppFiles) stop(grace time.Duration) (bool, error) {
 // copyLog writes the log at path to w. With follow it keeps reading what the app appends until ctx ends
 // or the app has ended and its log is drained. Nothing is written for a log that does not exist.
 func copyLog(ctx context.Context, path string, w io.Writer, follow bool, alive func() bool) error {
-	file, err := os.Open(path) //nolint:gosec // the state folder of the stack plus a fixed name
+	file, err := os.Open(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}

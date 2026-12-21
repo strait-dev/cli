@@ -56,7 +56,7 @@ folder), prints the status as JSON, and returns. Then:
   strait runs steps <run-id>           read what happened
   strait dev status                    the stack and the app (running, pid, exit code if it ended)
   strait dev logs [--follow] [--app|--server]    the app and the server, redacted
-  strait dev stop                      stop the app, then the stack
+  strait dev stop                      end the app, then the stack
 
 --no-app starts the stack without the app (with or without --detach). Run your own app against it with
 ` + "`strait dev exec -- <command>`" + `, which adds the stack's environment to one command.
@@ -118,18 +118,23 @@ func (s *appState) runDev(ctx context.Context, f devFlags) error {
 		return s.runDevDetached(ctx, opts, project, f.noApp)
 	}
 
+	return s.runDevForeground(ctx, opts, project, f.noApp)
+}
+
+// runDevForeground starts the stack and, unless noApp, runs the dev script of the project until it
+// ends or Ctrl-C, then stops the stack.
+func (s *appState) runDevForeground(ctx context.Context, opts localstack.Options, project app.App, noApp bool) error {
 	stack, err := localstack.Start(ctx, opts)
 	if err != nil {
 		return devError(err)
 	}
-	secrets := []string{stack.Key.Reveal(), stack.SigningSecret.Reveal()}
 	out := s.errOut()
 	styles.Fprintln(out, styles.Success("local stack is ready"))
 	styles.Fprintln(out, styles.KeyValue("API", stack.APIURL))
 	styles.Fprintln(out, styles.KeyValue("worker", stack.WorkerAddr))
-	styles.Fprintln(out, styles.KeyValue("project", stack.ProjectID))
+	styles.Fprintln(out, styles.KeyValue(fieldProject, stack.ProjectID))
 
-	if f.noApp {
+	if noApp {
 		styles.Fprintln(out, styles.Muted("no app: run yours with `strait dev exec -- <command>` from another terminal; Ctrl-C stops the stack"))
 		<-ctx.Done()
 		return s.drainStack(ctx, stack)
@@ -137,18 +142,27 @@ func (s *appState) runDev(ctx context.Context, f devFlags) error {
 	styles.Fprintln(out, styles.Muted("running `"+string(project.PackageManager)+" run "+devScript+"`; Ctrl-C stops the app and the stack"))
 
 	project.DropEnv = connectionEnv
-	appOut := newRedactWriter(out, secrets...)
+	appOut := newRedactWriter(out, stack.Key.Reveal(), stack.SigningSecret.Reveal())
 	runErr := s.dev.run(ctx, project, devScript, stack.AppEnv(), appOut, appOut)
 	appOut.Flush()
 	interrupted := ctx.Err() != nil
 
-	stopErr := s.drainStack(ctx, stack)
+	return endDev(out, s.drainStack(ctx, stack), runErr, interrupted)
+}
+
+// endDev is the result of `strait dev` once the app ended and the stack was stopped (stopErr is why it
+// could not be). A stack that cannot be removed is the error unless the app failed too: then the exit
+// code is the app's and a warning on stderr names the next command.
+func endDev(out io.Writer, stopErr, runErr error, interrupted bool) error {
 	code, appErr := appResult(runErr, interrupted)
-	if stopErr != nil {
-		if code == 0 {
-			return stopErr
+	if appErr != nil && code != 0 {
+		if stopErr != nil {
+			styles.Fprintln(out, styles.Warn("the stack could not be removed: run `strait dev stop`"))
 		}
-		styles.Fprintln(out, styles.Warn("the stack could not be removed: run `strait dev stop`"))
+		return &api.ExitError{Code: code, Err: appErr}
+	}
+	if stopErr != nil {
+		return stopErr
 	}
 	if appErr != nil {
 		return &api.ExitError{Code: code, Err: appErr}
@@ -195,8 +209,7 @@ func appResult(runErr error, interrupted bool) (int, error) {
 	if runErr == nil || interrupted {
 		return 0, nil
 	}
-	var ee *app.ExitError
-	if errors.As(runErr, &ee) {
+	if ee, ok := errors.AsType[*app.ExitError](runErr); ok {
 		return ee.Code, &api.Error{
 			Code:    "dev_app_exited",
 			Message: fmt.Sprintf("the app exited with code %d; the stack is stopped", ee.Code),
@@ -284,7 +297,7 @@ func (s *appState) loadStack() (*localstack.Stack, error) {
 
 func newDevStatusCommand(state *appState) *cobra.Command {
 	return &cobra.Command{
-		Use:   "status",
+		Use:   fieldStatus,
 		Short: "Show the local stack and the app: URLs, project, containers, the app's pid and exit code",
 		Long: `Shows the stack that "strait dev --detach" started: the API URL, the worker address, the project, the image,
 each container's state, and whether the server answers /health/ready. When the command also started the app, the
@@ -354,55 +367,75 @@ func (s *appState) devLogs(ctx context.Context, follow, appFlag, serverFlag bool
 	if err != nil {
 		return err
 	}
-	wantApp := appFlag || !serverFlag
-	wantServer := serverFlag || !appFlag
-	if rec == nil {
-		if appFlag && !serverFlag {
-			return &api.ExitError{Code: ExitNotFound, Err: &api.Error{
-				Code:    codeDevNoApp,
-				Message: "no app was started with this stack",
-				Hint:    "start one with `strait dev stop` and `strait dev --detach`, or run your own with `strait dev exec -- <command>`",
-			}}
-		}
-		wantApp = false
+	plan, err := planLogs(rec != nil, appFlag, serverFlag)
+	if err != nil {
+		return err
 	}
 
 	redacted := newRedactWriter(s.out(), stack.Key.Reveal(), stack.SigningSecret.Reveal())
 	defer redacted.Flush()
-	var appW, serverW io.Writer = redacted, redacted
-	if wantApp && wantServer {
-		a, sv := newPrefixWriter(redacted, "[app] "), newPrefixWriter(redacted, "[server] ")
-		defer a.Flush()
-		defer sv.Flush()
-		appW, serverW = a, sv
-	}
+	appW, serverW, flush := plan.writers(redacted)
+	defer flush()
 	readApp := func() error {
 		return copyLog(ctx, files.log(), appW, follow, func() bool { return app.GroupAlive(rec.PID) })
 	}
 	readServer := func() error { return stack.Logs(ctx, serverW, follow) }
 
 	switch {
-	case wantApp && wantServer && follow:
+	case plan.app && plan.server && follow:
 		return followBoth(readApp, readServer)
-	case wantApp && wantServer:
+	case plan.app && plan.server:
 		return errors.Join(devError(readServer()), readApp())
-	case wantApp:
+	case plan.app:
 		return readApp()
 	default:
 		return devError(readServer())
 	}
 }
 
+// logPlan says which logs `strait dev logs` shows.
+type logPlan struct {
+	app    bool
+	server bool
+}
+
+// planLogs picks the logs to show. Both by default; --app or --server pick one. A stack with no app
+// shows the server log, and --app alone is the error dev_no_app.
+func planLogs(hasApp, appFlag, serverFlag bool) (logPlan, error) {
+	plan := logPlan{app: appFlag || !serverFlag, server: serverFlag || !appFlag}
+	if hasApp {
+		return plan, nil
+	}
+	if appFlag && !serverFlag {
+		return logPlan{}, &api.ExitError{Code: ExitNotFound, Err: &api.Error{
+			Code:    codeDevNoApp,
+			Message: "no app was started with this stack",
+			Hint:    "start one with `strait dev stop` and `strait dev --detach`, or run your own with `strait dev exec -- <command>`",
+		}}
+	}
+	plan.app = false
+	return plan, nil
+}
+
+// writers returns where the app log and the server log go: both to out, or, when both are shown,
+// each behind its own prefix. flush writes what the prefixes still hold.
+func (p logPlan) writers(out io.Writer) (appW, serverW io.Writer, flush func()) {
+	if !p.app || !p.server {
+		return out, out, func() {}
+	}
+	a, sv := newPrefixWriter(out, "[app] "), newPrefixWriter(out, "[server] ")
+	return a, sv, func() {
+		a.Flush()
+		sv.Flush()
+	}
+}
+
 // followBoth reads both logs at once. The server log ends only with Ctrl-C.
 func followBoth(readApp, readServer func() error) error {
 	var wg sync.WaitGroup
-	var appErr, serverErr error
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		appErr = readApp()
-	}()
-	serverErr = readServer()
+	var appErr error
+	wg.Go(func() { appErr = readApp() })
+	serverErr := readServer()
 	wg.Wait()
 	return errors.Join(appErr, devError(serverErr))
 }
@@ -435,7 +468,7 @@ the volume, the stored key and the state files. Exits 5 with the code dev_not_ru
 			if err := stack.Stop(ctx); err != nil {
 				return devError(err)
 			}
-			return printData(state, map[string]any{"stopped": true, "name": stack.Name, "app_stopped": appStopped})
+			return printData(state, map[string]any{"stopped": true, fieldName: stack.Name, "app_stopped": appStopped})
 		},
 	}
 }
@@ -481,8 +514,7 @@ func (s *appState) devExec(ctx context.Context, argv []string) error {
 	if runErr == nil {
 		return nil
 	}
-	var ee *app.ExitError
-	if errors.As(runErr, &ee) {
+	if ee, ok := errors.AsType[*app.ExitError](runErr); ok {
 		code := ee.Code
 		if ctx.Err() != nil && code == 0 {
 			code = exitInterrupted

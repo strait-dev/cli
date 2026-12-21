@@ -312,8 +312,7 @@ func whoamiFrom(state *appState, me *gen.Me) whoamiOutput {
 
 // credentialsError gives a credentials failure the error shape of the CLI.
 func credentialsError(err error) error {
-	var ce *credentials.Error
-	if errors.As(err, &ce) {
+	if ce, ok := errors.AsType[*credentials.Error](err); ok {
 		if errors.Is(err, credentials.ErrNoKey) {
 			return api.MissingKey()
 		}

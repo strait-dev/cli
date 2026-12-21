@@ -59,33 +59,11 @@ type appState struct {
 	dev devEnv
 }
 
-func newRootCommand(args []string, stdout, stderr io.Writer, env environment) (*cobra.Command, *appState) {
-	opts := &rootOptions{}
-	state := &appState{opts: opts, stdout: stdout, stderr: stderr, env: env}
-	state.dev.Stack.Secrets = env.DevSecrets
+// defaultTimeout is the API request timeout when --timeout is not given.
+const defaultTimeout = 30 * time.Second
 
-	cmd := &cobra.Command{
-		Use:   "strait",
-		Short: "Strait CLI: run, inspect and operate Strait from a terminal or an agent",
-		Long: "Strait CLI works with a Strait v2 server. Agents: run `strait guide` for how to use it and " +
-			"`strait commands --json` for every command, flag and exit code.",
-		SilenceUsage:  true,
-		SilenceErrors: true,
-		Args:          usageArgs(cobra.NoArgs),
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			return cmd.Help()
-		},
-		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
-			return state.resolve(cmd)
-		},
-	}
-	cmd.SetOut(stdout)
-	cmd.SetErr(stderr)
-	cmd.SetArgs(args)
-	cmd.SetFlagErrorFunc(func(c *cobra.Command, err error) error {
-		return &api.UsageError{Message: err.Error(), Hint: "run `strait " + strings.TrimPrefix(c.CommandPath(), "strait ") + " --help`, or `strait commands --json`"}
-	})
-
+// addRootFlags declares the flags every command takes.
+func addRootFlags(cmd *cobra.Command, opts *rootOptions) {
 	pf := cmd.PersistentFlags()
 	pf.StringVar(&opts.serverURL, "server", "", "server URL (default: the context's, else http://localhost:8080)")
 	pf.StringVar(&opts.projectID, "project", "", "project id, sent as X-Project-Id")
@@ -97,9 +75,12 @@ func newRootCommand(args []string, stdout, stderr io.Writer, env environment) (*
 	pf.BoolVarP(&opts.quiet, "quiet", "q", false, "print only ids, one per line")
 	pf.StringVar(&opts.contextName, "context", "", "context name override")
 	pf.StringVar(&opts.configPath, "config", "", "config file path")
-	pf.DurationVar(&opts.timeout, "timeout", 30*time.Second, "API request timeout")
+	pf.DurationVar(&opts.timeout, "timeout", defaultTimeout, "API request timeout")
 	pf.BoolVar(&opts.debug, "debug", false, "print HTTP method, path and status of each request to stderr")
+}
 
+// addSubcommands adds every command of the CLI to the root.
+func addSubcommands(cmd *cobra.Command, state *appState) {
 	cmd.AddCommand(newVersionCommand(state))
 	cmd.AddCommand(newCompletionCommand(cmd))
 	cmd.AddCommand(newContextCommand(state))
@@ -125,6 +106,35 @@ func newRootCommand(args []string, stdout, stderr io.Writer, env environment) (*
 	cmd.AddCommand(newSyncCommand(state))
 	cmd.AddCommand(newApplyCommand(state))
 	cmd.AddCommand(newDiffCommand(state))
+}
+
+func newRootCommand(args []string, stdout, stderr io.Writer, env environment) (*cobra.Command, *appState) {
+	opts := &rootOptions{}
+	state := &appState{opts: opts, stdout: stdout, stderr: stderr, env: env}
+	state.dev.Stack.Secrets = env.DevSecrets
+
+	cmd := &cobra.Command{
+		Use:   "strait",
+		Short: "Strait CLI: run, inspect and operate Strait from a terminal or an agent",
+		Long: "Strait CLI works with a Strait v2 server. Agents: run `strait guide` for how to use it and " +
+			"`strait commands --json` for every command, flag and exit code.",
+		SilenceUsage:  true,
+		SilenceErrors: true,
+		Args:          usageArgs(cobra.NoArgs),
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return cmd.Help()
+		},
+		PersistentPreRunE: state.preRun,
+	}
+	cmd.SetOut(stdout)
+	cmd.SetErr(stderr)
+	cmd.SetArgs(args)
+	cmd.SetFlagErrorFunc(func(c *cobra.Command, err error) error {
+		return &api.UsageError{Message: err.Error(), Hint: "run `strait " + strings.TrimPrefix(c.CommandPath(), "strait ") + " --help`, or `strait commands --json`"}
+	})
+
+	addRootFlags(cmd, opts)
+	addSubcommands(cmd, state)
 
 	cmd.SetArgs(expandAliasArgs(args, extractConfigPath(args)))
 	registerRootCompletions(cmd)
@@ -132,9 +142,14 @@ func newRootCommand(args []string, stdout, stderr io.Writer, env environment) (*
 	return cmd, state
 }
 
+// preRun resolves the options before any command runs.
+func (s *appState) preRun(cmd *cobra.Command, _ []string) error {
+	return s.resolve(cmd.Context(), cmd)
+}
+
 // resolve loads the config and fills the options from flags, environment, the
 // active context and the keyring, in that order of precedence.
-func (s *appState) resolve(cmd *cobra.Command) error {
+func (s *appState) resolve(ctx context.Context, cmd *cobra.Command) error {
 	opts := s.opts
 	loaded, err := cliconfig.Load(opts.configPath)
 	if err != nil {
@@ -162,7 +177,7 @@ func (s *appState) resolve(cmd *cobra.Command) error {
 		Env:             cliEnv(s.env.Getenv),
 		ContextOverride: opts.contextName,
 	})
-	s.loadKey(cmd.Context(), &resolved)
+	s.loadKey(ctx, &resolved)
 	timeout, err := time.ParseDuration(resolved.Timeout)
 	if err != nil {
 		return &api.UsageError{Message: fmt.Sprintf("invalid timeout %q: %v", resolved.Timeout, err), Hint: "use a duration such as 30s or 2m"}
@@ -203,9 +218,6 @@ func (s *appState) loadKey(ctx context.Context, resolved *cliconfig.Resolved) {
 	if s.env.Credentials == nil {
 		return
 	}
-	if ctx == nil {
-		ctx = context.Background()
-	}
 	key, source, err := s.env.Credentials.Load(ctx, resolved.ContextName)
 	switch {
 	case err == nil:
@@ -218,7 +230,7 @@ func (s *appState) loadKey(ctx context.Context, resolved *cliconfig.Resolved) {
 
 func registerRootCompletions(cmd *cobra.Command) {
 	_ = cmd.RegisterFlagCompletionFunc("format", func(_ *cobra.Command, _ []string, _ string) ([]string, cobra.ShellCompDirective) {
-		return []string{"table", "json", "jsonl", "compact", "yaml", "csv", "wide", "go-template", "jsonpath"}, cobra.ShellCompDirectiveNoFileComp
+		return []string{formatTable, formatJSON, "jsonl", "compact", "yaml", "csv", "wide", "go-template", "jsonpath"}, cobra.ShellCompDirectiveNoFileComp
 	})
 
 	_ = cmd.RegisterFlagCompletionFunc("context", func(c *cobra.Command, _ []string, _ string) ([]string, cobra.ShellCompDirective) {
@@ -239,7 +251,7 @@ func registerRootCompletions(cmd *cobra.Command) {
 }
 
 func extractConfigPath(args []string) string {
-	for i := range len(args) {
+	for i := range args {
 		if args[i] == "--config" && i+1 < len(args) {
 			return strings.TrimSpace(args[i+1])
 		}
@@ -274,7 +286,7 @@ func newVersionCommand(state *appState) *cobra.Command {
 				"os_arch": fmt.Sprintf("%s/%s", runtime.GOOS, runtime.GOARCH),
 			}
 			if checkServer {
-				info["server"] = state.serverStatus(cmd)
+				info["server"] = state.serverStatus(cmd.Context())
 			}
 			return printData(state, info)
 		},
@@ -285,14 +297,14 @@ func newVersionCommand(state *appState) *cobra.Command {
 }
 
 // serverStatus reads /health of the configured server for `version --check-server`.
-func (s *appState) serverStatus(cmd *cobra.Command) map[string]any {
+func (s *appState) serverStatus(ctx context.Context) map[string]any {
 	status := map[string]any{"url": s.opts.serverURL}
 	c, err := s.newAPIClientNoKey()
 	if err != nil {
 		status["error"] = api.As(err).Message
 		return status
 	}
-	h, err := c.Health(cmd.Context())
+	h, err := c.Health(ctx)
 	if err != nil {
 		shaped := api.As(err)
 		status["reachable"] = false

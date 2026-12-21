@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -32,7 +33,7 @@ func loadHomeConfigForWrite() (*cliconfig.File, string, error) {
 		return nil, "", err
 	}
 	if loaded.Data == nil {
-		return nil, "", fmt.Errorf("unable to load home config")
+		return nil, "", errors.New("unable to load home config")
 	}
 	return loaded.Data, loaded.Path, nil
 }

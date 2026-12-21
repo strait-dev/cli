@@ -73,7 +73,8 @@ func runWith(ctx context.Context, args []string, stdout, stderr io.Writer, env e
 		}
 	}()
 
-	root, state := newRootCommand(args, stdout, stderr, env)
+	// cobra hands ctx to every command through ExecuteContext and cmd.Context(), so the commands built here take none.
+	root, state := newRootCommand(args, stdout, stderr, env) //nolint:contextcheck // false positive: ctx reaches the commands through root.ExecuteContext(ctx) below
 	if err := root.ExecuteContext(ctx); err != nil {
 		return reportError(state, err, args, stdout, stderr)
 	}
@@ -90,8 +91,7 @@ func reportError(state *appState, err error, args []string, stdout, stderr io.Wr
 	}
 	code := api.ExitCode(err)
 	shaped := api.As(err)
-	var exit *api.ExitError
-	if errors.As(err, &exit) {
+	if exit, ok := errors.AsType[*api.ExitError](err); ok {
 		switch {
 		case exit.Silent():
 			// The command's own output already said what went wrong.

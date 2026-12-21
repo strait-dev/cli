@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -78,7 +79,7 @@ func isTTYRich(state *appState) bool {
 		return false
 	}
 	f := state.opts.outputFormat
-	return f == "" || f == "table"
+	return f == "" || f == formatTable
 }
 
 // usageArgs makes an argument check of cobra answer with a usage error, which
@@ -135,7 +136,7 @@ func loadConfigForWrite(state *appState) (*cliconfig.File, string, error) {
 		return nil, "", err
 	}
 	if loaded.Data == nil {
-		return nil, "", fmt.Errorf("unable to load config")
+		return nil, "", errors.New("unable to load config")
 	}
 
 	state.config = loaded.Data
@@ -169,7 +170,7 @@ func (s *appState) newAPIClientNoKey() (*api.Client, error) {
 func (s *appState) httpClient() *http.Client {
 	httpClient := &http.Client{Timeout: s.opts.timeout}
 	if s.opts.debug {
-		httpClient.Transport = &debugTransport{next: http.DefaultTransport, w: s.errOut()}
+		httpClient.Transport = &debugTransport{next: newBaseTransport(), w: s.errOut()}
 	}
 	return httpClient
 }
@@ -187,6 +188,27 @@ func (s *appState) buildClient(key string) (*api.Client, error) {
 		return nil, fmt.Errorf("build API client: %w", err)
 	}
 	return c, nil
+}
+
+// Limits of the transport under the debug trace: the ones net/http uses for its default transport.
+const (
+	transportMaxIdleConns    = 100
+	transportIdleConnTimeout = 90 * time.Second
+	transportTLSTimeout      = 10 * time.Second
+	transportContinueTimeout = time.Second
+)
+
+// newBaseTransport is the transport the debug trace wraps: proxy from the environment, HTTP/2 and the
+// default limits of net/http.
+func newBaseTransport() *http.Transport {
+	return &http.Transport{
+		Proxy:                 http.ProxyFromEnvironment,
+		ForceAttemptHTTP2:     true,
+		MaxIdleConns:          transportMaxIdleConns,
+		IdleConnTimeout:       transportIdleConnTimeout,
+		TLSHandshakeTimeout:   transportTLSTimeout,
+		ExpectContinueTimeout: transportContinueTimeout,
+	}
 }
 
 // debugTransport logs method, path, status and latency to stderr. It never logs
@@ -225,15 +247,4 @@ func requireConfirmation(state *appState, msg string, yes bool) error {
 		return api.Usagef("", "operation canceled")
 	}
 	return nil
-}
-
-// requireProjectID resolves the project id from a flag value or the context.
-func requireProjectID(state *appState, flagValue string) (string, error) {
-	if flagValue != "" {
-		return flagValue, nil
-	}
-	if state.opts.projectID != "" {
-		return state.opts.projectID, nil
-	}
-	return "", api.Usagef("pass --project <id>, or set STRAIT_PROJECT, or `strait context create <name> --project <id>`", "project id is required")
 }
