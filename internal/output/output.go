@@ -343,6 +343,10 @@ func toStringMap(v reflect.Value) (map[string]string, error) {
 }
 
 func stringify(v any) string {
+	if isNilPointer(v) {
+		// A nil pointer is an absent value: an empty cell, never a call of String on nil.
+		return ""
+	}
 	switch val := v.(type) {
 	case string:
 		return val
@@ -364,6 +368,16 @@ func stringify(v any) string {
 		}
 		return string(b)
 	}
+}
+
+// isNilPointer reports whether v is a nil pointer of any type, which a type switch
+// on fmt.Stringer would still match.
+func isNilPointer(v any) bool {
+	if v == nil {
+		return false
+	}
+	rv := reflect.ValueOf(v)
+	return rv.Kind() == reflect.Pointer && rv.IsNil()
 }
 
 func mapKeys(m map[string]struct{}) []string {

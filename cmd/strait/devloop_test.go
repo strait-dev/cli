@@ -37,6 +37,8 @@ type fakeDocker struct {
 	missing  bool
 	removed  bool
 	logLine  string
+	// onStop, when set, runs at the first stop or rm of a container.
+	onStop func()
 }
 
 func (f *fakeDocker) Run(ctx context.Context, c localstack.Command) ([]byte, error) {
@@ -61,6 +63,10 @@ func (f *fakeDocker) Run(ctx context.Context, c localstack.Command) ([]byte, err
 		}
 		return []byte("strait-dev-server\trunning\nstrait-dev-postgres\trunning\nstrait-dev-redis\trunning\n"), nil
 	case "stop", "rm":
+		if f.onStop != nil {
+			f.onStop()
+			f.onStop = nil
+		}
 		f.liveStop = append(f.liveStop, ctx.Err() == nil)
 		if c.Args[0] == "rm" && slices.Contains(c.Args, "strait-dev-server") {
 			f.removed = true
@@ -113,6 +119,10 @@ type devRig struct {
 	stateDir string
 	dir      string
 	script   scriptRunner
+	// secrets, when set, keeps the stack's key out of dev.json as the real CLI does.
+	secrets localstack.SecretStore
+	// appSettle is how long dev --detach waits to see the app end at once.
+	appSettle time.Duration
 }
 
 func newDevRig(t *testing.T, packageJSON string) *devRig {
@@ -131,10 +141,11 @@ func (r *devRig) env() devEnv {
 		Stack: localstack.Options{
 			Runner: r.docker, StateDir: r.stateDir, Seeder: fixedSeeder{},
 			HTTPClient:   &http.Client{Transport: okTransport{}},
-			PollInterval: time.Millisecond, ReadyTimeout: 5 * time.Second,
+			PollInterval: time.Millisecond, ReadyTimeout: 5 * time.Second, Secrets: r.secrets,
 		},
 		Dir:       r.dir,
 		RunScript: r.script,
+		AppSettle: r.appSettle,
 	}
 }
 
@@ -461,7 +472,7 @@ func TestDevDetachStatusLogsStop(t *testing.T) {
 	rig := newDevRig(t, "")
 	rig.docker.logLine = "server ready with " + localKey + "\n"
 
-	up := rig.run(t.Context(), t, userVars, "dev", "--detach", "--image", "strait-server:test")
+	up := rig.run(t.Context(), t, userVars, "dev", "--detach", "--no-app", "--image", "strait-server:test")
 	if up.code != 0 {
 		t.Fatalf("detach exit %d: %s%s", up.code, up.stdout, up.stderr)
 	}
@@ -517,7 +528,7 @@ func TestDevOutputHasNoSecret(t *testing.T) {
 	}
 	runs := map[string]result{
 		"dev":    rig.run(t.Context(), t, userVars, "dev"),
-		"detach": rig.run(t.Context(), t, userVars, "dev", "--detach"),
+		"detach": rig.run(t.Context(), t, userVars, "dev", "--detach", "--no-app"),
 		"status": rig.run(t.Context(), t, userVars, "dev", "status"),
 		"logs":   rig.run(t.Context(), t, userVars, "dev", "logs"),
 	}
