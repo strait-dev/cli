@@ -1,101 +1,265 @@
 version: "2"
 
-linters:
-  default: none
+# The linter set of strait-dev/strait (apps/strait/.golangci.yml), adapted to the CLI:
+# no depguard (one module, no layers to guard), no protobuf, Prometheus, OpenTelemetry or SQL linters.
+
+run:
+  timeout: 10m
+  modules-download-mode: readonly
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+
+formatters:
   enable:
+    - gci
+    - gofumpt
+  settings:
+    gci:
+      sections:
+        - standard
+        - default
+        - prefix(github.com/strait-dev/cli)
+      custom-order: true
+    gofumpt:
+      module-path: github.com/strait-dev/cli
+
+linters:
+  enable:
+    - asasalint
+    - asciicheck
+    - bidichk
+    - bodyclose
+    - canonicalheader
+    - containedctx
+    - contextcheck
+    - copyloopvar
+    - cyclop
+    - dupl
     - dupword
     - durationcheck
+    - embeddedstructfieldcheck
     - errcheck
+    - errchkjson
+    - errname
     - errorlint
     - exhaustive
+    - exptostd
+    - fatcontext
+    - forbidigo
+    - forcetypeassert
+    - funcorder
+    - gocheckcompilerdirectives
+    - gocognit
+    - goconst
     - gocritic
+    - gocyclo
     - godot
+    - goprintffuncname
     - gosec
     - govet
+    - iface
+    - inamedparam
     - ineffassign
+    - intrange
+    - maintidx
+    - makezero
+    - mirror
     - misspell
+    - mnd
     - modernize
-    - nilnil
+    - musttag
+    - nakedret
+    - nestif
     - nilerr
+    - nilnesserr
+    - nilnil
+    - noctx
     - nolintlint
+    - nosprintfhostport
+    - paralleltest
+    - perfsprint
     - prealloc
+    - predeclared
+    - reassign
+    - recvcheck
     - revive
+    - sloglint
     - staticcheck
+    - tagliatelle
+    - testifylint
+    - thelper
+    - tparallel
     - unconvert
     - unparam
     - unused
+    - usestdlibvars
+    - usetesting
     - wastedassign
+    - whitespace
+  disable:
+    - exhaustruct # style only: zero values are meaningful here
+    - funlen # complexity linters cover what matters
+    - lll # style only: line length
+    - testpackage # tests reach unexported code on purpose
+    - varnamelen # style only: short names are idiomatic
+    - wsl_v5 # style only: blank line placement
 
   settings:
-    revive:
-      rules:
-        - name: blank-imports
-        - name: context-as-argument
-        - name: context-keys-type
-        - name: dot-imports
-        - name: error-return
-        - name: error-strings
-        - name: error-naming
-        - name: exported
-          arguments:
-            - disableStutteringCheck
-        - name: if-return
-        - name: increment-decrement
-        - name: var-naming
-        - name: var-declaration
-        - name: range
-        - name: receiver-naming
-        - name: time-naming
-        - name: unexported-return
-        - name: indent-error-flow
-        - name: errorf
-        - name: empty-block
-        - name: superfluous-else
-        - name: unused-parameter
-        - name: unreachable-code
-        - name: redefines-builtin-id
-
-    gocritic:
-      disabled-checks:
-        - ifElseChain
-
-    gosec:
-      excludes:
-        - G117
-        - G703
-        - G704
-        - G706
-
-    godot:
-      scope: toplevel
+    forbidigo:
+      forbid:
+        - pattern: '^os\.(Getenv|LookupEnv|Environ|ExpandEnv)$'
+          msg: read the environment through the injected Getenv, so tests never see the developer's machine
+        - pattern: '^http\.(DefaultClient|DefaultTransport|Get|Post|PostForm|Head)$'
+          msg: build requests through internal/api, or pass an *http.Client in, so the key goes only to its server
+        - pattern: '^fmt\.Print(f|ln)?$'
+          msg: write to the command's writers (printData, state.out, stderr), so --format and --quiet work
 
     govet:
+      enable-all: true
       disable:
         - fieldalignment
+        - shadow
+
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+
+    cyclop:
+      max-complexity: 12
+    gocyclo:
+      min-complexity: 12
+    gocognit:
+      min-complexity: 15
+    nestif:
+      min-complexity: 5
+    maintidx:
+      under: 38
+
+    gocritic:
+      enabled-tags:
+        - diagnostic
+        - performance
+        - style
+      settings:
+        hugeParam:
+          sizeThreshold: 512
+
+    revive:
+      rules:
+        - name: atomic
+        - name: blank-imports
+        - name: bool-literal-in-expr
+        - name: constant-logical-expr
+        - name: context-as-argument
+          arguments:
+            - allow-types-before: "*testing.T,testing.TB,*testing.B,*testing.F"
+        - name: context-keys-type
+        - name: datarace
+        - name: dot-imports
+        - name: duplicated-imports
+        - name: early-return
+        - name: empty-block
+        - name: error-naming
+        - name: error-return
+        - name: error-strings
+        - name: errorf
+        - name: exported
+        - name: identical-branches
+        - name: increment-decrement
+        - name: indent-error-flow
+        - name: modifies-value-receiver
+        - name: range
+        - name: receiver-naming
+        - name: redefines-builtin-id
+        - name: string-of-int
+        - name: struct-tag
+        - name: superfluous-else
+        - name: time-naming
+        - name: unexported-return
+        - name: unnecessary-stmt
+        - name: unreachable-code
+        - name: unused-parameter
+        - name: var-declaration
+        - name: var-naming
+        - name: waitgroup-by-value
+
+    mnd:
+      checks: [argument, case, condition, operation, return]
+      ignored-numbers: ["2", "3", "8", "10", "16", "32", "64", "100", "1000", "1024", "0o600", "0o644", "0o700", "0o750", "0o755"]
+      ignored-functions:
+        - '^math\.'
+        - '^make$'
+        - '^strconv\.'
+        - '^strings\.SplitN$'
+        - '^http\.StatusText$'
+        - '^time\.Date$'
+        - '^context\.WithTimeout$'
+
+    tagliatelle:
+      case:
+        rules:
+          json: snake
+          yaml: snake
+
+    reassign:
+      patterns:
+        - ".*"
+
+    sloglint:
+      no-global: ""
+      context: ""
+
+    staticcheck:
+      checks:
+        - all
+        - -ST1000
+        - -ST1016
+        - -QF1008
 
     exhaustive:
       default-signifies-exhaustive: true
 
   exclusions:
-    warn-unused: true
+    warn-unused: false
+    generated: strict
     presets:
-      - comments
       - std-error-handling
+      - common-false-positives
+      - comments
+    paths:
+      - internal/api/gen
     rules:
+      # The entry point and the test harness read the real environment and print the fatal error.
+      - path: ^cmd/strait/main\.go$
+        linters: [forbidigo]
+      - path: ^(e2e/|tools/)
+        linters: [forbidigo]
+      # Table tests and fixtures repeat literals, run long and build their own contexts on purpose.
       - path: _test\.go
         linters:
+          - contextcheck
+          - cyclop
+          - dupl
+          - errchkjson
+          - forbidigo
+          - forcetypeassert
+          - gocognit
+          - goconst
+          - gocyclo
           - gosec
+          - maintidx
+          - mnd
+          - nestif
           - unparam
-          - revive
-          - nilnil
-      - linters:
-          - gosec
-        text: "taint analysis|G117"
-      - linters:
-          - nilnil
-        path: internal/config/
-
-formatters:
-  enable:
-    - gofmt
-    - goimports
+          - predeclared
+          - reassign
+          - errname
+          - govet
+      - path: _test\.go
+        text: "SA5011"
+        linters: [staticcheck]
+      # The e2e suite drives one Docker daemon and one server; its tests run one at a time.
+      - path: ^e2e/
+        linters: [paralleltest, tparallel, mnd, cyclop, gocognit, gosec, noctx]
