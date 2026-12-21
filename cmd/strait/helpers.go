@@ -151,6 +151,9 @@ func userAgent() string { return "strait-cli/" + version }
 // api.MissingKey when there is no key, so a command that needs one exits 4.
 func (s *appState) newAPIClient() (*api.Client, error) {
 	if s.opts.apiKey == "" {
+		if s.keyErr != nil {
+			return nil, credentialsError(s.keyErr)
+		}
 		return nil, api.MissingKey()
 	}
 	return s.buildClient(s.opts.apiKey)
@@ -161,11 +164,18 @@ func (s *appState) newAPIClientNoKey() (*api.Client, error) {
 	return s.buildClient("")
 }
 
-func (s *appState) buildClient(key string) (*api.Client, error) {
+// httpClient is the HTTP client of every call: the timeout of the run, and the
+// debug trace with --debug.
+func (s *appState) httpClient() *http.Client {
 	httpClient := &http.Client{Timeout: s.opts.timeout}
 	if s.opts.debug {
 		httpClient.Transport = &debugTransport{next: http.DefaultTransport, w: s.errOut()}
 	}
+	return httpClient
+}
+
+func (s *appState) buildClient(key string) (*api.Client, error) {
+	httpClient := s.httpClient()
 	c, err := api.New(api.Options{
 		BaseURL:    s.opts.serverURL,
 		Key:        key,
