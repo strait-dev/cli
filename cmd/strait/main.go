@@ -65,6 +65,10 @@ func runWith(ctx context.Context, args []string, stdout, stderr io.Writer, env e
 // terminal, or with --format json) or as one styled line on stderr, and returns
 // the exit code for it.
 func reportError(state *appState, err error, args []string, stdout, stderr io.Writer) int {
+	// cobra's own check of a required flag is a plain error: it is a wrong command line, exit 3.
+	if strings.HasPrefix(err.Error(), "required flag(s)") {
+		err = &api.UsageError{Message: err.Error(), Hint: "run `strait commands --json` for the flags of every command"}
+	}
 	shaped := api.As(err)
 	format := state.opts.outputFormat
 	if format == "" {

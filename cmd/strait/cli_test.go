@@ -39,7 +39,7 @@ func TestLaunchCommandList(t *testing.T) {
 	for _, c := range root.Commands() {
 		got = append(got, c.Name())
 	}
-	for _, want := range []string{"api", "commands", "guide", "context", "alias", "config", "completion", "version"} {
+	for _, want := range []string{"api", "commands", "guide", "context", "alias", "config", "completion", "version", "sync", "apply", "diff"} {
 		if !slices.Contains(got, want) {
 			t.Errorf("root lacks the %q command; has %v", want, got)
 		}

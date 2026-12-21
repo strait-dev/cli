@@ -28,9 +28,15 @@ list is the truth about this binary.
 5. `strait runs list --status failed`, `strait runs get <run-id>`, `strait runs steps <run-id>` and
    `strait runs logs <run-id>` show what happened. `strait runs replay <run-id> --from start` runs it again.
 6. `strait test` runs the project's tests offline, with no key and no server.
-7. In CI, after the host deploys: `strait sync --url <serve-url> --env production` tells Strait which code
-   is live, then `strait apply --env production` applies the project's configuration (schedules,
-   environments, subscriptions). `strait diff` shows what apply would change.
+7. In CI, after the host deploys: `strait sync --url <serve-url> --env production [--wait-ready 2m]` tells
+   Strait which code is live: Strait makes a signed call to that URL and registers the code version, the
+   per-build URL and the workflows and jobs it answers with. The same code gives `"changed": false` and
+   exit 0, so run it on every deploy; a retry after a network error registers nothing twice. Workflows the
+   endpoint no longer has are listed in `missing_workflows` and stay on the server. Error code
+   `sync_not_supported` means the server has no sync route yet. Then `strait diff [bundle-file]` shows what
+   `strait apply [bundle-file] --yes` would CREATE, UPDATE or SKIP in the project's configuration
+   (schedules, environments, subscriptions); a problem in the bundle names its path. Without a terminal
+   `apply` needs `--yes`, and it applies exactly the diff it printed.
 
 Ids carry a prefix: `run_01H...`, `job_...`, `evt_...`. Pass them as they are.
 
