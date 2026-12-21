@@ -132,6 +132,9 @@ func (s syncAnswer) workflowStatus(slug string) string {
 // local stack, which makes a signed describe call to an endpoint on this machine. It covers the first sync
 // and its secret, a repeat, a new code version, a rollback, a secret that no longer matches, and an
 // environment the project does not have.
+//
+// The machine's firewall must let containers reach it: ufw's default INPUT policy drops that traffic, and
+// every sync then fails with endpoint_unreachable (`sudo ufw allow in from 172.16.0.0/12` opens it).
 func TestE2ESyncAgainstTheLocalStack(t *testing.T) {
 	r := newDevRig(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Minute)
