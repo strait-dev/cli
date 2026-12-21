@@ -12,7 +12,22 @@ import (
 // syncOutput is what `strait sync` prints: the report and whether it changed anything.
 type syncOutput struct {
 	sync.Report
+
 	Changed bool `json:"changed"`
+}
+
+// printSync prints the report of a sync: styled lines on a terminal, JSON otherwise.
+func printSync(state *appState, rep sync.Report) error {
+	if isTTYRich(state) {
+		for _, line := range rep.Lines() {
+			styles.Fprintln(state.errOut(), line)
+		}
+		return nil
+	}
+	if len(rep.Missing) > 0 {
+		styles.Fprintln(state.errOut(), styles.Warn(rep.Lines()[len(rep.Lines())-1]))
+	}
+	return printData(state, syncOutput{Report: rep, Changed: rep.Changed()})
 }
 
 func newSyncCommand(state *appState) *cobra.Command {
@@ -52,16 +67,7 @@ the new build. There is no canary mode: a job canary stays reachable through "st
 			if err != nil {
 				return explainFailure(ctx, client, err)
 			}
-			if isTTYRich(state) {
-				for _, line := range rep.Lines() {
-					styles.Fprintln(state.errOut(), line)
-				}
-				return nil
-			}
-			if len(rep.Missing) > 0 {
-				styles.Fprintln(state.errOut(), styles.Warn(rep.Lines()[len(rep.Lines())-1]))
-			}
-			return printData(state, syncOutput{Report: rep, Changed: rep.Changed()})
+			return printSync(state, rep)
 		},
 	}
 	cmd.Flags().StringVar(&url, "url", "", "the URL where your app's serve() answers (required)")

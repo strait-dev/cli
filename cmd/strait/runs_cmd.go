@@ -15,7 +15,7 @@ import (
 	"github.com/strait-dev/cli/internal/styles"
 )
 
-var runKinds = []string{"job", "pipeline", "workflow"}
+var runKinds = []string{kindJob, "pipeline", kindWorkflow}
 
 func newRunsCommand(state *appState) *cobra.Command {
 	cmd := groupCommand("runs", "Find, read, cancel and replay runs")
@@ -41,7 +41,7 @@ func newRunsListCommand(state *appState) *cobra.Command {
 		topLevel bool
 	)
 	cmd := &cobra.Command{
-		Use:   "list",
+		Use:   verbList,
 		Short: "List runs, newest first",
 		Long: `Lists runs. Filter by --status (repeat it for several), --kind, --target-id (a job, pipeline or workflow id) and
 --top-level (runs that no other run started). A page ends with next_cursor: pass it as --cursor, or use --all.`,
@@ -66,32 +66,7 @@ func newRunsListCommand(state *appState) *cobra.Command {
 				return err
 			}
 			l := lister{columns: runColumns, project: projectRun}
-			l.fetch = func(ctx context.Context, cursor string) (api.Page[map[string]any], error) {
-				params := &gen.ListRunsParams{TargetId: api.Ptr(targetID), Limit: pf.limitParam(), Cursor: api.Ptr(cursor)}
-				if kind != "" {
-					k := gen.ListRunsParamsKind(kind)
-					params.Kind = &k
-				}
-				if topLevel {
-					params.TopLevel = &topLevel
-				}
-				switch len(statuses) {
-				case 0:
-				case 1:
-					params.Status = &statuses[0]
-				default:
-					params.Statuses = &statuses
-				}
-				res, err := client.ListRunsWithResponse(ctx, params)
-				if err != nil {
-					return api.Page[map[string]any]{}, err
-				}
-				body, err := need(res.JSON200, "list-runs")
-				if err != nil {
-					return api.Page[map[string]any]{}, err
-				}
-				return pageFrom(body.Data, body.HasMore, body.NextCursor)
-			}
+			l.fetch = runsFetcher(client, &pf, runFilter{statuses: statuses, targetID: targetID, kind: kind, topLevel: topLevel})
 			return l.run(cmd.Context(), state, &pf)
 		},
 	}
@@ -101,6 +76,44 @@ func newRunsListCommand(state *appState) *cobra.Command {
 	cmd.Flags().StringVar(&kind, "kind", "", "only runs of this kind: "+strings.Join(runKinds, ", "))
 	cmd.Flags().BoolVar(&topLevel, "top-level", false, "only runs that no other run started")
 	return cmd
+}
+
+// runFilter is what `strait runs list` keeps.
+type runFilter struct {
+	statuses []string
+	targetID string
+	kind     string
+	topLevel bool
+}
+
+// runsFetcher returns the page fetch of `strait runs list`.
+func runsFetcher(client *api.Client, pf *pageFlags, f runFilter) func(context.Context, string) (api.Page[map[string]any], error) {
+	return func(ctx context.Context, cursor string) (api.Page[map[string]any], error) {
+		params := &gen.ListRunsParams{TargetId: api.Ptr(f.targetID), Limit: pf.limitParam(), Cursor: api.Ptr(cursor)}
+		if f.kind != "" {
+			k := gen.ListRunsParamsKind(f.kind)
+			params.Kind = &k
+		}
+		if f.topLevel {
+			params.TopLevel = &f.topLevel
+		}
+		switch len(f.statuses) {
+		case 0:
+		case 1:
+			params.Status = &f.statuses[0]
+		default:
+			params.Statuses = &f.statuses
+		}
+		res, err := client.ListRunsWithResponse(ctx, params)
+		if err != nil {
+			return api.Page[map[string]any]{}, err
+		}
+		body, err := need(res.JSON200, "list-runs")
+		if err != nil {
+			return api.Page[map[string]any]{}, err
+		}
+		return pageFrom(body.Data, body.HasMore, body.NextCursor)
+	}
 }
 
 func newRunsGetCommand(state *appState) *cobra.Command {
@@ -138,18 +151,8 @@ func newRunsStepsCommand(state *appState) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			l := lister{columns: []string{"step_ref", "status", "attempt", "started_at", "finished_at", "error"}}
-			l.fetch = func(ctx context.Context, cursor string) (api.Page[map[string]any], error) {
-				res, err := client.ListRunStepsWithResponse(ctx, args[0], &gen.ListRunStepsParams{Limit: pf.limitParam(), Cursor: api.Ptr(cursor)})
-				if err != nil {
-					return api.Page[map[string]any]{}, err
-				}
-				body, err := need(res.JSON200, "list-run-steps")
-				if err != nil {
-					return api.Page[map[string]any]{}, err
-				}
-				return pageFrom(body.Data, body.HasMore, body.NextCursor)
-			}
+			l := lister{columns: []string{"step_ref", fieldStatus, fieldAttempt, "started_at", "finished_at", "error"}}
+			l.fetch = stepsFetcher(client, &pf, args[0])
 			return l.run(cmd.Context(), state, &pf)
 		},
 	}
@@ -157,8 +160,23 @@ func newRunsStepsCommand(state *appState) *cobra.Command {
 	return cmd
 }
 
+// stepsFetcher returns the page fetch of `strait runs steps`.
+func stepsFetcher(client *api.Client, pf *pageFlags, runID string) func(context.Context, string) (api.Page[map[string]any], error) {
+	return func(ctx context.Context, cursor string) (api.Page[map[string]any], error) {
+		res, err := client.ListRunStepsWithResponse(ctx, runID, &gen.ListRunStepsParams{Limit: pf.limitParam(), Cursor: api.Ptr(cursor)})
+		if err != nil {
+			return api.Page[map[string]any]{}, err
+		}
+		body, err := need(res.JSON200, "list-run-steps")
+		if err != nil {
+			return api.Page[map[string]any]{}, err
+		}
+		return pageFrom(body.Data, body.HasMore, body.NextCursor)
+	}
+}
+
 // logColumns are the columns of the event log of a run in a table.
-var logColumns = []string{"created_at", "level", "type", "message"}
+var logColumns = []string{fieldCreatedAt, "level", "type", "message"}
 
 func newRunsLogsCommand(state *appState) *cobra.Command {
 	var (
@@ -189,19 +207,7 @@ object per line on stdout. Without --follow the answer is one page, or every eve
 				return err
 			}
 			fetch := func(size *string) func(context.Context, string) (api.Page[map[string]any], error) {
-				return func(ctx context.Context, cursor string) (api.Page[map[string]any], error) {
-					res, err := client.ListRunEventsWithResponse(ctx, args[0], &gen.ListRunEventsParams{
-						Level: api.Ptr(level), Limit: size, Cursor: api.Ptr(cursor),
-					})
-					if err != nil {
-						return api.Page[map[string]any]{}, err
-					}
-					body, err := need(res.JSON200, "list-run-events")
-					if err != nil {
-						return api.Page[map[string]any]{}, err
-					}
-					return pageFrom(body.Data, body.HasMore, body.NextCursor)
-				}
+				return eventsFetcher(client, args[0], level, size)
 			}
 			if follow {
 				return followLogs(cmd.Context(), state, client, args[0], wait, fetch(api.Ptr(strconv.Itoa(logPageSize))))
@@ -216,39 +222,73 @@ object per line on stdout. Without --follow the answer is one page, or every eve
 	return cmd
 }
 
-// followLogs prints every event of the run once, polling the event log until the run is final.
-func followLogs(ctx context.Context, state *appState, client *api.Client, id string, wait waitOptions, fetch func(context.Context, string) (api.Page[map[string]any], error)) error {
-	seen := map[string]bool{}
-	tty := state.stdoutIsTTY()
-	emit := func(ctx context.Context, _ *gen.Run) error {
-		events, err := api.Collect(api.Pages(ctx, fetch), 0)
+// eventsFetcher returns the page fetch of the event log of run id, size events a page.
+func eventsFetcher(client *api.Client, id, level string, size *string) func(context.Context, string) (api.Page[map[string]any], error) {
+	return func(ctx context.Context, cursor string) (api.Page[map[string]any], error) {
+		res, err := client.ListRunEventsWithResponse(ctx, id, &gen.ListRunEventsParams{
+			Level: api.Ptr(level), Limit: size, Cursor: api.Ptr(cursor),
+		})
 		if err != nil {
+			return api.Page[map[string]any]{}, err
+		}
+		body, err := need(res.JSON200, "list-run-events")
+		if err != nil {
+			return api.Page[map[string]any]{}, err
+		}
+		return pageFrom(body.Data, body.HasMore, body.NextCursor)
+	}
+}
+
+// logFollower prints each event of a run once, however often the log is read again.
+type logFollower struct {
+	state *appState
+	fetch func(context.Context, string) (api.Page[map[string]any], error)
+	seen  map[string]bool
+	tty   bool
+}
+
+// emit reads the whole event log and prints the events it has not printed yet, oldest first.
+func (f *logFollower) emit(ctx context.Context, _ *gen.Run) error {
+	events, err := api.Collect(api.Pages(ctx, f.fetch), 0)
+	if err != nil {
+		return err
+	}
+	slices.SortStableFunc(events, func(a, b map[string]any) int {
+		return strings.Compare(fmt.Sprint(a[fieldCreatedAt]), fmt.Sprint(b[fieldCreatedAt]))
+	})
+	for _, ev := range events {
+		key := fmt.Sprint(ev["id"])
+		if f.seen[key] {
+			continue
+		}
+		f.seen[key] = true
+		if err := f.print(ev); err != nil {
 			return err
 		}
-		slices.SortStableFunc(events, func(a, b map[string]any) int {
-			return strings.Compare(fmt.Sprint(a["created_at"]), fmt.Sprint(b["created_at"]))
-		})
-		for _, ev := range events {
-			key := fmt.Sprint(ev["id"])
-			if seen[key] {
-				continue
-			}
-			seen[key] = true
-			if tty {
-				styles.Fprintln(state.errOut(), fmt.Sprintf("%v  %s  %v", ev["created_at"], styles.LogLevel(fmt.Sprint(ev["level"])), ev["message"]))
-				continue
-			}
-			raw, err := json.Marshal(ev)
-			if err != nil {
-				return fmt.Errorf("encode event: %w", err)
-			}
-			if _, err := fmt.Fprintln(state.out(), string(raw)); err != nil {
-				return fmt.Errorf("write event: %w", err)
-			}
-		}
+	}
+	return nil
+}
+
+// print writes one event: a styled line on stderr on a terminal, one JSON object on stdout otherwise.
+func (f *logFollower) print(ev map[string]any) error {
+	if f.tty {
+		styles.Fprintln(f.state.errOut(), fmt.Sprintf("%v  %s  %v", ev[fieldCreatedAt], styles.LogLevel(fmt.Sprint(ev["level"])), ev["message"]))
 		return nil
 	}
-	_, err := waitForRun(ctx, client, id, wait, emit)
+	raw, err := json.Marshal(ev)
+	if err != nil {
+		return fmt.Errorf("encode event: %w", err)
+	}
+	if _, err := fmt.Fprintln(f.state.out(), string(raw)); err != nil {
+		return fmt.Errorf("write event: %w", err)
+	}
+	return nil
+}
+
+// followLogs prints every event of the run once, polling the event log until the run is final.
+func followLogs(ctx context.Context, state *appState, client *api.Client, id string, wait waitOptions, fetch func(context.Context, string) (api.Page[map[string]any], error)) error {
+	f := &logFollower{state: state, fetch: fetch, seen: map[string]bool{}, tty: state.stdoutIsTTY()}
+	_, err := waitForRun(ctx, client, id, wait, f.emit)
 	return err
 }
 
@@ -334,13 +374,13 @@ func (r *replayFlags) add(cmd *cobra.Command) {
 }
 
 func (r *replayFlags) check() error {
-	if err := oneOf("from", r.from, "start", "unfinished", "step"); err != nil {
+	if err := oneOf("from", r.from, "start", "unfinished", kindStep); err != nil {
 		return err
 	}
 	switch {
-	case r.from == "step" && r.step == "":
+	case r.from == kindStep && r.step == "":
 		return &api.UsageError{Message: "--from step needs --step <step_ref>", Field: "step", Hint: "list the steps with `strait runs steps <run-id>`"}
-	case r.from != "step" && r.step != "":
+	case r.from != kindStep && r.step != "":
 		return &api.UsageError{Message: "--step only goes with --from step", Field: "step", Hint: "add --from step, or drop --step"}
 	}
 	return nil

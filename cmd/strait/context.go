@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -42,48 +43,19 @@ func newContextCreateCommand(state *appState) *cobra.Command {
 			if err != nil {
 				return err
 			}
-
-			ctx := cfg.Contexts[name]
-			if server != "" {
-				ctx.Server = server
-			} else if ctx.Server == "" {
-				ctx.Server = state.opts.serverURL
-			}
-			if project != "" {
-				ctx.Project = project
-			}
-			if format != "" {
-				ctx.Format = format
-			}
-			cfg.Contexts[name] = ctx
-			if cfg.ActiveContext == "" {
-				cfg.ActiveContext = name
-			}
-
+			ctx := upsertContext(cfg, name, server, project, format, state.opts.serverURL)
 			if err := cliconfig.Save(path, cfg); err != nil {
 				return err
 			}
-
-			if apiKey != "" {
-				if state.env.Credentials == nil {
-					return errors.New("no credential store available")
-				}
-				if _, err := state.env.Credentials.Save(cmd.Context(), name, credentials.NewKey(apiKey)); err != nil {
-					return fmt.Errorf("save api key: %w", err)
-				}
+			if err := state.saveContextKey(cmd.Context(), name, apiKey); err != nil {
+				return err
 			}
 
 			if isTTYRich(state) {
 				styles.Fprintln(state.errOut(), styles.Success("Created context "+styles.Bold.Render(name)))
 				return nil
 			}
-			return printData(state, map[string]any{
-				"name":    name,
-				"server":  ctx.Server,
-				"project": ctx.Project,
-				"format":  ctx.Format,
-				"active":  cfg.ActiveContext == name,
-			})
+			return printData(state, contextRow(name, ctx, cfg.ActiveContext == name))
 		},
 	}
 
@@ -93,6 +65,53 @@ func newContextCreateCommand(state *appState) *cobra.Command {
 	cmd.Flags().StringVar(&apiKey, "api-key", "", "API key to store in keychain for this context")
 
 	return cmd
+}
+
+// upsertContext sets the fields given on context name, creating it when it is new, and makes it the
+// active one when none is. A new context without a server takes defaultServer.
+func upsertContext(cfg *cliconfig.File, name, server, project, format, defaultServer string) cliconfig.Context {
+	ctx := cfg.Contexts[name]
+	if server != "" {
+		ctx.Server = server
+	} else if ctx.Server == "" {
+		ctx.Server = defaultServer
+	}
+	if project != "" {
+		ctx.Project = project
+	}
+	if format != "" {
+		ctx.Format = format
+	}
+	cfg.Contexts[name] = ctx
+	if cfg.ActiveContext == "" {
+		cfg.ActiveContext = name
+	}
+	return ctx
+}
+
+// saveContextKey stores apiKey for context name; an empty key stores nothing.
+func (s *appState) saveContextKey(ctx context.Context, name, apiKey string) error {
+	if apiKey == "" {
+		return nil
+	}
+	if s.env.Credentials == nil {
+		return errors.New("no credential store available")
+	}
+	if _, err := s.env.Credentials.Save(ctx, name, credentials.NewKey(apiKey)); err != nil {
+		return fmt.Errorf("save api key: %w", err)
+	}
+	return nil
+}
+
+// contextRow is the machine form of one context.
+func contextRow(name string, ctx cliconfig.Context, active bool) map[string]any {
+	return map[string]any{
+		fieldName:    name,
+		fieldServer:  ctx.Server,
+		fieldProject: ctx.Project,
+		fieldFormat:  ctx.Format,
+		"active":     active,
+	}
 }
 
 func newContextUseCommand(state *appState) *cobra.Command {
@@ -127,7 +146,7 @@ func newContextUseCommand(state *appState) *cobra.Command {
 
 func newContextListCommand(state *appState) *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "list",
+		Use:   verbList,
 		Short: "List all contexts",
 		RunE: func(_ *cobra.Command, _ []string) error {
 			cfg := state.config
@@ -155,13 +174,7 @@ func newContextListCommand(state *appState) *cobra.Command {
 			}
 			rows := make([]map[string]any, 0, len(cfg.Contexts))
 			for name, ctx := range cfg.Contexts {
-				rows = append(rows, map[string]any{
-					"name":    name,
-					"active":  cfg.ActiveContext == name,
-					"server":  ctx.Server,
-					"project": ctx.Project,
-					"format":  ctx.Format,
-				})
+				rows = append(rows, contextRow(name, ctx, cfg.ActiveContext == name))
 			}
 			return printData(state, rows)
 		},
@@ -194,12 +207,9 @@ func newContextCurrentCommand(state *appState) *cobra.Command {
 				}))
 				return nil
 			}
-			return printData(state, map[string]any{
-				"name":    cfg.ActiveContext,
-				"server":  ctx.Server,
-				"project": ctx.Project,
-				"format":  ctx.Format,
-			})
+			row := contextRow(cfg.ActiveContext, ctx, true)
+			delete(row, "active")
+			return printData(state, row)
 		},
 	}
 
@@ -238,10 +248,10 @@ func printDataColumns(state *appState, data any, columns []string) error {
 	tty := state.stdoutIsTTY()
 	format := state.opts.outputFormat
 	if format == "" {
-		format = "table"
+		format = formatTable
 	}
 	if !tty && (format == "" || format == "table") {
-		format = "json"
+		format = formatJSON
 	}
 
 	return output.Render(state.out(), data, output.Options{

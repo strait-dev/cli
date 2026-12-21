@@ -129,13 +129,22 @@ func runBundle(ctx context.Context, state *appState, args []string, env string, 
 	if err := requireConfirmation(state, fmt.Sprintf("apply %d create and %d update from %s", out.Created, out.Updated, name), yes); err != nil {
 		return err
 	}
-	applyCtx := api.WithIdempotencyKey(ctx, applyKey(res.Checksum))
-	applied, err := client.ApplyBundleWithResponse(applyCtx, gen.ApplyBundleRequest{Bundle: text, Checksum: res.Checksum})
+	done, err := applyBundle(ctx, client, name, env, text, res.Checksum)
 	if err != nil {
-		return bundleFailure(ctx, client, err, name)
+		return err
+	}
+	return printApplied(state, done)
+}
+
+// applyBundle applies the bundle the check read, under an idempotency key made from its checksum.
+func applyBundle(ctx context.Context, client *api.Client, name, env, text, checksum string) (bundleOutput, error) {
+	applyCtx := api.WithIdempotencyKey(ctx, applyKey(checksum))
+	applied, err := client.ApplyBundleWithResponse(applyCtx, gen.ApplyBundleRequest{Bundle: text, Checksum: checksum})
+	if err != nil {
+		return bundleOutput{}, bundleFailure(ctx, client, err, name)
 	}
 	if applied.JSON200 == nil {
-		return &api.Error{Code: api.CodeUnexpected, Message: "the server's apply answered no result", Hint: "run `strait diff` to see what changed"}
+		return bundleOutput{}, &api.Error{Code: api.CodeUnexpected, Message: "the server's apply answered no result", Hint: "run `strait diff` to see what changed"}
 	}
 	done := newBundleOutput(name, env, applied.JSON200)
 	done.Applied = true
@@ -144,7 +153,7 @@ func runBundle(ctx context.Context, state *appState, args []string, env string, 
 			done.Written = append(done.Written, strings.ToUpper(a.Action)+" "+a.ResourceType+" "+a.Slug)
 		}
 	}
-	return printApplied(state, done)
+	return done, nil
 }
 
 func applyKey(checksum string) string {

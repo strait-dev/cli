@@ -23,7 +23,7 @@ func newDeadLettersListCommand(state *appState) *cobra.Command {
 		reason   string
 	)
 	cmd := &cobra.Command{
-		Use:     "list",
+		Use:     verbList,
 		Short:   "List dead-letter runs",
 		Example: "  strait dead-letters list --kind workflow\n  strait dead-letters list --target-id job_01H --all",
 		Args:    usageArgs(cobra.NoArgs),
@@ -32,7 +32,7 @@ func newDeadLettersListCommand(state *appState) *cobra.Command {
 				return err
 			}
 			if kind != "" {
-				if err := oneOf("kind", kind, "job", "workflow"); err != nil {
+				if err := oneOf("kind", kind, kindJob, kindWorkflow); err != nil {
 					return err
 				}
 			}
@@ -41,22 +41,7 @@ func newDeadLettersListCommand(state *appState) *cobra.Command {
 				return err
 			}
 			l := lister{columns: append(append([]string{}, runColumns...), "failure_reason"), project: projectRun}
-			l.fetch = func(ctx context.Context, cursor string) (api.Page[map[string]any], error) {
-				params := &gen.ListDeadLettersParams{TargetId: api.Ptr(targetID), FailureReason: api.Ptr(reason), Limit: pf.limitParam(), Cursor: api.Ptr(cursor)}
-				if kind != "" {
-					k := gen.ListDeadLettersParamsKind(kind)
-					params.Kind = &k
-				}
-				res, err := client.ListDeadLettersWithResponse(ctx, params)
-				if err != nil {
-					return api.Page[map[string]any]{}, err
-				}
-				body, err := need(res.JSON200, "list-dead-letters")
-				if err != nil {
-					return api.Page[map[string]any]{}, err
-				}
-				return pageFrom(body.Data, body.HasMore, body.NextCursor)
-			}
+			l.fetch = deadLettersFetcher(client, &pf, kind, targetID, reason)
 			return l.run(cmd.Context(), state, &pf)
 		},
 	}
@@ -65,6 +50,26 @@ func newDeadLettersListCommand(state *appState) *cobra.Command {
 	cmd.Flags().StringVar(&targetID, "target-id", "", "only the dead letters of this job or workflow id")
 	cmd.Flags().StringVar(&reason, "failure-reason", "", "only runs whose last attempt failed for this reason")
 	return cmd
+}
+
+// deadLettersFetcher returns the page fetch of `strait dead-letters list`.
+func deadLettersFetcher(client *api.Client, pf *pageFlags, kind, targetID, reason string) func(context.Context, string) (api.Page[map[string]any], error) {
+	return func(ctx context.Context, cursor string) (api.Page[map[string]any], error) {
+		params := &gen.ListDeadLettersParams{TargetId: api.Ptr(targetID), FailureReason: api.Ptr(reason), Limit: pf.limitParam(), Cursor: api.Ptr(cursor)}
+		if kind != "" {
+			k := gen.ListDeadLettersParamsKind(kind)
+			params.Kind = &k
+		}
+		res, err := client.ListDeadLettersWithResponse(ctx, params)
+		if err != nil {
+			return api.Page[map[string]any]{}, err
+		}
+		body, err := need(res.JSON200, "list-dead-letters")
+		if err != nil {
+			return api.Page[map[string]any]{}, err
+		}
+		return pageFrom(body.Data, body.HasMore, body.NextCursor)
+	}
 }
 
 func newDeadLettersReplayCommand(state *appState) *cobra.Command {

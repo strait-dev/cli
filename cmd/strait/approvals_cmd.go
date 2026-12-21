@@ -26,7 +26,7 @@ func newApprovalsListCommand(state *appState) *cobra.Command {
 		waiting bool
 	)
 	cmd := &cobra.Command{
-		Use:   "list",
+		Use:   verbList,
 		Short: "List approvals",
 		Long: `Lists approvals. --status keeps one status (` + strings.Join(approvalStatuses, ", ") + `); --waiting keeps the ones that
 wait for an answer of the caller.`,
@@ -45,26 +45,8 @@ wait for an answer of the caller.`,
 			if err != nil {
 				return err
 			}
-			l := lister{columns: []string{"id", "run_id", "status", "requested_by", "requested_at", "expires_at"}}
-			l.fetch = func(ctx context.Context, cursor string) (api.Page[map[string]any], error) {
-				params := &gen.ListApprovalsParams{Limit: pf.limitParam(), Cursor: api.Ptr(cursor)}
-				if status != "" {
-					st := gen.ListApprovalsParamsStatus(status)
-					params.Status = &st
-				}
-				if waiting {
-					params.Waiting = &waiting
-				}
-				res, err := client.ListApprovalsWithResponse(ctx, params)
-				if err != nil {
-					return api.Page[map[string]any]{}, err
-				}
-				body, err := need(res.JSON200, "list-approvals")
-				if err != nil {
-					return api.Page[map[string]any]{}, err
-				}
-				return pageFrom(body.Data, body.HasMore, body.NextCursor)
-			}
+			l := lister{columns: []string{"id", "run_id", fieldStatus, "requested_by", "requested_at", "expires_at"}}
+			l.fetch = approvalsFetcher(client, &pf, status, waiting)
 			return l.run(cmd.Context(), state, &pf)
 		},
 	}
@@ -72,6 +54,29 @@ wait for an answer of the caller.`,
 	cmd.Flags().StringVar(&status, "status", "", "only approvals with this status: "+strings.Join(approvalStatuses, ", "))
 	cmd.Flags().BoolVar(&waiting, "waiting", false, "only approvals that wait for an answer of the caller")
 	return cmd
+}
+
+// approvalsFetcher returns the page fetch of `strait approvals list`.
+func approvalsFetcher(client *api.Client, pf *pageFlags, status string, waiting bool) func(context.Context, string) (api.Page[map[string]any], error) {
+	return func(ctx context.Context, cursor string) (api.Page[map[string]any], error) {
+		params := &gen.ListApprovalsParams{Limit: pf.limitParam(), Cursor: api.Ptr(cursor)}
+		if status != "" {
+			st := gen.ListApprovalsParamsStatus(status)
+			params.Status = &st
+		}
+		if waiting {
+			params.Waiting = &waiting
+		}
+		res, err := client.ListApprovalsWithResponse(ctx, params)
+		if err != nil {
+			return api.Page[map[string]any]{}, err
+		}
+		body, err := need(res.JSON200, "list-approvals")
+		if err != nil {
+			return api.Page[map[string]any]{}, err
+		}
+		return pageFrom(body.Data, body.HasMore, body.NextCursor)
+	}
 }
 
 func newApprovalsDecideCommand(state *appState) *cobra.Command {
