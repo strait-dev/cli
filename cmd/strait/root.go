@@ -55,6 +55,8 @@ type appState struct {
 	keyErr error
 	// ttyFn overrides the terminal check of stdout. Tests set it.
 	ttyFn func() bool
+	// dev is what init, dev and test take from the machine. Tests fill it.
+	dev devEnv
 }
 
 func newRootCommand(args []string, stdout, stderr io.Writer, env environment) (*cobra.Command, *appState) {
@@ -112,6 +114,11 @@ func newRootCommand(args []string, stdout, stderr io.Writer, env environment) (*
 	// on-call commands
 	cmd.AddCommand(newOnCallCommands(state)...)
 	// end on-call commands
+
+	// developer loop commands
+	cmd.AddCommand(newInitCommand(state))
+	cmd.AddCommand(newDevCommand(state))
+	cmd.AddCommand(newTestCommand(state))
 
 	cmd.SetArgs(expandAliasArgs(args, extractConfigPath(args)))
 	registerRootCompletions(cmd)
