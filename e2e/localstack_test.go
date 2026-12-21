@@ -182,7 +182,7 @@ func TestE2ELocalStack(t *testing.T) {
 	}
 
 	// A later process: Load from the state file.
-	loaded, err := localstack.Load(stateDir)
+	loaded, err := localstack.Load(t.Context(), stateDir)
 	if err != nil || loaded.APIURL != stack.APIURL {
 		t.Fatalf("Load: %v", err)
 	}

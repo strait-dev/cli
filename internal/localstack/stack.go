@@ -124,6 +124,7 @@ type Stack struct {
 	poll     time.Duration
 	runner   Runner
 	store    SecretStore
+	getenv   func(string) string
 	http     *http.Client
 	created  time.Time
 	apiPort  int
@@ -207,12 +208,16 @@ func newStack(opts Options) (*Stack, error) {
 	}, nil
 }
 
-// ResolveStateDir returns dir, or the default state folder when dir is empty: the folder of dev.json.
-func ResolveStateDir(dir string) (string, error) {
+// ResolveStateDir returns dir, or the default state folder when dir is empty: the folder of dev.json. getenv reads
+// XDG_STATE_HOME; nil means the real environment.
+func ResolveStateDir(dir string, getenv func(string) string) (string, error) {
 	if dir != "" {
 		return dir, nil
 	}
-	return defaultStateDir(osGetenv)
+	if getenv == nil {
+		getenv = osGetenv
+	}
+	return defaultStateDir(getenv)
 }
 
 // osGetenv reads the real environment. It is the one place this package does, so every other read goes
@@ -287,7 +292,7 @@ func (s *Stack) assignPorts(ctx context.Context, api, worker int) error {
 }
 
 func (s *Stack) refuseExisting(ctx context.Context) error {
-	old, err := Load(s.stateDir, WithRunner(s.runner), WithHTTPClient(s.http), WithSecretStore(s.store))
+	old, err := Load(ctx, s.stateDir, WithRunner(s.runner), WithHTTPClient(s.http), WithSecretStore(s.store))
 	if err != nil {
 		// No file, or a damaged one: either way no stack to protect. The next write replaces it.
 		return nil
@@ -321,9 +326,9 @@ func (s *Stack) saveState() error {
 	return writeState(s.stateDir, st)
 }
 
-func (s *Stack) persistSecrets() error {
+func (s *Stack) persistSecrets(ctx context.Context) error {
 	if s.store != nil {
-		if err := s.store.Save(s.Name, s.Key, s.SigningSecret); err != nil {
+		if err := s.store.Save(ctx, s.Name, s.Key, s.SigningSecret); err != nil {
 			return fmt.Errorf("store the local key: %w", err)
 		}
 	}
@@ -455,7 +460,7 @@ func (s *Stack) seedProject(ctx context.Context, logs io.Writer, sec secrets, se
 		return &Error{Code: CodeSeedFailed, Message: "make the local project and key failed", Hint: hintLogsThenRestart, Err: err}
 	}
 	s.ProjectID, s.Key = seed.ProjectID, seed.Key
-	return s.persistSecrets()
+	return s.persistSecrets(ctx)
 }
 
 func (s *Stack) runContainer(ctx context.Context, c Command) error {

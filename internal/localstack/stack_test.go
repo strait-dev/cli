@@ -304,7 +304,7 @@ type memStore struct {
 	items map[string][2]localstack.Secret
 }
 
-func (m *memStore) Save(name string, key, sig localstack.Secret) error {
+func (m *memStore) Save(_ context.Context, name string, key, sig localstack.Secret) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.items == nil {
@@ -314,7 +314,7 @@ func (m *memStore) Save(name string, key, sig localstack.Secret) error {
 	return nil
 }
 
-func (m *memStore) Load(name string) (key, signingSecret localstack.Secret, err error) {
+func (m *memStore) Load(_ context.Context, name string) (key, signingSecret localstack.Secret, err error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	v, ok := m.items[name]
@@ -324,7 +324,7 @@ func (m *memStore) Load(name string) (key, signingSecret localstack.Secret, err 
 	return v[0], v[1], nil
 }
 
-func (m *memStore) Delete(name string) error {
+func (m *memStore) Delete(_ context.Context, name string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	delete(m.items, name)
@@ -344,7 +344,7 @@ func TestSecretStoreKeepsTheKeyOutOfTheStateFile(t *testing.T) {
 	if strings.Contains(string(raw), stack.Key.Reveal()) || strings.Contains(string(raw), stack.SigningSecret.Reveal()) {
 		t.Fatal("dev.json holds a secret although a store was given")
 	}
-	loaded, err := localstack.Load(opts.StateDir, localstack.WithRunner(&fakeRunner{}), localstack.WithSecretStore(store))
+	loaded, err := localstack.Load(t.Context(), opts.StateDir, localstack.WithRunner(&fakeRunner{}), localstack.WithSecretStore(store))
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -354,7 +354,7 @@ func TestSecretStoreKeepsTheKeyOutOfTheStateFile(t *testing.T) {
 	if err := loaded.Stop(t.Context()); err != nil {
 		t.Fatalf("Stop: %v", err)
 	}
-	if _, _, err := store.Load("t1"); err == nil {
+	if _, _, err := store.Load(t.Context(), "t1"); err == nil {
 		t.Error("Stop must delete the stored key")
 	}
 }
@@ -367,7 +367,7 @@ func TestLoadRoundTripAndStopOrder(t *testing.T) {
 		t.Fatalf("Start: %v", err)
 	}
 	r := &fakeRunner{}
-	loaded, err := localstack.Load(opts.StateDir, localstack.WithRunner(r))
+	loaded, err := localstack.Load(t.Context(), opts.StateDir, localstack.WithRunner(r))
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -399,7 +399,7 @@ func TestLoadRoundTripAndStopOrder(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(opts.StateDir, "dev.json")); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("dev.json must be removed after Stop, got %v", err)
 	}
-	if _, err := localstack.Load(opts.StateDir); localstack.CodeOf(err) != localstack.CodeNoStack {
+	if _, err := localstack.Load(t.Context(), opts.StateDir); localstack.CodeOf(err) != localstack.CodeNoStack {
 		t.Errorf("Load after Stop = %v, want %s", err, localstack.CodeNoStack)
 	}
 }
@@ -419,7 +419,7 @@ func TestStopKeepsStateWhenSomethingCannotBeRemoved(t *testing.T) {
 		}
 		return nil, nil
 	}}
-	loaded, err := localstack.Load(opts.StateDir, localstack.WithRunner(r))
+	loaded, err := localstack.Load(t.Context(), opts.StateDir, localstack.WithRunner(r))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -608,7 +608,7 @@ func TestStatus(t *testing.T) {
 				}
 				return nil, nil
 			}}
-			s, err := localstack.Load(opts.StateDir, localstack.WithRunner(r), localstack.WithHTTPClient(okClient()))
+			s, err := localstack.Load(t.Context(), opts.StateDir, localstack.WithRunner(r), localstack.WithHTTPClient(okClient()))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -635,7 +635,7 @@ func TestLogsPassesFollowAndWriter(t *testing.T) {
 		}
 		return nil, nil
 	}}
-	s, err := localstack.Load(opts.StateDir, localstack.WithRunner(r))
+	s, err := localstack.Load(t.Context(), opts.StateDir, localstack.WithRunner(r))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -677,5 +677,42 @@ func TestEachStartMakesNewSecrets(t *testing.T) {
 	first, second := collect(), collect()
 	if first == second {
 		t.Error("two stacks must not share secrets")
+	}
+}
+
+func TestInjectedGetenvDecidesTheStateFolder(t *testing.T) {
+	t.Parallel()
+	xdg := t.TempDir()
+	getenv := func(name string) string {
+		if name == "XDG_STATE_HOME" {
+			return xdg
+		}
+		return ""
+	}
+	want := filepath.Join(xdg, "strait")
+
+	got, err := localstack.ResolveStateDir("", getenv)
+	if err != nil || got != want {
+		t.Fatalf("ResolveStateDir(\"\", getenv) = %q, %v, want %q", got, err, want)
+	}
+	if got, err := localstack.ResolveStateDir("explicit", getenv); err != nil || got != "explicit" {
+		t.Fatalf("ResolveStateDir(explicit) = %q, %v, want explicit", got, err)
+	}
+
+	opts := baseOptions(t, &fakeRunner{})
+	opts.StateDir, opts.Getenv = "", getenv
+	started, err := localstack.Start(t.Context(), opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if started.StateDir() != want {
+		t.Fatalf("Start state folder = %q, want %q", started.StateDir(), want)
+	}
+	loaded, err := localstack.Load(t.Context(), "", localstack.WithRunner(&fakeRunner{}), localstack.WithGetenv(getenv))
+	if err != nil {
+		t.Fatalf("Load through the injected getenv: %v", err)
+	}
+	if loaded.StateDir() != want || loaded.Name != started.Name {
+		t.Fatalf("Load = %q %q, want %q %q", loaded.StateDir(), loaded.Name, want, started.Name)
 	}
 }

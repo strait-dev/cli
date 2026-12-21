@@ -95,6 +95,9 @@ func (s *appState) stackOptions(f devFlags) (localstack.Options, error) {
 		return localstack.Options{}, api.Usagef("pass two different ports", "--api-port and --worker-port are both %d", f.apiPort)
 	}
 	o := s.dev.Stack
+	if o.Getenv == nil {
+		o.Getenv = s.env.Getenv
+	}
 	o.Image = cmp.Or(f.image, s.env.Getenv(envDevImage), o.Image)
 	o.APIPort = cmp.Or(f.apiPort, o.APIPort)
 	o.WorkerPort = cmp.Or(f.workerPort, o.WorkerPort)
@@ -277,8 +280,8 @@ func (s *appState) abandon(ctx context.Context, stack *localstack.Stack) error {
 }
 
 // loadStack reads the stack a `strait dev --detach` left.
-func (s *appState) loadStack() (*localstack.Stack, error) {
-	var opts []localstack.LoadOption
+func (s *appState) loadStack(ctx context.Context) (*localstack.Stack, error) {
+	opts := []localstack.LoadOption{localstack.WithGetenv(s.env.Getenv)}
 	if r := s.dev.Stack.Runner; r != nil {
 		opts = append(opts, localstack.WithRunner(r))
 	}
@@ -288,7 +291,7 @@ func (s *appState) loadStack() (*localstack.Stack, error) {
 	if st := s.dev.Stack.Secrets; st != nil {
 		opts = append(opts, localstack.WithSecretStore(st))
 	}
-	stack, err := localstack.Load(s.dev.Stack.StateDir, opts...)
+	stack, err := localstack.Load(ctx, s.dev.Stack.StateDir, opts...)
 	if err != nil {
 		return nil, devError(err)
 	}
@@ -306,7 +309,7 @@ with "strait dev logs --app"). Exits 5 with the code dev_not_running when there 
 		Example: "  strait dev status",
 		Args:    usageArgs(cobra.NoArgs),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			stack, err := state.loadStack()
+			stack, err := state.loadStack(cmd.Context())
 			if err != nil {
 				return err
 			}
@@ -358,7 +361,7 @@ with the code dev_no_app.`,
 }
 
 func (s *appState) devLogs(ctx context.Context, follow, appFlag, serverFlag bool) error {
-	stack, err := s.loadStack()
+	stack, err := s.loadStack(ctx)
 	if err != nil {
 		return err
 	}
@@ -450,7 +453,7 @@ the volume, the stored key and the state files. Exits 5 with the code dev_not_ru
 		Example: "  strait dev stop",
 		Args:    usageArgs(cobra.NoArgs),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			dir, err := localstack.ResolveStateDir(state.dev.Stack.StateDir)
+			dir, err := localstack.ResolveStateDir(state.dev.Stack.StateDir, state.env.Getenv)
 			if err != nil {
 				return err
 			}
@@ -459,7 +462,7 @@ the volume, the stored key and the state files. Exits 5 with the code dev_not_ru
 			if err != nil {
 				return err
 			}
-			stack, err := state.loadStack()
+			stack, err := state.loadStack(cmd.Context())
 			if err != nil {
 				return err
 			}
@@ -497,7 +500,7 @@ Exits 5 with the code dev_not_running when there is no stack.`,
 }
 
 func (s *appState) devExec(ctx context.Context, argv []string) error {
-	stack, err := s.loadStack()
+	stack, err := s.loadStack(ctx)
 	if err != nil {
 		return err
 	}
