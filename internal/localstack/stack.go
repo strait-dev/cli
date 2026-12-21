@@ -1,0 +1,559 @@
+// Package localstack runs the Docker stack behind `strait dev`: one network,
+// the v2 server in all mode, Postgres and Redis. It drives the docker CLI
+// through a Runner, so unit tests use a fake and the binary carries no Docker
+// SDK.
+package localstack
+
+import (
+	"cmp"
+	"context"
+	"crypto/rand"
+	"encoding/base64"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// Images and defaults.
+const (
+	// DefaultImage is the v2 server image used when Options.Image is empty. The server
+	// session has not published a v2 tag yet (plan question Q6), so this is the expected
+	// name; pass --image to use another.
+	DefaultImage = "ghcr.io/strait-dev/strait:v2"
+	// PostgresImage is the database image. The tag postgres:19 exists on Docker Hub.
+	PostgresImage = "postgres:19"
+	// RedisImage is the cache image.
+	RedisImage = "redis:8"
+	// DefaultName names the network and the containers: strait-dev, strait-dev-server, and so on.
+	DefaultName = "strait-dev"
+	// DefaultDrainTimeout is how long the server may drain runs after SIGTERM.
+	DefaultDrainTimeout = 30 * time.Second
+	// DefaultReadyTimeout is how long Start waits for /health/ready.
+	DefaultReadyTimeout = 120 * time.Second
+	// DefaultPollInterval paces every wait.
+	DefaultPollInterval = 500 * time.Millisecond
+
+	stackLabel      = "dev.strait.stack"
+	serverAPIPort   = 8080
+	serverGRPCPort  = 50051
+	dbName          = "strait"
+	dbUser          = "strait"
+	dbPort          = 5432
+	redisPort       = 6379
+	stopGrace       = 35 * time.Second // above WORKER_DRAIN_TIMEOUT, as the server's compose file sets it
+	dataStopTimeout = 30
+	cleanupTimeout  = 3 * time.Minute
+	readyProbe      = 3 * time.Second
+	logTail         = "40"
+	secretBytes     = 32
+	passwordBytes   = 16
+	stateDirName    = "strait"
+)
+
+// Options configure Start.
+type Options struct {
+	// Image is the server image. Empty means DefaultImage.
+	Image string
+	// Name names the network, the containers and the volume. Empty means DefaultName.
+	Name string
+	// StateDir holds dev.json. Empty means $XDG_STATE_HOME/strait, else ~/.local/state/strait.
+	StateDir string
+	// Logs receives progress lines. Nil discards them.
+	Logs io.Writer
+	// Runner runs docker. Nil means ExecRunner{}.
+	Runner Runner
+	// Seeder makes the first project and key. Nil means SeedCommand, then SeedInternalRoutes.
+	Seeder Seeder
+	// Secrets keeps the local key and signing secret away from dev.json. Nil puts them in
+	// dev.json, which is mode 0600 in a folder of mode 0700.
+	Secrets SecretStore
+	// HTTPClient calls the local server. Nil means a client with timeouts.
+	HTTPClient *http.Client
+	// APIPort and WorkerPort are the host ports of the API and the gRPC worker gateway.
+	// Zero picks a free port. A port in use is a CodePortInUse error.
+	APIPort    int
+	WorkerPort int
+	// DrainTimeout is how long the server drains runs after SIGTERM. Zero means DefaultDrainTimeout.
+	DrainTimeout time.Duration
+	// ReadyTimeout is how long to wait for /health/ready. Zero means DefaultReadyTimeout.
+	ReadyTimeout time.Duration
+	// PollInterval paces the waits. Zero means DefaultPollInterval.
+	PollInterval time.Duration
+}
+
+// Stack is a running local stack.
+type Stack struct {
+	// Name is the name of the network and the prefix of the containers.
+	Name string
+	// Image is the server image.
+	Image string
+	// APIURL is the base URL of the API, such as http://127.0.0.1:41233.
+	APIURL string
+	// WorkerAddr is the host:port of the gRPC worker gateway.
+	WorkerAddr string
+	// ProjectID is the local project.
+	ProjectID string
+	// Key is the local API key. It is never printed.
+	Key Secret
+	// SigningSecret is the secret the app signs and verifies calls with. It is never printed.
+	SigningSecret Secret
+
+	stateDir string
+	drain    time.Duration
+	poll     time.Duration
+	runner   Runner
+	store    SecretStore
+	http     *http.Client
+	created  time.Time
+	apiPort  int
+	wrkPort  int
+}
+
+// Start brings the stack up and returns when the server is ready and seeded.
+// If anything fails it removes what it made and returns the error.
+// The context bounds the start; Stop wants a context of its own.
+func Start(ctx context.Context, opts Options) (*Stack, error) {
+	s, err := newStack(opts)
+	if err != nil {
+		return nil, err
+	}
+	logs := opts.Logs
+	if logs == nil {
+		logs = io.Discard
+	}
+	if err := ensureDocker(ctx, s.runner); err != nil {
+		return nil, err
+	}
+	if err := s.refuseExisting(ctx); err != nil {
+		return nil, err
+	}
+	if err := s.assignPorts(opts.APIPort, opts.WorkerPort); err != nil {
+		return nil, err
+	}
+	sec, err := newSecrets()
+	if err != nil {
+		return nil, err
+	}
+	s.SigningSecret = sec.signing
+	s.created = time.Now().UTC()
+	if err := s.saveState(); err != nil {
+		return nil, err
+	}
+	seeder := opts.Seeder
+	if seeder == nil {
+		seeder = defaultSeeder()
+	}
+	if err := s.bringUp(ctx, logs, sec, seeder, cmp.Or(opts.ReadyTimeout, DefaultReadyTimeout)); err != nil {
+		cleanCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cleanupTimeout)
+		defer cancel()
+		if stopErr := s.Stop(cleanCtx); stopErr != nil {
+			err = errors.Join(err, fmt.Errorf("remove the partial stack: %w", stopErr))
+		}
+		return nil, err
+	}
+	return s, nil
+}
+
+func newStack(opts Options) (*Stack, error) {
+	dir := opts.StateDir
+	if dir == "" {
+		var err error
+		if dir, err = defaultStateDir(); err != nil {
+			return nil, err
+		}
+	}
+	runner := opts.Runner
+	if runner == nil {
+		runner = ExecRunner{}
+	}
+	client := opts.HTTPClient
+	if client == nil {
+		client = &http.Client{Timeout: seedHTTPTimeout}
+	}
+	return &Stack{
+		Name:     cmp.Or(opts.Name, DefaultName),
+		Image:    cmp.Or(opts.Image, DefaultImage),
+		stateDir: dir,
+		drain:    cmp.Or(opts.DrainTimeout, DefaultDrainTimeout),
+		poll:     cmp.Or(opts.PollInterval, DefaultPollInterval),
+		runner:   runner,
+		store:    opts.Secrets,
+		http:     client,
+	}, nil
+}
+
+func defaultStateDir() (string, error) {
+	if x := os.Getenv("XDG_STATE_HOME"); x != "" {
+		return filepath.Join(x, stateDirName), nil
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", fmt.Errorf("find the state folder: %w", err)
+	}
+	return filepath.Join(home, ".local", "state", stateDirName), nil
+}
+
+// Names of the resources.
+func (s *Stack) network() string  { return s.Name }
+func (s *Stack) volume() string   { return s.Name + "-pgdata" }
+func (s *Stack) postgres() string { return s.Name + "-postgres" }
+func (s *Stack) redis() string    { return s.Name + "-redis" }
+func (s *Stack) server() string   { return s.Name + "-server" }
+func (s *Stack) label() string    { return stackLabel + "=" + s.Name }
+func (s *Stack) readyURL() string { return s.APIURL + "/health/ready" }
+func (s *Stack) stopSeconds() string {
+	return strconv.Itoa(int((s.drain + stopGrace) / time.Second))
+}
+
+func (s *Stack) assignPorts(api, worker int) error {
+	if api != 0 {
+		if err := checkPortFree(api, "API"); err != nil {
+			return err
+		}
+	}
+	if worker != 0 {
+		if err := checkPortFree(worker, "worker gateway"); err != nil {
+			return err
+		}
+	}
+	if api == 0 || worker == 0 {
+		free, err := freePorts(2) //nolint:mnd // one for the API and one for the worker gateway
+		if err != nil {
+			return err
+		}
+		api = cmp.Or(api, free[0])
+		worker = cmp.Or(worker, free[1])
+		if api == worker {
+			worker = free[1]
+		}
+	}
+	s.apiPort, s.wrkPort = api, worker
+	s.APIURL = "http://" + loopback + ":" + strconv.Itoa(api)
+	s.WorkerAddr = loopback + ":" + strconv.Itoa(worker)
+	return nil
+}
+
+func (s *Stack) refuseExisting(ctx context.Context) error {
+	old, err := Load(s.stateDir, WithRunner(s.runner), WithHTTPClient(s.http), WithSecretStore(s.store))
+	if err != nil {
+		// No file, or a damaged one: either way no stack to protect. The next write replaces it.
+		return nil //nolint:nilerr // see above
+	}
+	status, err := old.Status(ctx)
+	if err == nil && status.Running {
+		return &Error{
+			Code:    CodeAlreadyRunning,
+			Message: fmt.Sprintf("a local stack named %s is already running", old.Name),
+			Hint:    "run `strait dev status`, or `strait dev stop` to remove it",
+		}
+	}
+	// Left over from a crash: remove what remains, then start fresh.
+	cleanCtx, cancel := context.WithTimeout(ctx, cleanupTimeout)
+	defer cancel()
+	if err := old.Stop(cleanCtx); err != nil {
+		return fmt.Errorf("remove the stack left by an earlier run: %w", err)
+	}
+	return nil
+}
+
+func (s *Stack) saveState() error {
+	st := state{
+		Name: s.Name, Image: s.Image, APIPort: s.apiPort, WorkerPort: s.wrkPort,
+		ProjectID: s.ProjectID, DrainSeconds: int(s.drain / time.Second), CreatedAt: s.created,
+	}
+	if s.store == nil {
+		st.Key = s.Key.Reveal()
+		st.SigningSecret = s.SigningSecret.Reveal()
+	}
+	return writeState(s.stateDir, st)
+}
+
+func (s *Stack) persistSecrets() error {
+	if s.store != nil {
+		if err := s.store.Save(s.Name, s.Key, s.SigningSecret); err != nil {
+			return fmt.Errorf("store the local key: %w", err)
+		}
+	}
+	return s.saveState()
+}
+
+type secrets struct {
+	internal   Secret
+	jwt        Secret
+	encryption Secret
+	sealing    Secret
+	dbPassword Secret
+	signing    Secret
+}
+
+func newSecrets() (secrets, error) {
+	var out secrets
+	hexOf := func(n int) (Secret, error) {
+		b := make([]byte, n)
+		if _, err := rand.Read(b); err != nil {
+			return Secret{}, fmt.Errorf("generate a secret: %w", err)
+		}
+		return NewSecret(hex.EncodeToString(b)), nil
+	}
+	b64Of := func(n int) (Secret, error) {
+		b := make([]byte, n)
+		if _, err := rand.Read(b); err != nil {
+			return Secret{}, fmt.Errorf("generate a secret: %w", err)
+		}
+		return NewSecret(base64.StdEncoding.EncodeToString(b)), nil
+	}
+	var err error
+	if out.internal, err = hexOf(secretBytes); err != nil {
+		return out, err
+	}
+	if out.jwt, err = hexOf(secretBytes); err != nil {
+		return out, err
+	}
+	if out.encryption, err = b64Of(secretBytes); err != nil {
+		return out, err
+	}
+	if out.sealing, err = b64Of(secretBytes); err != nil {
+		return out, err
+	}
+	if out.dbPassword, err = hexOf(passwordBytes); err != nil {
+		return out, err
+	}
+	raw, err := hexOf(secretBytes)
+	if err != nil {
+		return out, err
+	}
+	// The shape of an endpoint signing secret of the server: esec_ and 64 hex digits.
+	out.signing = NewSecret("esec_" + raw.Reveal())
+	return out, nil
+}
+
+func (s *Stack) run(ctx context.Context, args ...string) ([]byte, error) {
+	return s.runner.Run(ctx, Command{Args: args})
+}
+
+func (s *Stack) bringUp(ctx context.Context, logs io.Writer, sec secrets, seeder Seeder, readyTimeout time.Duration) error {
+	steps := []struct {
+		say  string
+		args []string
+	}{
+		{"creating the network", []string{"network", "create", "--label", s.label(), s.network()}},
+		{"creating the database volume", []string{"volume", "create", "--label", s.label(), s.volume()}},
+	}
+	for _, st := range steps {
+		fmt.Fprintf(logs, "%s\n", st.say)
+		if _, err := s.run(ctx, st.args...); err != nil {
+			return startFailed(st.say, err)
+		}
+	}
+
+	fmt.Fprintf(logs, "starting postgres\n")
+	if err := s.runContainer(ctx, s.postgresCommand(sec)); err != nil {
+		return err
+	}
+	fmt.Fprintf(logs, "starting redis\n")
+	if err := s.runContainer(ctx, s.redisCommand()); err != nil {
+		return err
+	}
+	if err := s.waitFor(ctx, "postgres", readyTimeout, func(ctx context.Context) bool {
+		_, err := s.run(ctx, "exec", s.postgres(), "pg_isready", "-h", loopback, "-U", dbUser, "-d", dbName)
+		return err == nil
+	}); err != nil {
+		return err
+	}
+	if err := s.waitFor(ctx, "redis", readyTimeout, func(ctx context.Context) bool {
+		out, err := s.run(ctx, "exec", s.redis(), "redis-cli", "ping")
+		return err == nil && strings.TrimSpace(string(out)) == "PONG"
+	}); err != nil {
+		return err
+	}
+
+	fmt.Fprintf(logs, "starting the strait server (%s)\n", s.Image)
+	if err := s.runContainer(ctx, s.serverCommand(sec)); err != nil {
+		return err
+	}
+	fmt.Fprintf(logs, "waiting for %s\n", s.readyURL())
+	if err := s.waitReady(ctx, readyTimeout); err != nil {
+		return err
+	}
+
+	fmt.Fprintf(logs, "making the local project and key\n")
+	seed, err := seeder.Seed(ctx, SeedTarget{
+		APIURL: s.APIURL, InternalSecret: sec.internal, Server: s.server(), Runner: s.runner, HTTP: s.http,
+	})
+	if err != nil {
+		var le *Error
+		if errors.As(err, &le) {
+			return err
+		}
+		return &Error{Code: CodeSeedFailed, Message: "make the local project and key failed", Hint: "run `strait dev logs`, then `strait dev stop` and start again", Err: err}
+	}
+	s.ProjectID, s.Key = seed.ProjectID, seed.Key
+	return s.persistSecrets()
+}
+
+func (s *Stack) runContainer(ctx context.Context, c Command) error {
+	if _, err := s.runner.Run(ctx, c); err != nil {
+		return classifyRunError(c.Args, err)
+	}
+	return nil
+}
+
+func startFailed(what string, err error) error {
+	return &Error{Code: CodeStartFailed, Message: what + " failed", Hint: "run `strait dev stop` to clean up, then try again", Err: err}
+}
+
+func (s *Stack) waitFor(ctx context.Context, what string, timeout time.Duration, ok func(context.Context) bool) error {
+	deadline := time.NewTimer(timeout)
+	defer deadline.Stop()
+	tick := time.NewTicker(s.poll)
+	defer tick.Stop()
+	for {
+		if ok(ctx) {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("wait for %s: %w", what, ctx.Err())
+		case <-deadline.C:
+			return &Error{Code: CodeNotReady, Message: what + " did not become ready in " + timeout.String(), Hint: "run `strait dev logs`, then `strait dev stop` and try again"}
+		case <-tick.C:
+		}
+	}
+}
+
+// waitReady polls /health/ready. It gives up early when the server container has stopped.
+func (s *Stack) waitReady(ctx context.Context, timeout time.Duration) error {
+	deadline := time.NewTimer(timeout)
+	defer deadline.Stop()
+	tick := time.NewTicker(s.poll)
+	defer tick.Stop()
+	for {
+		if s.probeReady(ctx) {
+			return nil
+		}
+		if state, err := s.containerState(ctx, s.server()); err == nil && (state == "exited" || state == "dead") {
+			return &Error{
+				Code: CodeNotReady, Message: "the strait server stopped before it was ready",
+				Hint: "its last log lines: " + s.logTail(ctx),
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("wait for the server: %w", ctx.Err())
+		case <-deadline.C:
+			return &Error{Code: CodeNotReady, Message: "the strait server was not ready in " + timeout.String(), Hint: "its last log lines: " + s.logTail(ctx)}
+		case <-tick.C:
+		}
+	}
+}
+
+func (s *Stack) probeReady(ctx context.Context) bool {
+	ctx, cancel := context.WithTimeout(ctx, readyProbe)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.readyURL(), http.NoBody)
+	if err != nil {
+		return false
+	}
+	resp, err := s.http.Do(req)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = resp.Body.Close() }()
+	_, _ = io.Copy(io.Discard, resp.Body)
+	return resp.StatusCode == http.StatusOK
+}
+
+func (s *Stack) containerState(ctx context.Context, name string) (string, error) {
+	out, err := s.run(ctx, "inspect", "--format", "{{.State.Status}}", name)
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(string(out)), nil
+}
+
+func (s *Stack) logTail(ctx context.Context) string {
+	out, err := s.run(ctx, "logs", "--tail", logTail, s.server())
+	if err != nil {
+		return "(none: " + err.Error() + ")"
+	}
+	return strings.TrimSpace(string(out))
+}
+
+// Container commands. A secret is named with -e NAME and its value goes in the
+// environment of the docker process, so it is not in the process list.
+
+func (s *Stack) postgresCommand(sec secrets) Command {
+	return Command{
+		Args: []string{
+			"run", "-d", "--name", s.postgres(), "--network", s.network(), "--label", s.label(),
+			"-v", s.volume() + ":/var/lib/postgresql",
+			"-e", "POSTGRES_USER=" + dbUser, "-e", "POSTGRES_DB=" + dbName, "-e", "POSTGRES_PASSWORD",
+			PostgresImage,
+		},
+		Env: []string{"POSTGRES_PASSWORD=" + sec.dbPassword.Reveal()},
+	}
+}
+
+func (s *Stack) redisCommand() Command {
+	return Command{Args: []string{
+		"run", "-d", "--name", s.redis(), "--network", s.network(), "--label", s.label(),
+		RedisImage, "redis-server", "--save", "", "--appendonly", "no",
+	}}
+}
+
+func (s *Stack) serverCommand(sec secrets) Command {
+	dbURL := fmt.Sprintf("postgres://%s:%s@%s:%d/%s?sslmode=disable", dbUser, sec.dbPassword.Reveal(), s.postgres(), dbPort, dbName)
+	args := []string{
+		"run", "-d", "--name", s.server(), "--network", s.network(), "--label", s.label(),
+		"--stop-timeout", s.stopSeconds(),
+		"--add-host", "host.docker.internal:host-gateway",
+		"-p", fmt.Sprintf("%s:%d:%d", loopback, s.apiPort, serverAPIPort),
+		"-p", fmt.Sprintf("%s:%d:%d", loopback, s.wrkPort, serverGRPCPort),
+	}
+	for _, kv := range []string{
+		"PORT=" + strconv.Itoa(serverAPIPort),
+		"STRAIT_ENV=development",
+		"MIGRATION_MODE=auto",
+		"LOG_FORMAT=text",
+		"REDIS_URL=redis://" + s.redis() + ":" + strconv.Itoa(redisPort),
+		"DATABASE_ALLOW_INSECURE_LOCAL=true",
+		"ALLOW_PRIVATE_ENDPOINTS=true",
+		"GRPC_BIND_ADDR=0.0.0.0",
+		"GRPC_PORT=" + strconv.Itoa(serverGRPCPort),
+		"GRPC_ALLOW_PLAINTEXT=true",
+		"WORKER_DRAIN_TIMEOUT=" + s.drain.String(),
+	} {
+		args = append(args, "-e", kv)
+	}
+	env := []string{
+		"DATABASE_URL=" + dbURL,
+		"INTERNAL_SECRET=" + sec.internal.Reveal(),
+		"JWT_SIGNING_KEY=" + sec.jwt.Reveal(),
+		"ENCRYPTION_KEY=" + sec.encryption.Reveal(),
+		"SECRET_ENCRYPTION_KEY=" + sec.sealing.Reveal(),
+	}
+	for _, kv := range env {
+		name, _, _ := strings.Cut(kv, "=")
+		args = append(args, "-e", name)
+	}
+	args = append(args, s.Image, "serve", "--mode", "all")
+	return Command{Args: args, Env: env}
+}
+
+// AppEnv is the environment the app of the project needs to reach this stack.
+// It holds secrets: pass it to the app and nowhere else.
+func (s *Stack) AppEnv() []string {
+	return []string{
+		"STRAIT_API_URL=" + s.APIURL,
+		"STRAIT_API_KEY=" + s.Key.Reveal(),
+		"STRAIT_WORKER_ADDR=" + s.WorkerAddr,
+		"STRAIT_SIGNING_SECRET=" + s.SigningSecret.Reveal(),
+	}
+}
