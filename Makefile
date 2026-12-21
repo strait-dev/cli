@@ -1,4 +1,4 @@
-.PHONY: build test test-short lint vet fmt clean install hooks mutation mutation-dry refresh-openapi refresh-openapi-server generate e2e llms
+.PHONY: build test test-short lint vet fmt clean install hooks mutation mutation-dry refresh-openapi refresh-openapi-server generate e2e llms release-smoke
 
 STRAIT_SERVER ?= http://localhost:8080
 STRAIT_REPO ?= ../strait
@@ -86,3 +86,8 @@ hooks:
 # cmd/strait/guide.md. Run it after changing either.
 llms:
 	go run ./tools/llmsfull
+
+# release-smoke checks a published release: make release-smoke VERSION=0.2.1. It verifies every
+# checksum and runs each binary this machine can run (qemu-user and wine on Linux, Rosetta on a Mac).
+release-smoke:
+	e2e/release_smoke.sh $(VERSION)
