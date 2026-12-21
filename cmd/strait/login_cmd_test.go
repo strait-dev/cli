@@ -104,8 +104,13 @@ func (r *rig) run(args ...string) result {
 	return result{stdout: stdout.String(), stderr: stderr.String(), code: code}
 }
 
+// contextExecutor is the part of a cobra command that execute runs.
+type contextExecutor interface {
+	ExecuteContext(ctx context.Context) error
+}
+
 // execute is runWith with a prepared root, so a test can set stdin.
-func execute(ctx context.Context, root interface{ ExecuteContext(context.Context) error }, state *appState, args []string, stdout, stderr *bytes.Buffer) int {
+func execute(ctx context.Context, root contextExecutor, state *appState, args []string, stdout, stderr *bytes.Buffer) int {
 	if err := root.ExecuteContext(ctx); err != nil {
 		return reportError(state, err, args, stdout, stderr)
 	}
@@ -144,15 +149,6 @@ func authServer(t *testing.T, pendingPolls int, validKey string) (url string, po
 	})
 	srv := newTestServer(t, mux)
 	return srv.URL, polls, starts
-}
-
-func decodeJSON(t *testing.T, out string) map[string]any {
-	t.Helper()
-	var m map[string]any
-	if err := json.Unmarshal([]byte(out), &m); err != nil {
-		t.Fatalf("stdout is not JSON: %v\n%s", err, out)
-	}
-	return m
 }
 
 func assertNoSecret(t *testing.T, r result, secrets ...string) {

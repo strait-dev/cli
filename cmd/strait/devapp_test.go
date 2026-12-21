@@ -24,7 +24,7 @@ func fakeAppNPM(t *testing.T, body string) {
 		t.Skip("running the app in the background needs a Unix shell")
 	}
 	bin := t.TempDir()
-	if err := os.WriteFile(filepath.Join(bin, "npm"), []byte("#!/bin/sh\n"+body+"\n"), 0o700); err != nil { //nolint:gosec // a test script must be executable
+	if err := os.WriteFile(filepath.Join(bin, "npm"), []byte("#!/bin/sh\n"+body+"\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
@@ -78,8 +78,8 @@ func TestDevDetachStartsTheAppAndStopEndsItFirst(t *testing.T) { //nolint:parall
 	}
 	status := decode(t, res.stdout)
 	a := appOf(t, status)
-	pid := int(a["pid"].(float64)) //nolint:forcetypeassert // a JSON number
-	if a["running"] != true || pid <= 1 || a["script"] != "dev" {
+	pid := int(a["pid"].(float64))
+	if !isTrue(a["running"]) || pid <= 1 || a["script"] != "dev" {
 		t.Fatalf("app = %v", a)
 	}
 	t.Cleanup(func() { _ = app.StopGroup(pid, time.Second) })
@@ -105,18 +105,18 @@ func TestDevDetachStartsTheAppAndStopEndsItFirst(t *testing.T) { //nolint:parall
 		}
 	}
 
-	t.Run("status reports the app", func(t *testing.T) {
+	t.Run("status reports the app", func(t *testing.T) { //nolint:paralleltest // a step of one test: it uses the stack the steps before it left
 		st := rig.run(t.Context(), t, nil, "dev", "status")
 		if st.code != 0 {
 			t.Fatalf("exit %d: %s", st.code, st.stdout)
 		}
 		got := appOf(t, decode(t, st.stdout))
-		if got["running"] != true || int(got["pid"].(float64)) != pid { //nolint:forcetypeassert // a JSON number
+		if !isTrue(got["running"]) || int(got["pid"].(float64)) != pid {
 			t.Errorf("app = %v", got)
 		}
 	})
 
-	t.Run("logs show both, redacted", func(t *testing.T) {
+	t.Run("logs show both, redacted", func(t *testing.T) { //nolint:paralleltest // a step of one test: it uses the stack the steps before it left
 		lg := rig.run(t.Context(), t, nil, "dev", "logs")
 		if lg.code != 0 {
 			t.Fatalf("exit %d: %s%s", lg.code, lg.stdout, lg.stderr)
@@ -131,7 +131,7 @@ func TestDevDetachStartsTheAppAndStopEndsItFirst(t *testing.T) { //nolint:parall
 		}
 	})
 
-	t.Run("logs pick one", func(t *testing.T) {
+	t.Run("logs pick one", func(t *testing.T) { //nolint:paralleltest // a step of one test: it uses the stack the steps before it left
 		onlyApp := rig.run(t.Context(), t, nil, "dev", "logs", "--app")
 		if onlyApp.code != 0 || strings.Contains(onlyApp.stdout, "server log line") || strings.Contains(onlyApp.stdout, "[app]") ||
 			!strings.Contains(onlyApp.stdout, "app is up") {
@@ -143,7 +143,7 @@ func TestDevDetachStartsTheAppAndStopEndsItFirst(t *testing.T) { //nolint:parall
 		}
 	})
 
-	t.Run("follow of the app ends when the app does", func(t *testing.T) {
+	t.Run("follow of the app ends when the app does", func(t *testing.T) { //nolint:paralleltest // a step of one test: it uses the stack the steps before it left
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		done := make(chan result, 1)
@@ -166,7 +166,7 @@ func TestDevDetachStartsTheAppAndStopEndsItFirst(t *testing.T) { //nolint:parall
 	if stop.code != 0 {
 		t.Fatalf("stop exit %d: %s%s", stop.code, stop.stdout, stop.stderr)
 	}
-	if got := decode(t, stop.stdout); got["stopped"] != true || got["app_stopped"] != true {
+	if got := decode(t, stop.stdout); !isTrue(got["stopped"]) || !isTrue(got["app_stopped"]) {
 		t.Errorf("stop = %s", stop.stdout)
 	}
 	if appAliveAtDockerStop {
@@ -188,7 +188,7 @@ func TestDevDetachAppThatEndsAtOnce(t *testing.T) { //nolint:paralleltest // it 
 	rig.appSettle = 5 * time.Second
 	status := rig.detach(t)
 	a := appOf(t, status)
-	if a["running"] != false || a["exit_code"] != float64(3) {
+	if !isFalse(a["running"]) || a["exit_code"] != float64(3) {
 		t.Fatalf("app = %v, want not running with exit code 3", a)
 	}
 	if next, _ := status["next"].(string); !strings.Contains(next, "ended at once") {
@@ -230,7 +230,7 @@ func TestDevDetachNoAppAndLogsAppWithoutOne(t *testing.T) {
 		t.Errorf("logs without an app: exit %d, %q", both.code, both.stdout)
 	}
 	stop := rig.run(t.Context(), t, nil, "dev", "stop")
-	if got := decode(t, stop.stdout); stop.code != 0 || got["app_stopped"] != false {
+	if got := decode(t, stop.stdout); stop.code != 0 || !isFalse(got["app_stopped"]) {
 		t.Errorf("stop = %s", stop.stdout)
 	}
 }
@@ -271,7 +271,7 @@ func TestDevForegroundNoAppWaitsForCtrlC(t *testing.T) {
 	}
 }
 
-func TestDevSecretsStayOutOfDevJSONAndReachExec(t *testing.T) { //nolint:paralleltest // it sets the environment
+func TestDevSecretsStayOutOfDevJSONAndReachExec(t *testing.T) {
 	t.Setenv("STRAIT_API_KEY", envKeyValue)
 	rig := newDevRig(t, "").withSecrets(t)
 	rig.detach(t, "--no-app")
@@ -284,7 +284,7 @@ func TestDevSecretsStayOutOfDevJSONAndReachExec(t *testing.T) { //nolint:paralle
 		t.Fatalf("the command did not get the stack environment: exit %d: %s%s", res.code, res.stdout, res.stderr)
 	}
 
-	t.Run("exit code and redaction", func(t *testing.T) {
+	t.Run("exit code and redaction", func(t *testing.T) { //nolint:paralleltest // a step of one test: it uses the stack the steps before it left
 		res := rig.run(t.Context(), t, nil, "dev", "exec", "sh", "-c", `echo "key=$STRAIT_API_KEY"; echo "sign=$STRAIT_SIGNING_SECRET" >&2; exit 3`)
 		if res.code != 3 {
 			t.Fatalf("exit %d, want the command's 3: %s%s", res.code, res.stdout, res.stderr)
@@ -300,7 +300,7 @@ func TestDevSecretsStayOutOfDevJSONAndReachExec(t *testing.T) { //nolint:paralle
 		}
 	})
 
-	t.Run("command not found", func(t *testing.T) {
+	t.Run("command not found", func(t *testing.T) { //nolint:paralleltest // a step of one test: it uses the stack the steps before it left
 		res := rig.run(t.Context(), t, nil, "dev", "exec", "--", "strait-no-such-command")
 		if res.code != ExitGeneralError {
 			t.Fatalf("exit %d, want 1", res.code)
@@ -310,7 +310,7 @@ func TestDevSecretsStayOutOfDevJSONAndReachExec(t *testing.T) { //nolint:paralle
 		}
 	})
 
-	t.Run("no command is a usage error", func(t *testing.T) {
+	t.Run("no command is a usage error", func(t *testing.T) { //nolint:paralleltest // a step of one test: it uses the stack the steps before it left
 		if res := rig.run(t.Context(), t, nil, "dev", "exec"); res.code != ExitConfigError {
 			t.Errorf("exit %d, want 3", res.code)
 		}
@@ -319,7 +319,7 @@ func TestDevSecretsStayOutOfDevJSONAndReachExec(t *testing.T) { //nolint:paralle
 	if stop := rig.run(t.Context(), t, nil, "dev", "stop"); stop.code != 0 {
 		t.Fatalf("stop exit %d: %s", stop.code, stop.stderr)
 	}
-	t.Run("without a stack", func(t *testing.T) {
+	t.Run("without a stack", func(t *testing.T) { //nolint:paralleltest // a step of one test: it uses the stack the steps before it left
 		res := rig.run(t.Context(), t, nil, "dev", "exec", "--", "true")
 		if res.code != ExitNotFound {
 			t.Fatalf("exit %d, want 5: %s", res.code, res.stdout)

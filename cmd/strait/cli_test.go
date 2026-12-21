@@ -35,7 +35,7 @@ func errorOf(t *testing.T, r result) map[string]any {
 func TestLaunchCommandList(t *testing.T) {
 	t.Parallel()
 	root, _ := newRootCommand(nil, nil, nil, osEnvironment())
-	var got []string
+	got := make([]string, 0, len(root.Commands()))
 	for _, c := range root.Commands() {
 		got = append(got, c.Name())
 	}
@@ -87,7 +87,7 @@ func TestCommandsJSONShape(t *testing.T) {
 	if tree.Name != "strait" || len(tree.ExitCodes) != 11 {
 		t.Errorf("name %q, %d exit codes", tree.Name, len(tree.ExitCodes))
 	}
-	var global []string
+	global := make([]string, 0, len(tree.GlobalFlags))
 	for _, f := range tree.GlobalFlags {
 		global = append(global, f.Name)
 	}
@@ -177,7 +177,7 @@ func TestVersionCheckServer(t *testing.T) {
 	}))
 	r := runCLI(t, "version", "--check-server", "--server", srv.URL, "--format", "json")
 	server, _ := decode(t, r.stdout)["server"].(map[string]any)
-	if r.code != 0 || server["reachable"] != true || server["compatible"] != false || !strings.Contains(server["hint"].(string), "upgrade") {
+	if r.code != 0 || !isTrue(server["reachable"]) || !isFalse(server["compatible"]) || !strings.Contains(server["hint"].(string), "upgrade") {
 		t.Errorf("exit %d, server %v", r.code, server)
 	}
 }

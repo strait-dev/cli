@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -375,14 +376,14 @@ func TestDevDockerMissing(t *testing.T) {
 
 func TestDevPortInUse(t *testing.T) {
 	t.Parallel()
-	l, err := net.Listen("tcp", "127.0.0.1:0")
+	l, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = l.Close() })
-	port := l.Addr().(*net.TCPAddr).Port //nolint:forcetypeassert // a TCP listener
+	port := l.Addr().(*net.TCPAddr).Port
 	rig := newDevRig(t, devPackage)
-	r := rig.run(t.Context(), t, nil, "dev", "--detach", "--api-port", fmt.Sprint(port))
+	r := rig.run(t.Context(), t, nil, "dev", "--detach", "--api-port", strconv.Itoa(port))
 	if r.code != ExitGeneralError {
 		t.Fatalf("exit %d, want 1: %s", r.code, r.stdout)
 	}
@@ -477,7 +478,7 @@ func TestDevDetachStatusLogsStop(t *testing.T) {
 		t.Fatalf("detach exit %d: %s%s", up.code, up.stdout, up.stderr)
 	}
 	got := decode(t, up.stdout)
-	if got["running"] != true || got["project_id"] != "proj_local" || got["image"] != "strait-server:test" {
+	if !isTrue(got["running"]) || got["project_id"] != "proj_local" || got["image"] != "strait-server:test" {
 		t.Errorf("detach status = %s", up.stdout)
 	}
 	if !strings.HasPrefix(fmt.Sprint(got["api_url"]), "http://127.0.0.1:") {
@@ -488,7 +489,7 @@ func TestDevDetachStatusLogsStop(t *testing.T) {
 	}
 
 	status := rig.run(t.Context(), t, nil, "dev", "status")
-	if status.code != 0 || decode(t, status.stdout)["running"] != true {
+	if status.code != 0 || !isTrue(decode(t, status.stdout)["running"]) {
 		t.Fatalf("status exit %d: %s", status.code, status.stdout)
 	}
 
@@ -501,7 +502,7 @@ func TestDevDetachStatusLogsStop(t *testing.T) {
 	}
 
 	stop := rig.run(t.Context(), t, nil, "dev", "stop")
-	if stop.code != 0 || decode(t, stop.stdout)["stopped"] != true {
+	if stop.code != 0 || !isTrue(decode(t, stop.stdout)["stopped"]) {
 		t.Fatalf("stop exit %d: %s%s", stop.code, stop.stdout, stop.stderr)
 	}
 	if _, err := os.Stat(filepath.Join(rig.stateDir, "dev.json")); !os.IsNotExist(err) {
@@ -550,7 +551,7 @@ func fakeNPM(t *testing.T) string {
 	bin := t.TempDir()
 	record := filepath.Join(t.TempDir(), "record")
 	script := "#!/bin/sh\n{ echo \"args: $*\"; env; } > \"$FAKE_RECORD\"\necho \"tests ran\"\nexit \"${FAKE_EXIT:-0}\"\n"
-	if err := os.WriteFile(filepath.Join(bin, "npm"), []byte(script), 0o700); err != nil { //nolint:gosec // a test script must be executable
+	if err := os.WriteFile(filepath.Join(bin, "npm"), []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
@@ -558,11 +559,11 @@ func fakeNPM(t *testing.T) string {
 	return record
 }
 
-func TestTestPassesExitCode(t *testing.T) { //nolint:paralleltest // it sets PATH and the environment
+func TestTestPassesExitCode(t *testing.T) {
 	for _, code := range []int{0, 1, 3, 42} {
-		t.Run(fmt.Sprint(code), func(t *testing.T) {
+		t.Run(strconv.Itoa(code), func(t *testing.T) {
 			fakeNPM(t)
-			t.Setenv("FAKE_EXIT", fmt.Sprint(code))
+			t.Setenv("FAKE_EXIT", strconv.Itoa(code))
 			rig := newDevRig(t, devPackage)
 			r := rig.run(t.Context(), t, nil, "test")
 			if r.code != code {
@@ -578,7 +579,7 @@ func TestTestPassesExitCode(t *testing.T) { //nolint:paralleltest // it sets PAT
 	}
 }
 
-func TestTestRunsWithoutKeyOrServer(t *testing.T) { //nolint:paralleltest // it sets PATH and the environment
+func TestTestRunsWithoutKeyOrServer(t *testing.T) {
 	record := fakeNPM(t)
 	for _, name := range connectionEnv {
 		t.Setenv(name, "from-the-user-"+name)
