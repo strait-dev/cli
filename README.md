@@ -36,7 +36,8 @@
 ## Installation
 
 ```bash
-# Homebrew (macOS / Linux)
+# Homebrew (macOS / Linux): trust the tap once, then install
+brew trust strait-dev/tap
 brew install strait-dev/tap/strait
 
 # From source (requires Go 1.27+)

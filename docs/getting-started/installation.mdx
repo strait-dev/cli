@@ -6,8 +6,11 @@ description: "Install the strait CLI with Homebrew, go install or a release bina
 ## Homebrew (macOS and Linux)
 
 ```bash
+brew trust strait-dev/tap
 brew install strait-dev/tap/strait
 ```
+
+Homebrew installs from a third-party tap only after you trust it. `brew trust` is needed once per machine.
 
 ## Go
 

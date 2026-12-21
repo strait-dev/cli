@@ -38,8 +38,11 @@ Page: getting-started/installation
 ### Homebrew (macOS and Linux)
 
 ```bash
+brew trust strait-dev/tap
 brew install strait-dev/tap/strait
 ```
+
+Homebrew installs from a third-party tap only after you trust it. `brew trust` is needed once per machine.
 
 ### Go
 
@@ -1144,4 +1147,3 @@ that means a retry now will fail the same way.
 - Exit 3 with code `upgrade_required` means this CLI is too old for the server: upgrade it.
   `strait version --check-server` checks ahead of time. A 404 on `/v2/me` means a v1 server, which needs
   CLI 0.1.x.
-0 issues.

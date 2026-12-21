@@ -10,6 +10,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - `strait guide`: every step of the loop ends on a "done when" check and names the branch to take when the check fails; the reference is grouped by topic (local stack, runs and waits, sync and apply, discover, output, errors, configuration).
 - `strait init` writes a shorter `AGENTS.md` section: the layout and the rules for workflow code, and one instruction to run `strait guide` and follow its loop, instead of a copy of the loop. The `strait` skill points to that section and to `strait guide`.
+- The install docs add `brew trust strait-dev/tap`, which Homebrew needs once before it installs from the tap.
 
 ## [0.2.0] - 2026-12-21
 
