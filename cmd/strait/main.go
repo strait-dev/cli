@@ -86,14 +86,14 @@ func reportError(state *appState, err error, args []string, stdout, stderr io.Wr
 	}
 	code := api.ExitCode(err)
 	shaped := api.As(err)
-	var exit *exitError
-	if errors.As(err, &exit) {
+	var chosen *exitError
+	if errors.As(err, &chosen) {
 		// The command chose its exit code: a script's own, or one for a local stack.
-		code = exit.Code
-		if exit.Err == nil {
+		code = chosen.Code
+		if chosen.Err == nil {
 			return code
 		}
-		shaped = api.As(exit.Err)
+		shaped = api.As(chosen.Err)
 	}
 	format := state.opts.outputFormat
 	if format == "" {
