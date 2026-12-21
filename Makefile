@@ -74,10 +74,10 @@ refresh-openapi-server:
 	@echo "updated $(OPENAPI_SPEC) from $(STRAIT_SERVER)"
 	$(MAKE) generate
 
-# e2e runs the live end-to-end suite against a running server. Requires
-# STRAIT_SERVER, STRAIT_API_KEY, and STRAIT_PROJECT to be set.
+# e2e runs the end-to-end suite against real Docker and a v2 server built from
+# source. It needs Docker, git and network access; see e2e/localstack_test.go.
 e2e:
-	go test -tags=e2e -count=1 ./cmd/strait/... -run TestE2E
+	go test -tags=e2e -count=1 -timeout 45m ./e2e/ -run TestE2E
 
 hooks:
 	lefthook install
