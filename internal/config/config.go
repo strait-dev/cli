@@ -229,9 +229,7 @@ func Resolve(input ResolveInput) Resolved {
 	if resolved.ServerURL == "" {
 		resolved.ServerURL = "http://localhost:8080"
 	}
-	if resolved.Format == "" {
-		resolved.Format = "table"
-	}
+	// An empty format stays empty: the output is a table on a terminal and JSON anywhere else.
 	if resolved.Timeout == "" {
 		resolved.Timeout = "30s"
 	}
