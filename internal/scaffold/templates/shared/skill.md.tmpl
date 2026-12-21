@@ -10,7 +10,7 @@ Workflows are TypeScript in `src/workflows/`. The serve entry (the file that imp
 ## The loop
 
 1. Discover: `strait commands --json`, `strait guide`, `strait api list`, `strait api describe <operation>`. These work offline.
-2. Start: `strait dev --detach`. Then `strait dev status`, `strait dev logs`, and `strait dev stop` when done.
+2. Start: `strait dev --detach` starts the stack and the app (the `dev` script). To run the app yourself: `strait dev --detach --no-app`, then `strait dev exec -- npm run dev`. Then `strait dev status`, `strait dev logs --app` (or `--server`, `--follow`), and `strait dev stop` when done; it stops the app too.
 3. Run: `strait trigger hello --input '{"name":"Ada"}' --wait` returns the final run.
 4. Inspect: `strait runs steps <run id>`, `strait runs get <run id>`, `strait runs logs <run id>`.
 5. Test: `strait test` (offline, `STRAIT_TEST=1`) and `npm run typecheck`.
