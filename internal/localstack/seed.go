@@ -77,14 +77,13 @@ const seedKeyPrefix = "strait_"
 // hintLogsThenRestart is the next step after a failure of the local server.
 const hintLogsThenRestart = "run `strait dev logs`, then `strait dev stop` and start again"
 
-// seedCommandExists says whether the server image has `strait seed-dev`. It does not yet (server plan Q7),
-// so DefaultSeeder uses the internal routes only. Flip it, and nothing else, when the command ships and
-// prints SeedDevOutput; SeedCommand then runs first and falls back to the routes only when the image
-// lacks the command.
-const seedCommandExists = false
+// seedCommandExists says whether the server image has `strait seed-dev`. It does since strait v2 commit
+// 81a7f7b31, so SeedCommand runs first and DefaultSeeder falls back to the internal routes only when an
+// older image lacks the command.
+const seedCommandExists = true
 
-// DefaultSeeder is the Seeder Start uses when Options.Seeder is nil: the internal routes, until the
-// server has `strait seed-dev`.
+// DefaultSeeder is the Seeder Start uses when Options.Seeder is nil: `strait seed-dev` in the server
+// container, then the internal routes for an image without it.
 func DefaultSeeder() Seeder {
 	if seedCommandExists {
 		return SeedFirstOf(SeedCommand{}, SeedInternalRoutes{})

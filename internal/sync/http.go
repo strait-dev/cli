@@ -11,10 +11,10 @@ import (
 // Route is the sync route of the server. See docs/proposals/sync-route.md.
 const Route = "/v2/endpoints/sync"
 
-// HTTPServer is the Server over the base client. The route is not in the
-// embedded OpenAPI file yet, so it is a raw call through the request path of the
-// client (key, host check, retries, error shape). When the route is in the
-// generated client, this adapter is the one place that changes.
+// HTTPServer is the Server over the base client: operation sync-endpoint of the
+// embedded OpenAPI file, sent through the request path of the client (key, host
+// check, retries, error shape). Request and Response match SyncEndpointRequest
+// and SyncEndpointResponse; TestSyncTypesMatchTheSpec keeps them in step.
 type HTTPServer struct {
 	Client *api.Client
 }

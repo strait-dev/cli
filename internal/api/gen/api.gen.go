@@ -27,7 +27,11 @@ const (
 	APIErrorCodeCodeChanged                  APIErrorCode = "code_changed"
 	APIErrorCodeCodeVersionConflict          APIErrorCode = "code_version_conflict"
 	APIErrorCodeConflict                     APIErrorCode = "conflict"
+	APIErrorCodeDescribeInvalid              APIErrorCode = "describe_invalid"
+	APIErrorCodeDescribeSignatureInvalid     APIErrorCode = "describe_signature_invalid"
+	APIErrorCodeEndpointUnreachable          APIErrorCode = "endpoint_unreachable"
 	APIErrorCodeEnqueueThrottled             APIErrorCode = "enqueue_throttled"
+	APIErrorCodeEnvironmentNotFound          APIErrorCode = "environment_not_found"
 	APIErrorCodeForbidden                    APIErrorCode = "forbidden"
 	APIErrorCodeGatewayTimeout               APIErrorCode = "gateway_timeout"
 	APIErrorCodeGone                         APIErrorCode = "gone"
@@ -47,6 +51,8 @@ const (
 	APIErrorCodeServerOlder                  APIErrorCode = "server_older"
 	APIErrorCodeServiceDegraded              APIErrorCode = "service_degraded"
 	APIErrorCodeServiceUnavailable           APIErrorCode = "service_unavailable"
+	APIErrorCodeSigningSecretRequired        APIErrorCode = "signing_secret_required"
+	APIErrorCodeSsrfBlocked                  APIErrorCode = "ssrf_blocked"
 	APIErrorCodeTooLarge                     APIErrorCode = "too_large"
 	APIErrorCodeTooManySteps                 APIErrorCode = "too_many_steps"
 	APIErrorCodeUnsupportedStepType          APIErrorCode = "unsupported_step_type"
@@ -77,7 +83,15 @@ func (e APIErrorCode) Valid() bool {
 		return true
 	case APIErrorCodeConflict:
 		return true
+	case APIErrorCodeDescribeInvalid:
+		return true
+	case APIErrorCodeDescribeSignatureInvalid:
+		return true
+	case APIErrorCodeEndpointUnreachable:
+		return true
 	case APIErrorCodeEnqueueThrottled:
+		return true
+	case APIErrorCodeEnvironmentNotFound:
 		return true
 	case APIErrorCodeForbidden:
 		return true
@@ -116,6 +130,10 @@ func (e APIErrorCode) Valid() bool {
 	case APIErrorCodeServiceDegraded:
 		return true
 	case APIErrorCodeServiceUnavailable:
+		return true
+	case APIErrorCodeSigningSecretRequired:
+		return true
+	case APIErrorCodeSsrfBlocked:
 		return true
 	case APIErrorCodeTooLarge:
 		return true
@@ -1089,16 +1107,16 @@ func (e RegisterWorkflowsWorkflowVersionGonePolicy) Valid() bool {
 
 // Defines values for RegisteredWorkflowResponseStatus.
 const (
-	Created   RegisteredWorkflowResponseStatus = "created"
-	Unchanged RegisteredWorkflowResponseStatus = "unchanged"
+	RegisteredWorkflowResponseStatusCreated   RegisteredWorkflowResponseStatus = "created"
+	RegisteredWorkflowResponseStatusUnchanged RegisteredWorkflowResponseStatus = "unchanged"
 )
 
 // Valid indicates whether the value is a known member of the RegisteredWorkflowResponseStatus enum.
 func (e RegisteredWorkflowResponseStatus) Valid() bool {
 	switch e {
-	case Created:
+	case RegisteredWorkflowResponseStatusCreated:
 		return true
-	case Unchanged:
+	case RegisteredWorkflowResponseStatusUnchanged:
 		return true
 	default:
 		return false
@@ -1501,6 +1519,48 @@ func (e SimulatePipelineRequestMode) Valid() bool {
 	}
 }
 
+// Defines values for SyncEndpointResponseStatus.
+const (
+	SyncEndpointResponseStatusCreated   SyncEndpointResponseStatus = "created"
+	SyncEndpointResponseStatusUnchanged SyncEndpointResponseStatus = "unchanged"
+	SyncEndpointResponseStatusUpdated   SyncEndpointResponseStatus = "updated"
+)
+
+// Valid indicates whether the value is a known member of the SyncEndpointResponseStatus enum.
+func (e SyncEndpointResponseStatus) Valid() bool {
+	switch e {
+	case SyncEndpointResponseStatusCreated:
+		return true
+	case SyncEndpointResponseStatusUnchanged:
+		return true
+	case SyncEndpointResponseStatusUpdated:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SyncedItemStatus.
+const (
+	SyncedItemStatusCreated   SyncedItemStatus = "created"
+	SyncedItemStatusUnchanged SyncedItemStatus = "unchanged"
+	SyncedItemStatusUpdated   SyncedItemStatus = "updated"
+)
+
+// Valid indicates whether the value is a known member of the SyncedItemStatus enum.
+func (e SyncedItemStatus) Valid() bool {
+	switch e {
+	case SyncedItemStatusCreated:
+		return true
+	case SyncedItemStatusUnchanged:
+		return true
+	case SyncedItemStatusUpdated:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TargetKind.
 const (
 	TargetKindJob      TargetKind = "job"
@@ -1874,6 +1934,9 @@ type APIError struct {
 
 	// Details Optional supplemental error details (e.g. per-field validation messages)
 	Details *[]string `json:"details"`
+
+	// Field The field of the request the error is about, when it is about one
+	Field *string `json:"field,omitempty"`
 
 	// Kind The limit that was reached, such as runs_per_month or jobs
 	Kind *string `json:"kind,omitempty"`
@@ -2639,16 +2702,20 @@ type CostTrendPoint struct {
 
 // CreateAPIKeyRequest defines model for CreateAPIKeyRequest.
 type CreateAPIKeyRequest struct {
-	EnvironmentId  *string `json:"environment_id,omitempty"`
+	EnvironmentId *string `json:"environment_id,omitempty"`
+
+	// ExpiresInDays Days until the key ends, 1 to 36500. Required unless the project sets max_key_lifetime_days, which then gives a key that names none that lifetime.
 	ExpiresInDays  *int64  `json:"expires_in_days,omitempty"`
 	Name           string  `json:"name"`
 	OrganizationId *string `json:"organization_id,omitempty"`
 
 	// ProjectId The project of the caller when it is left out
-	ProjectId            *string   `json:"project_id,omitempty"`
-	RotationIntervalDays *int64    `json:"rotation_interval_days,omitempty"`
-	RotationWebhookUrl   *string   `json:"rotation_webhook_url,omitempty"`
-	Scopes               *[]string `json:"scopes"`
+	ProjectId            *string `json:"project_id,omitempty"`
+	RotationIntervalDays *int64  `json:"rotation_interval_days,omitempty"`
+	RotationWebhookUrl   *string `json:"rotation_webhook_url,omitempty"`
+
+	// Scopes The permissions of the key, at least one
+	Scopes *[]string `json:"scopes"`
 }
 
 // CreateAPIKeyResponse defines model for CreateAPIKeyResponse.
@@ -3568,6 +3635,24 @@ type GetSharedPipelineSimulationInputBody struct {
 type HealthCheckOutputBody struct {
 	// Status Service health status
 	Status string `json:"status"`
+}
+
+// HealthOutputBody defines model for HealthOutputBody.
+type HealthOutputBody struct {
+	// ApiVersion The version of the HTTP API, major.minor.patch. A client that knows another major version does not know this API.
+	ApiVersion string `json:"api_version"`
+
+	// MinCliVersion The oldest Strait CLI that works with this server, major.minor.patch
+	MinCliVersion string `json:"min_cli_version"`
+
+	// Status Service health status
+	Status string `json:"status"`
+
+	// Timestamp The time of the answer, RFC 3339 in UTC
+	Timestamp string `json:"timestamp"`
+
+	// Version The build of the server
+	Version string `json:"version"`
 }
 
 // HealthSummary defines model for HealthSummary.
@@ -6209,6 +6294,56 @@ type SupportGrant struct {
 	ValuesAllowed bool `json:"values_allowed"`
 }
 
+// SyncEndpointRequest defines model for SyncEndpointRequest.
+type SyncEndpointRequest struct {
+	// Environment The slug of the environment of the project that receives the code.
+	Environment string `json:"environment"`
+
+	// SigningSecret The signing secret of the endpoint, 32 to 4096 bytes. Needed when the endpoint is new to Strait or its secret changed. Setting it needs secrets:write.
+	SigningSecret *string `json:"signing_secret,omitempty"`
+
+	// Url Where serve() answers, such as https://app.example.com/api/strait. It must pass the SSRF guard.
+	Url string `json:"url"`
+}
+
+// SyncEndpointResponse defines model for SyncEndpointResponse.
+type SyncEndpointResponse struct {
+	// CodeVersion The code version the endpoint reported.
+	CodeVersion string `json:"code_version"`
+
+	// Jobs One entry for each job the endpoint answered with.
+	Jobs *[]SyncedItem `json:"jobs"`
+
+	// MissingWorkflows The workflows of the environment the endpoint no longer answers with. They stay.
+	MissingWorkflows *[]string `json:"missing_workflows"`
+
+	// PerBuildUrl The address of this one build, which the code version and the jobs are registered at. Absent when the host of the endpoint gives none.
+	PerBuildUrl *string `json:"per_build_url,omitempty"`
+
+	// Status created when a code version is new for the environment, updated when the sync changed something else, unchanged when it changed nothing.
+	Status SyncEndpointResponseStatus `json:"status"`
+
+	// Url The address the sync called.
+	Url string `json:"url"`
+
+	// Workflows One entry for each workflow the endpoint answered with.
+	Workflows *[]SyncedItem `json:"workflows"`
+}
+
+// SyncEndpointResponseStatus created when a code version is new for the environment, updated when the sync changed something else, unchanged when it changed nothing.
+type SyncEndpointResponseStatus string
+
+// SyncedItem defines model for SyncedItem.
+type SyncedItem struct {
+	Slug string `json:"slug"`
+
+	// Status created: a new code version or job. updated: a known code version made current again or moved, or a job whose address, schemas or secret changed. unchanged: nothing.
+	Status SyncedItemStatus `json:"status"`
+}
+
+// SyncedItemStatus created: a new code version or job. updated: a known code version made current again or moved, or a job whose address, schemas or secret changed. unchanged: nothing.
+type SyncedItemStatus string
+
 // TagCost defines model for TagCost.
 type TagCost struct {
 	RunCount  int64  `json:"run_count"`
@@ -7923,6 +8058,9 @@ type ApproveDeviceCodeJSONRequestBody = ApproveDeviceCodeRequest
 // PollDeviceTokenJSONRequestBody defines body for PollDeviceToken for application/json ContentType.
 type PollDeviceTokenJSONRequestBody = DeviceTokenRequest
 
+// SyncEndpointJSONRequestBody defines body for SyncEndpoint for application/json ContentType.
+type SyncEndpointJSONRequestBody = SyncEndpointRequest
+
 // CreateEnvironmentJSONRequestBody defines body for CreateEnvironment for application/json ContentType.
 type CreateEnvironmentJSONRequestBody = CreateEnvironmentRequest
 
@@ -8349,7 +8487,7 @@ type ClientInterface interface {
 
 	// HealthCheck Health check
 	//
-	// Returns the service health status.
+	// Returns the service health status, the version of the API and the oldest Strait CLI that works with this server.
 	//
 	// Permission: none. Anyone may ask.
 	//
@@ -9189,6 +9327,28 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /v2/device-codes/token (the `PollDeviceToken` operationId).
 	PollDeviceToken(ctx context.Context, body PollDeviceTokenJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SyncEndpointWithBody Sync an endpoint
+	//
+	// Makes the signed describe call to the address where serve() answers and registers what it answers with: its code version, its per-build URL, its workflows and its jobs, all or none. The code version becomes current, also a known one, so a sync of an older build rolls back; running runs keep their version. The same code version with the same definitions changes nothing. Workflows the endpoint no longer has are listed in missing_workflows and stay. A new endpoint needs signing_secret, and setting it needs secrets:write, as does moving a workflow or a job with secrets to another address. Errors: 404 environment_not_found, 422 ssrf_blocked, signing_secret_required or describe_invalid, 502 endpoint_unreachable or describe_signature_invalid.
+	//
+	// Permission: `deployments:write`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v2/endpoints/sync (the `SyncEndpoint` operationId).
+	SyncEndpointWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SyncEndpoint Sync an endpoint
+	//
+	// Makes the signed describe call to the address where serve() answers and registers what it answers with: its code version, its per-build URL, its workflows and its jobs, all or none. The code version becomes current, also a known one, so a sync of an older build rolls back; running runs keep their version. The same code version with the same definitions changes nothing. Workflows the endpoint no longer has are listed in missing_workflows and stay. A new endpoint needs signing_secret, and setting it needs secrets:write, as does moving a workflow or a job with secrets to another address. Errors: 404 environment_not_found, 422 ssrf_blocked, signing_secret_required or describe_invalid, 502 endpoint_unreachable or describe_signature_invalid.
+	//
+	// Permission: `deployments:write`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v2/endpoints/sync (the `SyncEndpoint` operationId).
+	SyncEndpoint(ctx context.Context, body SyncEndpointJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListEnvironments List environments
 	//
@@ -12801,7 +12961,7 @@ type ClientInterface interface {
 
 // HealthCheck Health check
 //
-// Returns the service health status.
+// Returns the service health status, the version of the API and the oldest Strait CLI that works with this server.
 //
 // Permission: none. Anyone may ask.
 //
@@ -14500,6 +14660,48 @@ func (c *Client) PollDeviceTokenWithBody(ctx context.Context, contentType string
 // Corresponds with POST /v2/device-codes/token (the `PollDeviceToken` operationId).
 func (c *Client) PollDeviceToken(ctx context.Context, body PollDeviceTokenJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPollDeviceTokenRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SyncEndpointWithBody Sync an endpoint
+//
+// Makes the signed describe call to the address where serve() answers and registers what it answers with: its code version, its per-build URL, its workflows and its jobs, all or none. The code version becomes current, also a known one, so a sync of an older build rolls back; running runs keep their version. The same code version with the same definitions changes nothing. Workflows the endpoint no longer has are listed in missing_workflows and stay. A new endpoint needs signing_secret, and setting it needs secrets:write, as does moving a workflow or a job with secrets to another address. Errors: 404 environment_not_found, 422 ssrf_blocked, signing_secret_required or describe_invalid, 502 endpoint_unreachable or describe_signature_invalid.
+//
+// Permission: `deployments:write`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v2/endpoints/sync (the `SyncEndpoint` operationId).
+func (c *Client) SyncEndpointWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSyncEndpointRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SyncEndpoint Sync an endpoint
+//
+// Makes the signed describe call to the address where serve() answers and registers what it answers with: its code version, its per-build URL, its workflows and its jobs, all or none. The code version becomes current, also a known one, so a sync of an older build rolls back; running runs keep their version. The same code version with the same definitions changes nothing. Workflows the endpoint no longer has are listed in missing_workflows and stay. A new endpoint needs signing_secret, and setting it needs secrets:write, as does moving a workflow or a job with secrets to another address. Errors: 404 environment_not_found, 422 ssrf_blocked, signing_secret_required or describe_invalid, 502 endpoint_unreachable or describe_signature_invalid.
+//
+// Permission: `deployments:write`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v2/endpoints/sync (the `SyncEndpoint` operationId).
+func (c *Client) SyncEndpoint(ctx context.Context, body SyncEndpointJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSyncEndpointRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -25933,6 +26135,46 @@ func NewPollDeviceTokenRequestWithBody(server string, contentType string, body i
 	}
 
 	operationPath := "/v2/device-codes/token"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewSyncEndpointRequest calls the generic SyncEndpoint builder with application/json body
+func NewSyncEndpointRequest(server string, body SyncEndpointJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSyncEndpointRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewSyncEndpointRequestWithBody constructs an http.Request for the SyncEndpoint method, with any body, and a specified content type
+func NewSyncEndpointRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v2/endpoints/sync"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -38424,7 +38666,7 @@ type ClientWithResponsesInterface interface {
 
 	// HealthCheckWithResponse Health check
 	//
-	// Returns the service health status.
+	// Returns the service health status, the version of the API and the oldest Strait CLI that works with this server.
 	//
 	// Permission: none. Anyone may ask.
 	//
@@ -39378,6 +39620,28 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /v2/device-codes/token (the `PollDeviceToken` operationId).
 	PollDeviceTokenWithResponse(ctx context.Context, body PollDeviceTokenJSONRequestBody, reqEditors ...RequestEditorFn) (*PollDeviceTokenResponse, error)
+
+	// SyncEndpointWithBodyWithResponse Sync an endpoint
+	//
+	// Makes the signed describe call to the address where serve() answers and registers what it answers with: its code version, its per-build URL, its workflows and its jobs, all or none. The code version becomes current, also a known one, so a sync of an older build rolls back; running runs keep their version. The same code version with the same definitions changes nothing. Workflows the endpoint no longer has are listed in missing_workflows and stay. A new endpoint needs signing_secret, and setting it needs secrets:write, as does moving a workflow or a job with secrets to another address. Errors: 404 environment_not_found, 422 ssrf_blocked, signing_secret_required or describe_invalid, 502 endpoint_unreachable or describe_signature_invalid.
+	//
+	// Permission: `deployments:write`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v2/endpoints/sync (the `SyncEndpoint` operationId).
+	SyncEndpointWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SyncEndpointResponse2, error)
+
+	// SyncEndpointWithResponse Sync an endpoint
+	//
+	// Makes the signed describe call to the address where serve() answers and registers what it answers with: its code version, its per-build URL, its workflows and its jobs, all or none. The code version becomes current, also a known one, so a sync of an older build rolls back; running runs keep their version. The same code version with the same definitions changes nothing. Workflows the endpoint no longer has are listed in missing_workflows and stay. A new endpoint needs signing_secret, and setting it needs secrets:write, as does moving a workflow or a job with secrets to another address. Errors: 404 environment_not_found, 422 ssrf_blocked, signing_secret_required or describe_invalid, 502 endpoint_unreachable or describe_signature_invalid.
+	//
+	// Permission: `deployments:write`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v2/endpoints/sync (the `SyncEndpoint` operationId).
+	SyncEndpointWithResponse(ctx context.Context, body SyncEndpointJSONRequestBody, reqEditors ...RequestEditorFn) (*SyncEndpointResponse2, error)
 
 	// ListEnvironmentsWithResponse List environments
 	//
@@ -43322,13 +43586,13 @@ type HealthCheckResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *HealthCheckOutputBody
+	JSON200 *HealthOutputBody
 	// JSONDefault the response for an HTTP default `application/json` response
 	JSONDefault *ErrorResponse
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r HealthCheckResponse) GetJSON200() *HealthCheckOutputBody {
+func (r HealthCheckResponse) GetJSON200() *HealthOutputBody {
 	return r.JSON200
 }
 
@@ -49722,6 +49986,117 @@ func (r PollDeviceTokenResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r PollDeviceTokenResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SyncEndpointResponse2 struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SyncEndpointResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorResponse
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ErrorResponse
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ErrorResponse
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *ErrorResponse
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *ErrorResponse
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *ErrorResponse
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *ErrorResponse
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ErrorResponse
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SyncEndpointResponse2) GetJSON200() *SyncEndpointResponse {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SyncEndpointResponse2) GetJSON400() *ErrorResponse {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r SyncEndpointResponse2) GetJSON401() *ErrorResponse {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r SyncEndpointResponse2) GetJSON403() *ErrorResponse {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r SyncEndpointResponse2) GetJSON404() *ErrorResponse {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r SyncEndpointResponse2) GetJSON409() *ErrorResponse {
+	return r.JSON409
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r SyncEndpointResponse2) GetJSON422() *ErrorResponse {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r SyncEndpointResponse2) GetJSON429() *ErrorResponse {
+	return r.JSON429
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r SyncEndpointResponse2) GetJSON500() *ErrorResponse {
+	return r.JSON500
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r SyncEndpointResponse2) GetJSON502() *ErrorResponse {
+	return r.JSON502
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r SyncEndpointResponse2) GetJSON503() *ErrorResponse {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SyncEndpointResponse2) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SyncEndpointResponse2) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SyncEndpointResponse2) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SyncEndpointResponse2) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -71541,7 +71916,7 @@ func (r GetWorkflowVersionResponse) ContentType() string {
 
 // HealthCheckWithResponse Health check
 //
-// Returns the service health status.
+// Returns the service health status, the version of the API and the oldest Strait CLI that works with this server.
 //
 // Permission: none. Anyone may ask.
 //
@@ -73014,6 +73389,40 @@ func (c *ClientWithResponses) PollDeviceTokenWithResponse(ctx context.Context, b
 		return nil, err
 	}
 	return ParsePollDeviceTokenResponse(rsp)
+}
+
+// SyncEndpointWithBodyWithResponse Sync an endpoint
+//
+// Makes the signed describe call to the address where serve() answers and registers what it answers with: its code version, its per-build URL, its workflows and its jobs, all or none. The code version becomes current, also a known one, so a sync of an older build rolls back; running runs keep their version. The same code version with the same definitions changes nothing. Workflows the endpoint no longer has are listed in missing_workflows and stay. A new endpoint needs signing_secret, and setting it needs secrets:write, as does moving a workflow or a job with secrets to another address. Errors: 404 environment_not_found, 422 ssrf_blocked, signing_secret_required or describe_invalid, 502 endpoint_unreachable or describe_signature_invalid.
+//
+// Permission: `deployments:write`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v2/endpoints/sync (the `SyncEndpoint` operationId).
+func (c *ClientWithResponses) SyncEndpointWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SyncEndpointResponse2, error) {
+	rsp, err := c.SyncEndpointWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSyncEndpointResponse2(rsp)
+}
+
+// SyncEndpointWithResponse Sync an endpoint
+//
+// Makes the signed describe call to the address where serve() answers and registers what it answers with: its code version, its per-build URL, its workflows and its jobs, all or none. The code version becomes current, also a known one, so a sync of an older build rolls back; running runs keep their version. The same code version with the same definitions changes nothing. Workflows the endpoint no longer has are listed in missing_workflows and stay. A new endpoint needs signing_secret, and setting it needs secrets:write, as does moving a workflow or a job with secrets to another address. Errors: 404 environment_not_found, 422 ssrf_blocked, signing_secret_required or describe_invalid, 502 endpoint_unreachable or describe_signature_invalid.
+//
+// Permission: `deployments:write`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v2/endpoints/sync (the `SyncEndpoint` operationId).
+func (c *ClientWithResponses) SyncEndpointWithResponse(ctx context.Context, body SyncEndpointJSONRequestBody, reqEditors ...RequestEditorFn) (*SyncEndpointResponse2, error) {
+	rsp, err := c.SyncEndpoint(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSyncEndpointResponse2(rsp)
 }
 
 // ListEnvironmentsWithResponse List environments
@@ -79109,7 +79518,7 @@ func ParseHealthCheckResponse(rsp *http.Response) (*HealthCheckResponse, error) 
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest HealthCheckOutputBody
+		var dest HealthOutputBody
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -84430,6 +84839,102 @@ func ParsePollDeviceTokenResponse(rsp *http.Response) (*PollDeviceTokenResponse,
 			return nil, err
 		}
 		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSyncEndpointResponse2 parses an HTTP response from a SyncEndpointWithResponse call
+func ParseSyncEndpointResponse2(rsp *http.Response) (*SyncEndpointResponse2, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SyncEndpointResponse2{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SyncEndpointResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 

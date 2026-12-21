@@ -6,11 +6,14 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/strait-dev/cli/internal/api"
+	"github.com/strait-dev/cli/internal/spec"
 	"github.com/strait-dev/cli/internal/sync"
 )
 
@@ -175,5 +178,58 @@ func TestWaitReadyTimesOut(t *testing.T) {
 	err := sync.WaitReady(context.Background(), ts.URL, 30*time.Millisecond, sync.WaitOptions{Interval: 5 * time.Millisecond})
 	if api.As(err).Code != sync.CodeEndpointUnreachable {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+// TestSyncTypesMatchTheSpec keeps the hand-written route, Request and Response in step with operation
+// sync-endpoint of the embedded OpenAPI file: a field renamed on the server fails here, not in a run.
+func TestSyncTypesMatchTheSpec(t *testing.T) {
+	t.Parallel()
+	op, err := spec.Describe("sync-endpoint")
+	if err != nil {
+		t.Fatalf("describe sync-endpoint: %v", err)
+	}
+	if op.Path != sync.Route || !strings.EqualFold(op.Method, http.MethodPost) {
+		t.Fatalf("spec route = %s %s, want POST %s", op.Method, op.Path, sync.Route)
+	}
+
+	body, err := json.Marshal(sync.Request{
+		URL: "https://app.example.com/api/strait", Environment: "production",
+		SigningSecret: strings.Repeat("s", 32), IdempotencyKey: "never in the body",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := spec.Validate("sync-endpoint", body); err != nil {
+		t.Errorf("the spec refuses the request body %s: %v", body, err)
+	}
+
+	var answer struct {
+		Properties map[string]json.RawMessage `json:"properties"`
+		Required   []string                   `json:"required"`
+	}
+	for _, r := range op.Responses {
+		if r.Status == "200" {
+			if err := json.Unmarshal(r.Schema, &answer); err != nil {
+				t.Fatalf("read the 200 schema: %v", err)
+			}
+		}
+	}
+	if len(answer.Properties) == 0 {
+		t.Fatal("sync-endpoint documents no 200 answer")
+	}
+	ours := map[string]bool{}
+	rt := reflect.TypeFor[sync.Response]()
+	for f := range rt.Fields() {
+		name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+		ours[name] = true
+		if _, ok := answer.Properties[name]; !ok {
+			t.Errorf("Response.%s reads %q, which the spec's answer does not have", f.Name, name)
+		}
+	}
+	for _, name := range answer.Required {
+		if !ours[name] {
+			t.Errorf("the spec's answer always has %q, which Response does not read", name)
+		}
 	}
 }

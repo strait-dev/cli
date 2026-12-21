@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/strait-dev/cli/internal/localstack"
@@ -88,31 +89,63 @@ func TestSeedCommandMissingIsUnsupported(t *testing.T) {
 	}
 }
 
-// The default seeder is the internal routes until `strait seed-dev` exists: it runs no docker exec at all.
-func TestDefaultSeederUsesInternalRoutes(t *testing.T) {
+// The default seeder runs `strait seed-dev` first and uses the internal routes only for an image without it.
+func TestDefaultSeederRunsSeedDevFirst(t *testing.T) {
 	t.Parallel()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		switch {
-		case r.Method == http.MethodPut:
-			_, _ = w.Write([]byte(`{}`))
-		case r.URL.Path == "/v2/projects":
-			w.WriteHeader(http.StatusCreated)
-			_, _ = w.Write([]byte(`{"id":"prj_42"}`))
-		default:
-			w.WriteHeader(http.StatusCreated)
-			_, _ = w.Write([]byte(`{"key":"` + seedTestKey + `"}`))
-		}
-	}))
-	defer srv.Close()
-	r := &fakeRunner{answer: func(localstack.Command) ([]byte, error) {
-		return nil, errors.New("the default seeder must not run docker")
-	}}
-	seed, err := localstack.DefaultSeeder().Seed(t.Context(), localstack.SeedTarget{
-		APIURL: srv.URL, InternalSecret: localstack.NewSecret("s"), HTTP: srv.Client(), Server: "srv", Runner: r,
-	})
-	if err != nil || seed.ProjectID != "prj_42" || len(r.calls) != 0 {
-		t.Fatalf("seed = %+v, %v, docker calls = %d", seed, err, len(r.calls))
+	tests := []struct {
+		name       string
+		answer     func(localstack.Command) ([]byte, error)
+		wantProj   string
+		wantRoutes bool
+	}{
+		{
+			name: "an image with seed-dev",
+			answer: func(localstack.Command) ([]byte, error) {
+				return []byte(`{"organization_id":"org_1","project_id":"prj_7","api_key":"` + seedTestKey + `"}`), nil
+			},
+			wantProj: "prj_7",
+		},
+		{
+			name: "an older image without it",
+			answer: func(localstack.Command) ([]byte, error) {
+				return nil, &localstack.CommandError{Subcommand: "exec", ExitCode: 1, Stderr: `Error: unknown command "seed-dev" for "strait"`}
+			},
+			wantProj: "prj_42", wantRoutes: true,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var routeCalls atomic.Int32
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				routeCalls.Add(1)
+				w.Header().Set("Content-Type", "application/json")
+				switch {
+				case r.Method == http.MethodPut:
+					_, _ = w.Write([]byte(`{}`))
+				case r.URL.Path == "/v2/projects":
+					w.WriteHeader(http.StatusCreated)
+					_, _ = w.Write([]byte(`{"id":"prj_42"}`))
+				default:
+					w.WriteHeader(http.StatusCreated)
+					_, _ = w.Write([]byte(`{"key":"` + seedTestKey + `"}`))
+				}
+			}))
+			defer srv.Close()
+			r := &fakeRunner{answer: tt.answer}
+			seed, err := localstack.DefaultSeeder().Seed(t.Context(), localstack.SeedTarget{
+				APIURL: srv.URL, InternalSecret: localstack.NewSecret("s"), HTTP: srv.Client(), Server: "srv", Runner: r,
+			})
+			if err != nil || seed.ProjectID != tt.wantProj {
+				t.Fatalf("seed = %+v, %v, want project %s", seed, err, tt.wantProj)
+			}
+			if len(r.calls) != 1 || strings.Join(r.calls[0].Args, " ") != "exec srv strait seed-dev" {
+				t.Errorf("docker calls = %+v, want one seed-dev", r.calls)
+			}
+			if got := routeCalls.Load() > 0; got != tt.wantRoutes {
+				t.Errorf("internal routes called = %v, want %v", got, tt.wantRoutes)
+			}
+		})
 	}
 }
 
