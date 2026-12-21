@@ -48,6 +48,8 @@ type appState struct {
 	env environment
 	// ttyFn overrides the terminal check of stdout. Tests set it.
 	ttyFn func() bool
+	// dev is what init, dev and test take from the machine. Tests fill it.
+	dev devEnv
 }
 
 func newRootCommand(args []string, stdout, stderr io.Writer, env environment) (*cobra.Command, *appState) {
@@ -98,6 +100,11 @@ func newRootCommand(args []string, stdout, stderr io.Writer, env environment) (*
 	cmd.AddCommand(newAPICommand(state))
 	cmd.AddCommand(newCommandsCommand(state))
 	cmd.AddCommand(newGuideCommand(state))
+
+	// developer loop commands
+	cmd.AddCommand(newInitCommand(state))
+	cmd.AddCommand(newDevCommand(state))
+	cmd.AddCommand(newTestCommand(state))
 
 	cmd.SetArgs(expandAliasArgs(args, extractConfigPath(args)))
 	registerRootCompletions(cmd)

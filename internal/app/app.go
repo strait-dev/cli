@@ -65,6 +65,12 @@ type App struct {
 	// StopGrace is how long Run waits after SIGTERM before it kills the group.
 	// Zero means DefaultStopGrace.
 	StopGrace time.Duration
+	// DropEnv names environment variables of this process that the script must not inherit.
+	// They are removed before Run adds its own env, so a name in both ends up set.
+	DropEnv []string
+	// Args are passed to the script after its name. npm needs a "--" before them; the
+	// other package managers take them as they are.
+	Args []string
 }
 
 type packageJSON struct {

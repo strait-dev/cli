@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -53,9 +54,9 @@ func (a App) Run(ctx context.Context, script string, env []string, stdout, stder
 	if err := ctx.Err(); err != nil {
 		return &ExitError{Script: script, Code: 0, Err: err}
 	}
-	cmd := exec.Command(string(a.PackageManager), "run", script) //nolint:gosec // the package manager is one of four known names
+	cmd := exec.Command(string(a.PackageManager), a.runArgs(script)...) //nolint:gosec // the package manager is one of four known names
 	cmd.Dir = a.Dir
-	cmd.Env = append(os.Environ(), env...)
+	cmd.Env = append(a.inheritedEnv(), env...)
 	cmd.Stdout, cmd.Stderr = stdout, stderr
 	cmd.Stdin = nil
 	configureGroup(cmd)
@@ -80,6 +81,30 @@ func (a App) Run(ctx context.Context, script string, env []string, stdout, stder
 			return waitResult(script, err, nil)
 		}
 	}
+}
+
+// runArgs are the arguments of the package manager for the script and its Args.
+func (a App) runArgs(script string) []string {
+	args := []string{"run", script}
+	if len(a.Args) == 0 {
+		return args
+	}
+	if a.PackageManager == NPM {
+		args = append(args, "--")
+	}
+	return append(args, a.Args...)
+}
+
+// inheritedEnv is the environment of this process without the DropEnv names.
+func (a App) inheritedEnv() []string {
+	env := os.Environ()
+	if len(a.DropEnv) == 0 {
+		return env
+	}
+	return slices.DeleteFunc(env, func(kv string) bool {
+		name, _, _ := strings.Cut(kv, "=")
+		return slices.Contains(a.DropEnv, name)
+	})
 }
 
 // stop ends the group: SIGTERM, then a kill after the grace period, and waits for the process.

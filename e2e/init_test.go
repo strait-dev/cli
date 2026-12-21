@@ -51,9 +51,9 @@ func TestE2EInitTemplatesTypecheck(t *testing.T) {
 				t.Fatalf("pin %s: %v", straitTSDependency, err)
 			}
 
-			run(t, dest, nil, "npm", "install", "--no-audit", "--no-fund")
-			run(t, dest, nil, "npm", "run", "typecheck")
-			run(t, dest, []string{"STRAIT_TEST=1"}, "npm", "test")
+			runStep(t, dest, nil, "npm", "install", "--no-audit", "--no-fund")
+			runStep(t, dest, nil, "npm", "run", "typecheck")
+			runStep(t, dest, []string{"STRAIT_TEST=1"}, "npm", "test")
 		})
 	}
 }
@@ -96,7 +96,7 @@ func pinStraitTS(path, spec string) error {
 	return nil
 }
 
-func run(t *testing.T, dir string, env []string, name string, args ...string) {
+func runStep(t *testing.T, dir string, env []string, name string, args ...string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), stepTimeout)
 	defer cancel()
