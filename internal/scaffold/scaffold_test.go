@@ -119,24 +119,27 @@ func assertNoPlaceholders(t *testing.T, dest string) {
 	}
 }
 
-func TestAgentFilesCarryTheLoop(t *testing.T) {
+// TestAgentFilesPointToTheGuide keeps the loop in one place, `strait guide`: AGENTS.md carries the
+// layout and the rules for workflow code and points to the guide, and the skill points to both.
+func TestAgentFilesPointToTheGuide(t *testing.T) {
 	t.Parallel()
 
 	dest := t.TempDir()
 	if _, err := scaffold.Write(dest, scaffold.Options{Host: "express", ProjectName: "demo"}); err != nil {
 		t.Fatalf("Write: %v", err)
 	}
-	for _, rel := range []string{"AGENTS.md", ".claude/skills/strait/SKILL.md"} {
+	want := map[string][]string{
+		"AGENTS.md":                      {"## Strait", "run `strait guide` and follow its loop", "done when", "step.run", "deterministic", "@strait/ts/serve"},
+		".claude/skills/strait/SKILL.md": {"name: strait", "`## Strait` section of `AGENTS.md`", "`strait guide`", "done when"},
+	}
+	for rel, phrases := range want {
 		raw, err := os.ReadFile(filepath.Join(dest, filepath.FromSlash(rel)))
 		if err != nil {
 			t.Fatalf("read %s: %v", rel, err)
 		}
-		for _, cmd := range []string{
-			"strait commands --json", "strait guide", "strait api list", "strait api describe",
-			"strait dev --detach", "strait trigger hello", "strait runs steps", "strait test", "strait sync",
-		} {
-			if !strings.Contains(string(raw), cmd) {
-				t.Errorf("%s does not mention %q", rel, cmd)
+		for _, phrase := range phrases {
+			if !strings.Contains(string(raw), phrase) {
+				t.Errorf("%s does not hold %q", rel, phrase)
 			}
 		}
 	}

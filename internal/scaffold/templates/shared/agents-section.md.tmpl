@@ -1,33 +1,23 @@
 <!-- strait:begin -->
-## Strait: durable workflows for {{.ProjectName}}
+## Strait
 
-This project runs durable workflows on Strait. Strait runs on this project's own infrastructure and calls this app over signed HTTPS; the host (Vercel, Cloudflare, Lambda, Netlify or your server) ships the code. There is no `strait.json` and nothing to upload: workflows are TypeScript in `src/workflows/`, and `package.json` holds the `dev`, `test`, `build` and `typecheck` scripts.
+{{.ProjectName}} runs durable workflows on Strait. The host deploys this app, and Strait calls it over signed HTTPS at `/api/strait`. Workflows are TypeScript in `src/workflows/`; there is nothing to upload and no config file.
 
-### How the code is laid out
+**Before you add, run, debug, test or ship a workflow, run `strait guide` and follow its loop.** Each step of the loop ends on a "done when" check; a step is finished only when that check holds. For the exact flags of a command, run `strait <command> --help`.
 
-- `src/workflows/hello.ts` is the example workflow: two `step.run` steps and a `step.sleep`. Copy it to add a workflow, then add the new export to the `workflows` list of the serve entry.
-- The serve entry is the one file that imports `serve` from `@strait/ts/serve/<host>`. Strait calls it at `/api/strait`. Find it with `grep -rl "@strait/ts/serve" . --include=*.ts --exclude-dir=node_modules`.
-- `src/workflows/hello.test.ts` tests the workflow with the in-memory engine from `@strait/ts/testing`. It needs no key, no server and no network.
-- Every Strait call is in those three kinds of file (workflow, serve entry, test). If the SDK API changes, change only those files.
+### Layout
 
-### Rules for workflow code
+- `src/workflows/hello.ts` is the example workflow. To add one, copy it, give it a new `name`, and add its export to the `workflows` list of the serve entry.
+- The serve entry is the one file that imports `serve` from `@strait/ts/serve/<host>`: `grep -rl "@strait/ts/serve" . --include=*.ts --exclude-dir=node_modules` finds it.
+- `src/workflows/hello.test.ts` tests the workflow with the in-memory engine of `@strait/ts/testing`, offline.
+- Strait appears only in these three kinds of file (workflow, serve entry, test). An SDK change touches only them.
 
-- A step is the unit Strait saves. Put every side effect (a database write, an API call, an email) inside `step.run`; its result is saved and reused on retry.
-- Code between steps runs again on every replay. Keep it deterministic: no `Date.now()`, no `Math.random()`, no network calls outside a step.
-- Step names are identifiers: unique inside a workflow, and stable. Renaming one changes what a running workflow replays.
-- Values a step returns and a workflow takes or returns must be plain JSON.
-- `step.sleep` costs nothing while it waits; use it instead of a timer.
+### Workflow code
 
-### The loop
-
-Do these in order. Every command prints JSON on stdout when it is not run in a terminal, and every error has a `code` and a `hint` that names the next command.
-
-1. Discover. `strait commands --json` lists every command, flag and exit code. `strait guide` prints this guide. `strait api list` lists the API operations and `strait api describe <operation>` gives the parameters and body schema of one. Nothing here needs the network.
-2. Start the local stack. `strait dev --detach` starts Strait and its database in Docker and runs the `dev` script in the background with `STRAIT_API_URL`, `STRAIT_API_KEY`, `STRAIT_WORKER_ADDR` and `STRAIT_SIGNING_SECRET` set. To run the app yourself, start the stack alone with `strait dev --detach --no-app`, then run `strait dev exec -- npm run dev`, which adds that environment to one command. Check the stack with `strait dev status`, read the log of the app with `strait dev logs --app` (and the server with `--server`; add `--follow` to keep reading), and stop the app and the stack with `strait dev stop`.
-3. Run a workflow. `strait trigger hello --input '{"name":"Ada"}' --wait` starts the run and returns the final run. Pass `--input` as JSON.
-4. Inspect it. `strait runs steps <run id>` shows each step, its result and its timing. `strait runs get <run id>` shows the run, and `strait runs logs <run id>` its logs.
-5. Test. `strait test` runs the `test` script offline with `STRAIT_TEST=1`. Its exit code is the test's exit code. Run `npm run typecheck` too.
-6. Ship. The host deploys the code. In CI, after the deploy, run `strait sync --url <serve URL> --env <env>`, for example `strait sync --url https://example.com/api/strait --env production`. CI needs `STRAIT_API_KEY`. Sync is safe to repeat: the same code answers "unchanged".
-
-Do not edit `node_modules`, and do not print `STRAIT_API_KEY` or `STRAIT_SIGNING_SECRET`.
+- A step is the unit Strait saves. Put every side effect (a database write, an API call, an email) inside `step.run`: its result is saved and reused on retry.
+- Code between steps runs again on every replay, so it must be deterministic: read the time, draw random values and call the network inside a step.
+- Step names are unique inside a workflow and stable: renaming one changes what a running workflow replays.
+- Inputs, outputs and step results are plain JSON.
+- Use `step.sleep` for a delay; it costs nothing while it waits.
+- `STRAIT_API_KEY` and `STRAIT_SIGNING_SECRET` come from the environment; keep them in it, out of code, logs and commits.
 <!-- strait:end -->
