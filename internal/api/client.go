@@ -61,6 +61,7 @@ type Options struct {
 // so the response of a call that returned no error is the success one.
 type Client struct {
 	*gen.ClientWithResponses
+
 	t *transport
 }
 
@@ -250,19 +251,17 @@ func (t *transport) networkError(ctx context.Context, err error) error {
 	if errors.Is(ctx.Err(), context.Canceled) || errors.Is(err, context.Canceled) {
 		return fmt.Errorf("canceled: %w", context.Canceled)
 	}
-	var urlErr *url.Error
 	cause := err
-	if errors.As(err, &urlErr) {
+	if urlErr, ok := errors.AsType[*url.Error](err); ok {
 		cause = urlErr.Err
 	}
-	var apiErr *Error
-	if errors.As(cause, &apiErr) {
+	if apiErr, ok := errors.AsType[*Error](cause); ok {
 		return apiErr
 	}
 	var netErr net.Error
 	if errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &netErr) && netErr.Timeout()) {
 		return &Error{
-			Code: CodeTimeout, Message: fmt.Sprintf("%s did not answer in time", t.base.Host),
+			Code: CodeTimeout, Message: t.base.Host + " did not answer in time",
 			Hint: "run the command again, or raise the limit with --timeout", cause: err,
 		}
 	}

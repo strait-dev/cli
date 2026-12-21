@@ -118,15 +118,15 @@ func Parse(data []byte) (*Spec, error) {
 var (
 	embeddedOnce sync.Once
 	embeddedSpec *Spec
-	embeddedErr  error
+	errEmbedded  error
 )
 
 // Embedded returns the OpenAPI file built into the binary.
 func Embedded() (*Spec, error) {
 	embeddedOnce.Do(func() {
-		embeddedSpec, embeddedErr = Parse(embedded)
+		embeddedSpec, errEmbedded = Parse(embedded)
 	})
-	return embeddedSpec, embeddedErr
+	return embeddedSpec, errEmbedded
 }
 
 // Operations lists the operations of the embedded file.
@@ -163,9 +163,9 @@ func Fetch(ctx context.Context, httpClient *http.Client, baseURL string) (*Spec,
 		return nil, fmt.Errorf("fetch OpenAPI file: %q is not an http(s) URL", baseURL)
 	}
 	if httpClient == nil {
-		httpClient = http.DefaultClient
+		httpClient = &http.Client{}
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base.String()+ReferencePath, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base.String()+ReferencePath, http.NoBody)
 	if err != nil {
 		return nil, fmt.Errorf("fetch OpenAPI file: %w", err)
 	}
@@ -241,10 +241,11 @@ func (s *Spec) unknown(id string) error {
 
 func (s *Spec) nearest(id string) string {
 	best := ""
-	for _, op := range s.operations {
-		if strings.Contains(op.ID, id) || (len(id) > 3 && strings.Contains(id, op.ID)) {
-			if best == "" || len(op.ID) < len(best) {
-				best = op.ID
+	for i := range s.operations {
+		opID := s.operations[i].ID
+		if strings.Contains(opID, id) || (len(id) > 3 && strings.Contains(id, opID)) {
+			if best == "" || len(opID) < len(best) {
+				best = opID
 			}
 		}
 	}
@@ -313,31 +314,38 @@ func parameters(v any) []Parameter {
 	out := make([]Parameter, 0, len(list))
 	for _, item := range list {
 		m, _ := item.(map[string]any)
-		p := Parameter{}
-		p.Name, _ = m["name"].(string)
-		p.In, _ = m["in"].(string)
-		p.Required, _ = m["required"].(bool)
-		p.Description, _ = m["description"].(string)
-		if schema, ok := m["schema"].(map[string]any); ok {
-			p.Type, p.Array = schemaType(schema)
-			enumSource := schema
-			if items, ok := schema["items"].(map[string]any); ok && p.Array {
-				enumSource = items
-			}
-			if enum, ok := enumSource["enum"].([]any); ok {
-				for _, e := range enum {
-					p.Enum = append(p.Enum, fmt.Sprint(e))
-				}
-			}
-			if p.Description == "" {
-				p.Description, _ = schema["description"].(string)
-			}
-		}
-		if p.Name != "" {
+		if p := parameterOf(m); p.Name != "" {
 			out = append(out, p)
 		}
 	}
 	return out
+}
+
+// parameterOf reads one parameter object.
+func parameterOf(m map[string]any) Parameter {
+	p := Parameter{}
+	p.Name, _ = m["name"].(string)
+	p.In, _ = m["in"].(string)
+	p.Required, _ = m["required"].(bool)
+	p.Description, _ = m["description"].(string)
+	schema, ok := m["schema"].(map[string]any)
+	if !ok {
+		return p
+	}
+	p.Type, p.Array = schemaType(schema)
+	enumSource := schema
+	if items, ok := schema["items"].(map[string]any); ok && p.Array {
+		enumSource = items
+	}
+	if enum, ok := enumSource["enum"].([]any); ok {
+		for _, e := range enum {
+			p.Enum = append(p.Enum, fmt.Sprint(e))
+		}
+	}
+	if p.Description == "" {
+		p.Description, _ = schema["description"].(string)
+	}
+	return p
 }
 
 // schemaType returns the JSON type of a parameter schema, and whether it is an array.

@@ -34,26 +34,48 @@ func Pages[T any](ctx context.Context, fetch func(ctx context.Context, cursor st
 		var zero T
 		cursor := ""
 		for range maxPages {
-			if err := ctx.Err(); err != nil {
-				yield(zero, err)
-				return
-			}
-			page, err := fetch(ctx, cursor)
+			page, err := fetchPage(ctx, fetch, cursor)
 			if err != nil {
 				yield(zero, err)
 				return
 			}
-			for _, item := range page.Items {
-				if !yield(item, nil) {
-					return
-				}
-			}
-			if !page.HasMore || page.NextCursor == "" || page.NextCursor == cursor {
+			if !yieldAll(page.Items, yield) {
 				return
 			}
-			cursor = page.NextCursor
+			next, more := nextCursor(page.HasMore, page.NextCursor, cursor)
+			if !more {
+				return
+			}
+			cursor = next
 		}
 	}
+}
+
+// yieldAll yields every item, and reports false when yield asked to stop.
+func yieldAll[T any](items []T, yield func(T, error) bool) bool {
+	for _, item := range items {
+		if !yield(item, nil) {
+			return false
+		}
+	}
+	return true
+}
+
+// nextCursor is the cursor of the page after the current one. more is false on the
+// last page, and on a server that repeats the cursor it was given.
+func nextCursor(hasMore bool, next, current string) (cursor string, more bool) {
+	if !hasMore || next == "" || next == current {
+		return "", false
+	}
+	return next, true
+}
+
+// fetchPage fetches one page, unless the context is already done.
+func fetchPage[T any](ctx context.Context, fetch func(ctx context.Context, cursor string) (Page[T], error), cursor string) (Page[T], error) {
+	if err := ctx.Err(); err != nil {
+		return Page[T]{}, err
+	}
+	return fetch(ctx, cursor)
 }
 
 // Collect reads a sequence of Pages into a slice, and stops at limit items when

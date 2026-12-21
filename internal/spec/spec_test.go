@@ -102,7 +102,7 @@ func TestDescribeResolvesSchemas(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Describe: %v", err)
 	}
-	if op.Method != "POST" || op.Path != "/v2/environments" || !op.HasBody || !op.BodyRequired {
+	if op.Method != http.MethodPost || op.Path != "/v2/environments" || !op.HasBody || !op.BodyRequired {
 		t.Errorf("operation = %+v, want a POST /v2/environments with a required body", op)
 	}
 	var schema struct {
@@ -119,7 +119,7 @@ func TestDescribeResolvesSchemas(t *testing.T) {
 	if strings.Contains(string(op.RequestSchema), "#/components/") {
 		t.Errorf("request schema still refers to components: %s", op.RequestSchema)
 	}
-	var statuses []string
+	statuses := make([]string, 0, len(op.Responses))
 	for _, r := range op.Responses {
 		statuses = append(statuses, r.Status)
 	}

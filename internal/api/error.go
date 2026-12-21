@@ -109,20 +109,17 @@ func As(err error) *Error {
 	if err == nil {
 		return nil
 	}
-	var apiErr *Error
-	if errors.As(err, &apiErr) {
+	if apiErr, ok := errors.AsType[*Error](err); ok {
 		return apiErr
 	}
-	var verr *spec.ValidationError
-	if errors.As(err, &verr) {
+	if verr, ok := errors.AsType[*spec.ValidationError](err); ok {
 		return &Error{
 			Code: CodeValidation, Message: verr.Message, Field: verr.Field,
 			Hint:  "read the schema with `strait api describe " + verr.Operation + "`",
 			cause: err,
 		}
 	}
-	var usage *UsageError
-	if errors.As(err, &usage) {
+	if usage, ok := errors.AsType[*UsageError](err); ok {
 		return &Error{Code: CodeUsage, Message: usage.Message, Field: usage.Field, Hint: usage.Hint, cause: err}
 	}
 	return &Error{
@@ -157,7 +154,7 @@ type answerEnvelope struct {
 // fromAnswer builds the Error of a non-2xx answer.
 func fromAnswer(req *http.Request, status int, header http.Header, body []byte) *Error {
 	e := &Error{Status: status, method: req.Method, path: req.URL.Path}
-	e.RequestID = header.Get("X-Request-Id")
+	e.RequestID = header.Get("X-Request-ID")
 	e.RetryAfter = parseRetryAfter(header.Get("Retry-After"), time.Now())
 
 	var env answerEnvelope
@@ -199,11 +196,64 @@ var detailLocation = regexp.MustCompile(`\((?:body|query|path|header)\.?([A-Za-z
 
 func fieldFromDetails(details []string) string {
 	for _, d := range details {
-		if m := detailLocation.FindStringSubmatch(d); m != nil && m[1] != "" {
+		if m := detailLocation.FindStringSubmatch(d); len(m) > 1 && m[1] != "" {
 			return strings.NewReplacer("[", ".", "]", "").Replace(m[1])
 		}
 	}
 	return ""
+}
+
+// staticHints are the hints that depend on the code of the error alone.
+var staticHints = map[string]string{
+	"authentication_required": hintLogin,
+	"forbidden":               "your key lacks the permission: `strait api describe <operation>` names it, and `strait whoami` shows what the key may do",
+	"upgrade_required":        hintUpgrade,
+	"server_older":            hintUpgrade,
+	"payload_too_large":       hintLargePayload,
+	"too_large":               hintLargePayload,
+	"not_found":               hintCheckID,
+	"gone":                    hintCheckID,
+	"conflict":                "the resource is in a state that refuses this: read it first, then retry",
+}
+
+const (
+	hintLargePayload = "send less data: put large values in a file and pass it with `--input <file>`"
+	hintCheckID      = "check the id: list the resource with `strait api list --filter <name>`, then `strait api call <list-operation>`"
+)
+
+// codeHints are the hints that read the error or the envelope to be exact.
+var codeHints = map[string]func(e *Error, env *answerEnvelope) string{
+	"validation_failed":   validationHint,
+	"bad_request":         validationHint,
+	"invalid_run_status":  runStatusHint,
+	"rate_limited":        func(e *Error, _ *answerEnvelope) string { return retryHint(e) },
+	"enqueue_throttled":   func(e *Error, _ *answerEnvelope) string { return retryHint(e) },
+	"limit_exceeded":      limitHint,
+	"service_unavailable": func(e *Error, _ *answerEnvelope) string { return serverHint(e) },
+	"service_degraded":    func(e *Error, _ *answerEnvelope) string { return serverHint(e) },
+	"gateway_timeout":     func(e *Error, _ *answerEnvelope) string { return serverHint(e) },
+	"internal_error":      func(e *Error, _ *answerEnvelope) string { return serverHint(e) },
+}
+
+func validationHint(e *Error, _ *answerEnvelope) string {
+	if e.Field != "" {
+		return fmt.Sprintf("fix the field %q: `strait api describe <operation>` shows the schema of the body", e.Field)
+	}
+	return "check the request: `strait api describe <operation>` shows the parameters and the schema of the body"
+}
+
+func runStatusHint(_ *Error, env *answerEnvelope) string {
+	if env != nil && env.Error.RunStatus != "" {
+		return fmt.Sprintf("the run is %s, which refuses this: read it with `strait runs get <run-id>`", env.Error.RunStatus)
+	}
+	return "the status of the run refuses this: read it with `strait runs get <run-id>`"
+}
+
+func limitHint(_ *Error, env *answerEnvelope) string {
+	if env != nil && env.Error.Kind != "" {
+		return fmt.Sprintf("the plan limit %s is reached: ask an organization admin to raise it, or remove what you no longer use", env.Error.Kind)
+	}
+	return "a plan limit is reached: ask an organization admin to raise it"
 }
 
 // hintFor is the table from an error to the next command. env is nil when the
@@ -212,39 +262,17 @@ func hintFor(e *Error, env *answerEnvelope) string {
 	if e.Status == http.StatusNotFound && (e.path == "/v2/me" || (env == nil && strings.HasPrefix(e.path, "/v2/"))) {
 		return hintV1Server
 	}
-	switch e.Code {
-	case "authentication_required":
-		return hintLogin
-	case "forbidden":
-		return "your key lacks the permission: `strait api describe <operation>` names it, and `strait whoami` shows what the key may do"
-	case "validation_failed", "bad_request":
-		if e.Field != "" {
-			return fmt.Sprintf("fix the field %q: `strait api describe <operation>` shows the schema of the body", e.Field)
-		}
-		return "check the request: `strait api describe <operation>` shows the parameters and the schema of the body"
-	case "invalid_run_status":
-		if env != nil && env.Error.RunStatus != "" {
-			return fmt.Sprintf("the run is %s, which refuses this: read it with `strait runs get <run-id>`", env.Error.RunStatus)
-		}
-		return "the status of the run refuses this: read it with `strait runs get <run-id>`"
-	case "rate_limited", "enqueue_throttled":
-		return retryHint(e)
-	case "limit_exceeded":
-		if env != nil && env.Error.Kind != "" {
-			return fmt.Sprintf("the plan limit %s is reached: ask an organization admin to raise it, or remove what you no longer use", env.Error.Kind)
-		}
-		return "a plan limit is reached: ask an organization admin to raise it"
-	case "upgrade_required", "server_older":
-		return hintUpgrade
-	case "payload_too_large", "too_large":
-		return "send less data: put large values in a file and pass it with `--input <file>`"
-	case "not_found", "gone":
-		return "check the id: list the resource with `strait api list --filter <name>`, then `strait api call <list-operation>`"
-	case "conflict":
-		return "the resource is in a state that refuses this: read it first, then retry"
-	case "service_unavailable", "service_degraded", "gateway_timeout", "internal_error":
-		return serverHint(e)
+	if hint, ok := staticHints[e.Code]; ok {
+		return hint
 	}
+	if hint, ok := codeHints[e.Code]; ok {
+		return hint(e, env)
+	}
+	return statusHint(e)
+}
+
+// statusHint is the hint of an error whose code names nothing, by status.
+func statusHint(e *Error) string {
 	switch {
 	case e.Status == http.StatusUnauthorized:
 		return hintLogin
