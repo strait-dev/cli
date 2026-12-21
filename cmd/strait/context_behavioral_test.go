@@ -19,7 +19,7 @@ func TestContextCreate_Success(t *testing.T) {
 	}
 
 	state := &appState{
-		opts:       &rootOptions{serverURL: "http://localhost:8080", outputFormat: "json", ciMode: true},
+		opts:       &rootOptions{serverURL: "http://localhost:8080", outputFormat: "json"},
 		configPath: configPath,
 	}
 
@@ -63,7 +63,7 @@ func TestContextUse_NotFound(t *testing.T) {
 	}
 
 	state := &appState{
-		opts:       &rootOptions{outputFormat: "json", ciMode: true},
+		opts:       &rootOptions{outputFormat: "json"},
 		configPath: configPath,
 		config:     &cliconfig.File{},
 	}
@@ -81,7 +81,7 @@ func TestContextList_Empty(t *testing.T) {
 	t.Parallel()
 
 	state := &appState{
-		opts:   &rootOptions{outputFormat: "json", ciMode: true},
+		opts:   &rootOptions{outputFormat: "json"},
 		config: &cliconfig.File{},
 	}
 
@@ -103,7 +103,7 @@ func TestContextCurrent_NoActive(t *testing.T) {
 	t.Parallel()
 
 	state := &appState{
-		opts:   &rootOptions{outputFormat: "json", ciMode: true},
+		opts:   &rootOptions{outputFormat: "json"},
 		config: &cliconfig.File{},
 	}
 
@@ -124,7 +124,7 @@ func TestContextCurrent_WithActive(t *testing.T) {
 	t.Parallel()
 
 	state := &appState{
-		opts: &rootOptions{outputFormat: "json", ciMode: true},
+		opts: &rootOptions{outputFormat: "json"},
 		config: &cliconfig.File{
 			ActiveContext: "prod",
 			Contexts: map[string]cliconfig.Context{

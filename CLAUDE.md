@@ -22,7 +22,7 @@ Read and follow `AGENTS.md` in this repository root — it is the primary operat
 ## Key conventions
 
 - This is a standalone REST API client — no server dependencies (no pgx, no chi, no queue, no worker imports)
-- CLI-own types in `internal/types/` match the REST API JSON contract
+- Types come from `internal/api/gen`, generated from `internal/spec/openapi.json` (`make generate`)
 - Error wrapping with `%w` and context
 - No emojis in code, comments, logs, docs, or commits
 - TTY output goes to stderr (styled), machine output goes to stdout (JSON)

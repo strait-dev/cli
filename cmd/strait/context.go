@@ -4,8 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"os"
 
+	"github.com/strait-dev/cli/internal/api"
 	cliauth "github.com/strait-dev/cli/internal/auth"
 	cliconfig "github.com/strait-dev/cli/internal/config"
 	"github.com/strait-dev/cli/internal/output"
@@ -15,10 +15,7 @@ import (
 )
 
 func newContextCommand(state *appState) *cobra.Command {
-	cmd := &cobra.Command{
-		Use:   "context",
-		Short: "Manage CLI contexts",
-	}
+	cmd := groupCommand("context", "Manage contexts: a server, a project and a format under a name")
 
 	cmd.AddCommand(newContextCreateCommand(state))
 	cmd.AddCommand(newContextUseCommand(state))
@@ -37,7 +34,7 @@ func newContextCreateCommand(state *appState) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "create <name>",
 		Short: "Create or update a context",
-		Args:  cobra.ExactArgs(1),
+		Args:  usageArgs(cobra.ExactArgs(1)),
 		RunE: func(_ *cobra.Command, args []string) error {
 			name := args[0]
 			cfg, path, err := loadConfigForWrite(state)
@@ -73,7 +70,7 @@ func newContextCreateCommand(state *appState) *cobra.Command {
 			}
 
 			if isTTYRich(state) {
-				fmt.Fprintln(os.Stderr, styles.Success("Created context "+styles.Bold.Render(name)))
+				styles.Fprintln(state.errOut(), styles.Success("Created context "+styles.Bold.Render(name)))
 				return nil
 			}
 			return printData(state, map[string]any{
@@ -98,7 +95,7 @@ func newContextUseCommand(state *appState) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "use <name>",
 		Short: "Set active context",
-		Args:  cobra.ExactArgs(1),
+		Args:  usageArgs(cobra.ExactArgs(1)),
 		RunE: func(_ *cobra.Command, args []string) error {
 			name := args[0]
 			cfg, path, err := loadConfigForWrite(state)
@@ -106,7 +103,7 @@ func newContextUseCommand(state *appState) *cobra.Command {
 				return err
 			}
 			if _, ok := cfg.Contexts[name]; !ok {
-				return fmt.Errorf("context %q does not exist", name)
+				return api.Usagef("list them with `strait context list`", "context %q does not exist", name)
 			}
 			cfg.ActiveContext = name
 			if err := cliconfig.Save(path, cfg); err != nil {
@@ -114,7 +111,7 @@ func newContextUseCommand(state *appState) *cobra.Command {
 			}
 
 			if isTTYRich(state) {
-				fmt.Fprintln(os.Stderr, styles.Success("Switched to context "+styles.Bold.Render(name)))
+				styles.Fprintln(state.errOut(), styles.Success("Switched to context "+styles.Bold.Render(name)))
 				return nil
 			}
 			return printData(state, map[string]any{"active_context": name})
@@ -135,7 +132,7 @@ func newContextListCommand(state *appState) *cobra.Command {
 			}
 
 			if isTTYRich(state) {
-				fmt.Fprintln(os.Stderr, styles.SectionHeader("Contexts", len(cfg.Contexts)))
+				styles.Fprintln(state.errOut(), styles.SectionHeader("Contexts", len(cfg.Contexts)))
 				for name, ctx := range cfg.Contexts {
 					marker := "  "
 					displayName := name
@@ -143,7 +140,7 @@ func newContextListCommand(state *appState) *cobra.Command {
 						marker = "* "
 						displayName = styles.SelectedStyle.Render(name)
 					}
-					fmt.Fprintf(os.Stderr, "  %s%s  server=%s  project=%s\n",
+					fmt.Fprintf(state.errOut(), "  %s%s  server=%s  project=%s\n",
 						marker,
 						displayName,
 						styles.MutedStyle.Render(ctx.Server),
@@ -177,7 +174,7 @@ func newContextCurrentCommand(state *appState) *cobra.Command {
 			cfg := state.config
 			if cfg == nil || cfg.ActiveContext == "" {
 				if isTTYRich(state) {
-					fmt.Fprintln(os.Stderr, styles.Info("No active context"))
+					styles.Fprintln(state.errOut(), styles.Info("No active context"))
 					return nil
 				}
 				return printData(state, map[string]any{"active_context": ""})
@@ -185,7 +182,7 @@ func newContextCurrentCommand(state *appState) *cobra.Command {
 
 			ctx := cfg.Contexts[cfg.ActiveContext]
 			if isTTYRich(state) {
-				fmt.Fprintln(os.Stderr, styles.DetailBox("Current Context", []string{
+				styles.Fprintln(state.errOut(), styles.DetailBox("Current Context", []string{
 					styles.DetailLine("Name", styles.Bold.Render(cfg.ActiveContext)),
 					styles.DetailLine("Server", ctx.Server),
 					styles.DetailLine("Project", ctx.Project),
@@ -234,7 +231,7 @@ func printDataColumns(state *appState, data any, columns []string) error {
 		return printQuietIDs(state, data)
 	}
 
-	tty := stdoutIsTTY()
+	tty := state.stdoutIsTTY()
 	format := state.opts.outputFormat
 	if format == "" {
 		format = "table"
@@ -250,6 +247,8 @@ func printDataColumns(state *appState, data any, columns []string) error {
 		JSONPath:  state.opts.outputPath,
 		TTY:       tty,
 		Columns:   columns,
+		Reveal:    state.reveal,
+		Secrets:   state.secrets(),
 	})
 }
 

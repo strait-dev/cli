@@ -27,9 +27,28 @@ type Options struct {
 	// output. Unknown columns render as empty cells; other formats are
 	// unaffected. Empty means "show every field" (the default behaviour).
 	Columns []string
+	// Reveal turns the redaction off. Without it, anything that looks like a
+	// Strait key or secret is replaced in every format.
+	Reveal bool
+	// Secrets are exact values to redact besides the known shapes, such as the key in use.
+	Secrets []string
 }
 
+// Render writes data in the format of opts. Keys and secrets are redacted from
+// the output in every format unless opts.Reveal is set.
 func Render(w io.Writer, data any, opts Options) error {
+	if opts.Reveal {
+		return render(w, data, opts)
+	}
+	var buf bytes.Buffer
+	if err := render(&buf, data, opts); err != nil {
+		return err
+	}
+	_, err := w.Write(RedactBytes(buf.Bytes(), opts.Secrets...))
+	return err
+}
+
+func render(w io.Writer, data any, opts Options) error {
 	format := strings.TrimSpace(opts.Format)
 	if format == "" {
 		if opts.TTY {

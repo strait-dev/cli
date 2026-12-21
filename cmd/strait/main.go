@@ -2,13 +2,16 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"os/signal"
 	"strings"
 	"syscall"
 
+	"github.com/strait-dev/cli/internal/api"
+	cliauth "github.com/strait-dev/cli/internal/auth"
+	"github.com/strait-dev/cli/internal/output"
 	"github.com/strait-dev/cli/internal/styles"
 )
 
@@ -18,107 +21,79 @@ var date = "unknown"
 
 func main() {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-
-	code := run(ctx)
+	code := run(ctx, os.Args[1:], os.Stdout, os.Stderr) // printdata-ok: the process entry point owns the real streams
 	cancel()
 	os.Exit(code)
 }
 
-func run(ctx context.Context) (exitCode int) {
+// run executes the CLI with args and returns its exit code. Machine output goes
+// to stdout and styled text to stderr; both are parameters so tests need no
+// process-wide swap.
+func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	return runWith(ctx, args, stdout, stderr, osEnvironment())
+}
+
+// environment is what the CLI reads from the machine: environment variables
+// and the stored key. Tests pass their own.
+type environment struct {
+	// Getenv reads an environment variable.
+	Getenv func(string) string
+	// LoadKey reads the key stored for a context.
+	LoadKey func(contextName string) (string, error)
+}
+
+func osEnvironment() environment {
+	return environment{Getenv: os.Getenv, LoadKey: cliauth.LoadAPIKey}
+}
+
+func runWith(ctx context.Context, args []string, stdout, stderr io.Writer, env environment) (exitCode int) {
 	defer func() {
 		if r := recover(); r != nil {
-			fmt.Fprintf(os.Stderr, "fatal: %v\n", r)
+			fmt.Fprintf(stderr, "fatal: %v\n", r)
 			exitCode = ExitPanic
 		}
 	}()
 
-	if err := newRootCommand().ExecuteContext(ctx); err != nil {
-		code := exitCodeFromError(err)
-		if isJSONOutputMode() {
-			enc := json.NewEncoder(os.Stdout) // printdata-ok: top-level fatal handler runs without appState in scope
-			out := map[string]any{
-				"error":     err.Error(),
-				"exit_code": code,
-				"code":      exitCodeName(code),
-			}
-			if s := errorSuggestion(code); s != "" {
-				out["suggestion"] = s
-			}
-			if u := errorDocsURL(code); u != "" {
-				out["docs_url"] = u
-			}
-			_ = enc.Encode(out)
-		} else {
-			fmt.Fprintln(os.Stderr, formatCLIError(err))
-		}
-		return code
+	root, state := newRootCommand(args, stdout, stderr, env)
+	if err := root.ExecuteContext(ctx); err != nil {
+		return reportError(state, err, args, stdout, stderr)
 	}
 	return ExitOK
 }
 
-// isJSONOutputMode reports whether the current invocation is requesting JSON or
-// JSONL output. It checks the STRAIT_FORMAT env var and scans os.Args for
-// --format / -o flags without depending on cobra flag parsing (which runs after
-// this point when an error occurs).
-func isJSONOutputMode() bool {
-	if f := strings.TrimSpace(os.Getenv("STRAIT_FORMAT")); f == "json" || f == "jsonl" || f == "compact" {
-		return true
+// reportError prints err as the JSON error on stdout (when stdout is not a
+// terminal, or with --format json) or as one styled line on stderr, and returns
+// the exit code for it.
+func reportError(state *appState, err error, args []string, stdout, stderr io.Writer) int {
+	shaped := api.As(err)
+	format := state.opts.outputFormat
+	if format == "" {
+		format = formatFromArgs(args, state.env.Getenv("STRAIT_FORMAT"))
 	}
-	args := os.Args[1:]
+	body := output.ErrorBody{
+		Code: shaped.Code, Message: shaped.Message, Field: shaped.Field, Hint: shaped.Hint, RequestID: shaped.RequestID,
+	}
+	if state.opts.noColor {
+		styles.ForceNoColor()
+	}
+	if werr := output.WriteError(stdout, stderr, body, output.ErrorsAsJSON(format, state.stdoutIsTTY()), state.secrets()...); werr != nil {
+		fmt.Fprintln(stderr, shaped.Message)
+	}
+	return api.ExitCode(err)
+}
+
+// formatFromArgs finds the output format when cobra failed before the flags
+// were resolved: --format or -o in args, else the environment value.
+func formatFromArgs(args []string, env string) string {
 	for i, arg := range args {
 		if (arg == "--format" || arg == "-o") && i+1 < len(args) {
-			f := strings.TrimSpace(args[i+1])
-			return f == "json" || f == "jsonl" || f == "compact"
+			return strings.TrimSpace(args[i+1])
 		}
 		for _, prefix := range []string{"--format=", "-o="} {
 			if f, ok := strings.CutPrefix(arg, prefix); ok {
-				return f == "json" || f == "jsonl" || f == "compact"
+				return strings.TrimSpace(f)
 			}
 		}
 	}
-	return false
-}
-
-// formatCLIError turns a raw Go error into a human-friendly styled message.
-func formatCLIError(err error) string {
-	msg := err.Error()
-
-	// Parse "request failed (409): message" pattern from API client.
-	if strings.HasPrefix(msg, "request failed (") {
-		parts := strings.SplitN(msg, ": ", 2)
-		if len(parts) == 2 {
-			code := strings.TrimPrefix(parts[0], "request failed ")
-			detail := parts[1]
-
-			hint := ""
-			switch {
-			case strings.Contains(detail, "already exists") || strings.Contains(detail, "conflict"):
-				hint = "\n  " + styles.MutedStyle.Render("Use a different name/slug, or update the existing resource.")
-			case strings.Contains(detail, "not found"):
-				hint = "\n  " + styles.MutedStyle.Render("Check the ID or slug with `strait jobs list` or `strait runs list`.")
-			case strings.Contains(detail, "invalid or missing"):
-				hint = "\n  " + styles.MutedStyle.Render("Run `strait auth login` to authenticate or check your API key.")
-			case strings.Contains(detail, "unauthorized") || strings.Contains(detail, "permission"):
-				hint = "\n  " + styles.MutedStyle.Render("Your API key may lack the required scope. Check with `strait api-keys list`.")
-			}
-
-			return styles.Err(detail+" "+styles.MutedStyle.Render(code)) + hint
-		}
-	}
-
-	// Parse "resolving job ..." wrapper.
-	if strings.HasPrefix(msg, "resolving job ") || strings.HasPrefix(msg, "resolving workflow ") {
-		inner := msg
-		if idx := strings.Index(msg, ": "); idx > 0 {
-			inner = msg[idx+2:]
-		}
-		return styles.Err(inner) + "\n  " + styles.MutedStyle.Render("Check the slug exists with `strait jobs list`.")
-	}
-
-	// Generic: "project ID is required".
-	if strings.Contains(msg, "project ID is required") {
-		return styles.Err("No project specified.") + "\n  " + styles.MutedStyle.Render("Set STRAIT_PROJECT or use --project <id>.")
-	}
-
-	return styles.Err(msg)
+	return strings.TrimSpace(env)
 }

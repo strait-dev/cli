@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"strings"
 
+	"github.com/strait-dev/cli/internal/api"
 	cliconfig "github.com/strait-dev/cli/internal/config"
 	"github.com/strait-dev/cli/internal/styles"
 
@@ -13,10 +14,7 @@ import (
 )
 
 func newConfigCommand(state *appState) *cobra.Command {
-	cmd := &cobra.Command{
-		Use:   "config",
-		Short: "Manage CLI configuration",
-	}
+	cmd := groupCommand("config", "Manage the CLI configuration file")
 
 	cmd.AddCommand(newConfigEditCommand(state))
 	cmd.AddCommand(newConfigPathCommand(state))
@@ -38,6 +36,9 @@ After saving, validates the config file is still loadable.`,
   strait config edit --editor nano
   EDITOR=code strait config edit`,
 		RunE: func(_ *cobra.Command, _ []string) error {
+			if !stdinIsTerminal() {
+				return api.Usagef("print the path with `strait config path` and edit the file yourself", "config edit needs a terminal")
+			}
 			configPath := state.configPath
 			if configPath == "" {
 				homePath, err := cliconfig.HomePath()
@@ -69,7 +70,7 @@ After saving, validates the config file is still loadable.`,
 			cmd := exec.Command(editorCmd, configPath) //nolint:gosec // editor from $EDITOR env or --editor flag
 			cmd.Stdin = os.Stdin
 			cmd.Stdout = os.Stdout // printdata-ok: interactive editor inherits the terminal
-			cmd.Stderr = os.Stderr
+			cmd.Stderr = state.errOut()
 
 			if err := cmd.Run(); err != nil {
 				return fmt.Errorf("editor exited with error: %w", err)
@@ -77,7 +78,7 @@ After saving, validates the config file is still loadable.`,
 
 			// Validate the config after editing.
 			if _, loadErr := cliconfig.Load(configPath); loadErr != nil {
-				fmt.Fprintf(os.Stderr, "%s\n", styles.Warn("Config file has errors after editing: "+loadErr.Error()))
+				styles.Fprintln(state.errOut(), styles.Warn("Config file has errors after editing: "+loadErr.Error()))
 			}
 
 			return nil

@@ -1,7 +1,9 @@
-.PHONY: build test test-short lint vet fmt clean install hooks mutation mutation-dry refresh-openapi e2e
+.PHONY: build test test-short lint vet fmt clean install hooks mutation mutation-dry refresh-openapi refresh-openapi-server generate e2e
 
 STRAIT_SERVER ?= http://localhost:8080
-OPENAPI_SPEC := internal/client/testdata/openapi.json
+STRAIT_REPO ?= ../strait
+OPENAPI_SPEC := internal/spec/openapi.json
+OPENAPI_SOURCE := apps/docs/api-reference/openapi.json
 
 BINARY := strait
 VERSION ?= 0.2.0-dev
@@ -51,12 +53,26 @@ tidy:
 
 check: vet lint test
 
-# refresh-openapi pulls the server's published OpenAPI spec into testdata so the
-# contract test (internal/client TestEndpointsMatchOpenAPISpec) validates CLI
-# paths against the live API surface. Point at a running server via STRAIT_SERVER.
+# generate rebuilds the typed client in internal/api/gen from $(OPENAPI_SPEC):
+# internal/api/lower lowers the OpenAPI 3.1 file to 3.0, then oapi-codegen (a Go
+# tool of this module) writes internal/api/gen/api.gen.go. Check the result in.
+generate:
+	go run ./tools/genapi
+
+# refresh-openapi copies the server's OpenAPI file from a strait checkout
+# (STRAIT_REPO, default ../strait, on the v2 branch) into the CLI and
+# regenerates the client. The file is the contract: commit both changes together.
 refresh-openapi:
+	cp "$(STRAIT_REPO)/$(OPENAPI_SOURCE)" "$(OPENAPI_SPEC)"
+	@echo "updated $(OPENAPI_SPEC) from $(STRAIT_REPO)"
+	$(MAKE) generate
+
+# refresh-openapi-server does the same from a running server's
+# /reference/openapi.json (STRAIT_SERVER).
+refresh-openapi-server:
 	curl -fsS "$(STRAIT_SERVER)/reference/openapi.json" -o "$(OPENAPI_SPEC)"
 	@echo "updated $(OPENAPI_SPEC) from $(STRAIT_SERVER)"
+	$(MAKE) generate
 
 # e2e runs the live end-to-end suite against a running server. Requires
 # STRAIT_SERVER, STRAIT_API_KEY, and STRAIT_PROJECT to be set.

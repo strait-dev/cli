@@ -16,48 +16,35 @@ If instructions conflict, use this priority order:
 - **Project**: Strait CLI
 - **Language**: Go 1.27.5
 - **Module**: `github.com/strait-dev/cli`
-- **Purpose**: Standalone command-line interface for the Strait orchestration platform. Strait is **orchestration-only** — customer code runs on customer infrastructure (Vercel, Cloudflare Workers, AWS Lambda, Netlify, Express, Kubernetes, Go) and Strait orchestrates execution via signed HTTPS push (`strait.serve`) or a long-lived gRPC worker stream (`strait.worker`).
-  - Canonical surface: jobs, runs, workflows, workflow-runs, triggers, webhooks, event-sources, log-drains, secrets, team, projects, env, analytics, usage, auth, debug, extension, init, migrate, deploy push, endpoint, worker, dev
-  - Two transports side-by-side: `internal/client/` (hand-rolled HTTP) for existing commands and CLI-only flows (device-code auth, worker admin); `internal/sdk/` is a real wrapper around `*strait.Client` from `github.com/strait-dev/strait-go` v0.2.0 for new commands.
-  - OAuth device code flow + keychain credential storage
-  - Config file management (`~/.config/strait/config.yaml`, `.strait.yaml`)
-  - Multi-format output (table, JSON, YAML, CSV, go-template, jsonpath)
-  - Embedded starter templates for `strait init --template <name>` (8 runtimes)
-  - Best-effort migration converters (`strait migrate inngest|trigger|hatchet`)
-  - Extension/plugin system: `extension list/install/run/create/remove`
+- **Purpose**: Standalone command-line interface for the Strait v2 orchestration platform. Strait is **orchestration-only**: customer code runs on customer infrastructure (Vercel, Cloudflare Workers, AWS Lambda, Netlify, Express, a worker) and Strait calls it, saves each step, and keeps the run alive.
+  - The main user is a coding agent: the CLI describes itself (`strait commands --json`, `strait api list|describe`, `strait guide`), is typed (client generated from the server's OpenAPI file), answers JSON when stdout is not a terminal, and never blocks.
+  - Everything is under `/v2` on the server. Task commands (`runs`, `trigger`, `sync`, ...) are thin; `strait api call <operation-id>` reaches every other operation.
+  - Fixed exit codes (0 ok, 1 general, 2 panic, 3 usage, 4 auth, 5 not found, 6 conflict, 7 validation, 8 server) and one error shape: `{"error": {"code", "message", "field", "hint", "request_id"}}`.
 
 This repo was extracted from `strait-dev/strait` (monorepo `apps/strait/`) to ship CLI updates independently of the server.
 
 Core technical model:
-- The CLI defines its own response types in `internal/types/` matching the REST API JSON contract
-- No shared Go module dependency between CLI and server
-- The REST API is the single source of truth for type shapes
+- `internal/spec/openapi.json` is a copy of the server's OpenAPI 3.1 file. `make refresh-openapi` copies it from a strait checkout and regenerates the client.
+- `internal/api/gen` is generated from it (`make generate`); `internal/api` wraps it. Do not edit `api.gen.go`.
+- No shared Go module dependency between CLI and server. The OpenAPI file is the contract.
 
 ---
 
 ## 2) Repository map (how to navigate)
 
 ```
-cmd/strait/              CLI commands and app entrypoint
-cmd/strait/templates/    Embedded starter projects for `strait init --template`
+cmd/strait/              Cobra commands and the entrypoint (thin: flags, one module call, print)
 internal/
-  types/                 CLI-own types matching REST API JSON contract
-  client/                Hand-rolled HTTP client (existing commands + CLI-only flows)
-  sdk/                   Wrapper around *strait.Client from strait-go v0.2.0 (new commands)
-  auth/                  Keyring credential storage + OAuth device flow
-  config/                Config file management and context resolution
-  styles/                Terminal color and formatting (lipgloss)
-  output/                Multi-format output rendering
-  dag/                   Workflow DAG visualization (box-drawing)
-  extension/             Plugin manifest, hooks, and lifecycle
-  ci/                    CI provider detection and config generation
-  tui/                   TUI dashboard components
-  tunnel/                Cloudflare tunnel integration
-  wizard/                Interactive form validation
-  bundle/                GitOps bundle export/import/diff
+  api/                   Client: generated typed operations (gen/), retries, *api.Error, ExitCode, Pages, raw Call
+  api/lower/             Lowers OpenAPI 3.1 to 3.0 for the generator
+  spec/                  Embedded OpenAPI file: Operations, Describe, Validate (JSON Schema)
+  cmdinfo/               Machine description of the command tree for `strait commands --json`
+  output/                Renderers (table, json, yaml, ...), redaction of keys, the JSON error shape
+  styles/                Terminal styling (lipgloss v2)
+  config/                Config file and context resolution
+  auth/                  Keyring credential storage (replaced by internal/credentials)
+tools/genapi/            Regenerates internal/api/gen
 ```
-
-See `internal/AGENTS.md` for the `internal/client/` vs `internal/sdk/` migration policy.
 
 Support files:
 - `.github/workflows/ci.yml` — CI (test + lint + goreleaser check)
@@ -71,7 +58,7 @@ Support files:
 
 1. **No server dependencies**
    - This is a pure REST API client. Never import server-internal packages (store, queue, worker, api, etc.).
-   - Types come from `internal/types/`, not from the server's `domain` package.
+   - Types come from `internal/api/gen`, generated from the OpenAPI file, never from the server's `domain` package.
 
 2. **Error handling**
    - Wrap with `%w` and include contextual message.

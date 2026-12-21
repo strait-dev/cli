@@ -1,0 +1,102 @@
+package api
+
+import (
+	"context"
+	"errors"
+	"net/http"
+
+	"github.com/strait-dev/cli/internal/spec"
+)
+
+// Exit codes of the CLI. Agents and scripts test these instead of parsing text.
+const (
+	// ExitOK is success.
+	ExitOK = 0
+	// ExitGeneralError is an unexpected or unclassified error.
+	ExitGeneralError = 1
+	// ExitPanic is a panic of the CLI.
+	ExitPanic = 2
+	// ExitConfigError is a configuration or usage error: a missing flag, a bad
+	// argument, a bad config file, a CLI older than the server requires.
+	ExitConfigError = 3
+	// ExitAuthError is a missing, invalid or expired key, or a missing permission (401, 403).
+	ExitAuthError = 4
+	// ExitNotFound is a resource that does not exist (404, 410).
+	ExitNotFound = 5
+	// ExitConflict is an operation that conflicts with the state of the resource (409).
+	ExitConflict = 6
+	// ExitValidation is a request the server or the CLI refuses as invalid (400, 413, 422).
+	ExitValidation = 7
+	// ExitServerError is a server that failed or that cannot be reached (5xx, 429 after the retries, network).
+	ExitServerError = 8
+)
+
+// ExitCode is the exit code of the CLI for err. It is 0 for nil.
+func ExitCode(err error) int {
+	if err == nil {
+		return ExitOK
+	}
+	var verr *spec.ValidationError
+	if errors.As(err, &verr) {
+		return ExitValidation
+	}
+	var usage *UsageError
+	if errors.As(err, &usage) {
+		return ExitConfigError
+	}
+	var apiErr *Error
+	if errors.As(err, &apiErr) {
+		return apiErr.exitCode()
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return ExitServerError
+	}
+	return ExitGeneralError
+}
+
+func (e *Error) exitCode() int {
+	switch e.Code {
+	case CodeUsage, CodeUpgradeRequired, CodeForeignHost:
+		return ExitConfigError
+	case CodeMissingKey:
+		return ExitAuthError
+	case CodeNetwork, CodeTimeout:
+		return ExitServerError
+	}
+	switch {
+	case e.Status == http.StatusUnauthorized, e.Status == http.StatusForbidden:
+		return ExitAuthError
+	case e.Status == http.StatusNotFound, e.Status == http.StatusGone:
+		return ExitNotFound
+	case e.Status == http.StatusConflict:
+		return ExitConflict
+	case e.Status == http.StatusBadRequest, e.Status == http.StatusRequestEntityTooLarge,
+		e.Status == http.StatusUnprocessableEntity:
+		return ExitValidation
+	case e.Status == http.StatusTooManyRequests, e.Status >= http.StatusInternalServerError:
+		return ExitServerError
+	}
+	return ExitGeneralError
+}
+
+// ExitCodeInfo describes one exit code for `strait commands --json` and the guide.
+type ExitCodeInfo struct {
+	Code    int    `json:"code"`
+	Name    string `json:"name"`
+	Meaning string `json:"meaning"`
+}
+
+// ExitCodes lists every exit code of the CLI.
+func ExitCodes() []ExitCodeInfo {
+	return []ExitCodeInfo{
+		{ExitOK, "ok", "the command succeeded"},
+		{ExitGeneralError, "error", "an unexpected or unclassified error"},
+		{ExitPanic, "panic", "the CLI crashed: report it"},
+		{ExitConfigError, "usage", "a wrong flag, argument or configuration, or a CLI older than the server accepts"},
+		{ExitAuthError, "auth", "no key, an invalid key, or a key without the permission (HTTP 401, 403)"},
+		{ExitNotFound, "not_found", "the resource does not exist (HTTP 404, 410)"},
+		{ExitConflict, "conflict", "the state of the resource refuses the operation (HTTP 409)"},
+		{ExitValidation, "validation", "the request is invalid (HTTP 400, 413, 422), or the body does not fit the schema"},
+		{ExitServerError, "server", "the server failed or cannot be reached (HTTP 5xx, 429 after the retries, network)"},
+	}
+}

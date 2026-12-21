@@ -9,11 +9,13 @@ package styles
 
 import (
 	"fmt"
+	"io"
 	"strings"
+	"sync/atomic"
 	"time"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
+	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 )
 
 // Color palette.
@@ -154,21 +156,21 @@ func StatusBadge(status string) string {
 	status = SafeText(status)
 	switch strings.ToLower(status) {
 	case "completed", "ok", "pass", "promoted", "true":
-		return BadgeOK.Render("OK")
+		return render(BadgeOK, "OK")
 	case "failed", "system_failed", "crashed", "dead_letter", "fail", "false":
-		return BadgeFail.Render("FAIL")
+		return render(BadgeFail, "FAIL")
 	case "executing", "running":
-		return BadgeRunning.Render("RUN")
+		return render(BadgeRunning, "RUN")
 	case "queued", "dequeued":
-		return BadgeQueued.Render("QUEUE")
+		return render(BadgeQueued, "QUEUE")
 	case "delayed", "waiting", "pending":
-		return BadgePending.Render("PEND")
+		return render(BadgePending, "PEND")
 	case "canceled", "expired", "timed_out", "rolled_back":
-		return BadgeCanceled.Render("CANC")
+		return render(BadgeCanceled, "CANC")
 	case "warn", "warning":
-		return BadgeWarn.Render("WARN")
+		return render(BadgeWarn, "WARN")
 	default:
-		return BadgePending.Render(strings.ToUpper(status))
+		return render(BadgePending, strings.ToUpper(status))
 	}
 }
 
@@ -177,15 +179,15 @@ func Status(s string) string {
 	s = SafeText(s)
 	switch s {
 	case "completed":
-		return Green.Render(s)
+		return render(Green, s)
 	case "failed", "system_failed", "crashed", "dead_letter":
-		return Red.Render(s)
+		return render(Red, s)
 	case "executing", "queued", "dequeued":
-		return Yellow.Render(s)
+		return render(Yellow, s)
 	case "delayed", "waiting":
-		return Blue.Render(s)
+		return render(Blue, s)
 	case "canceled", "expired", "timed_out":
-		return Gray.Render(s)
+		return render(Gray, s)
 	default:
 		return s
 	}
@@ -194,31 +196,36 @@ func Status(s string) string {
 // Enabled returns a colored badge for boolean enabled/disabled states.
 func Enabled(enabled bool) string {
 	if enabled {
-		return BadgeOK.Render("OK")
+		return render(BadgeOK, "OK")
 	}
-	return MutedStyle.Render("--")
+	return render(MutedStyle, "--")
+}
+
+// Muted renders text dimmed.
+func Muted(text string) string {
+	return render(MutedStyle, SafeText(text))
 }
 
 // Semantic message prefixes.
 
 // Success returns a green success message with checkmark.
 func Success(msg string) string {
-	return lipgloss.NewStyle().Foreground(SuccessColor).Render("\u2713") + " " + SafeText(msg)
+	return render(lipgloss.NewStyle().Foreground(SuccessColor), "\u2713") + " " + SafeText(msg)
 }
 
 // Warn returns an orange warning message.
 func Warn(msg string) string {
-	return lipgloss.NewStyle().Foreground(WarningColor).Render("\u26a0") + " " + SafeText(msg)
+	return render(lipgloss.NewStyle().Foreground(WarningColor), "\u26a0") + " " + SafeText(msg)
 }
 
 // Err returns a red error message.
 func Err(msg string) string {
-	return lipgloss.NewStyle().Foreground(ErrorColor).Render("\u2717") + " " + SafeText(msg)
+	return render(lipgloss.NewStyle().Foreground(ErrorColor), "\u2717") + " " + SafeText(msg)
 }
 
 // Info returns a blue informational message.
 func Info(msg string) string {
-	return lipgloss.NewStyle().Foreground(InfoColor).Render("\u25cf") + " " + SafeText(msg)
+	return render(lipgloss.NewStyle().Foreground(InfoColor), "\u25cf") + " " + SafeText(msg)
 }
 
 // LogLevel colorizes a log level string.
@@ -226,13 +233,13 @@ func LogLevel(level string) string {
 	level = SafeText(level)
 	switch strings.ToLower(level) {
 	case "debug":
-		return MutedStyle.Render(level)
+		return render(MutedStyle, level)
 	case "info":
-		return lipgloss.NewStyle().Foreground(InfoColor).Render(level)
+		return render(lipgloss.NewStyle().Foreground(InfoColor), level)
 	case "warn", "warning":
-		return lipgloss.NewStyle().Foreground(WarningColor).Render(level)
+		return render(lipgloss.NewStyle().Foreground(WarningColor), level)
 	case "error", "fatal":
-		return lipgloss.NewStyle().Foreground(ErrorColor).Render(level)
+		return render(lipgloss.NewStyle().Foreground(ErrorColor), level)
 	default:
 		return level
 	}
@@ -242,53 +249,53 @@ func LogLevel(level string) string {
 
 // KeyValue renders a labeled value with dimmed key.
 func KeyValue(key, value string) string {
-	return LabelStyle.Render(fmt.Sprintf("  %-14s", SafeText(key)+":")) + " " + SafeText(value)
+	return render(LabelStyle, fmt.Sprintf("  %-14s", SafeText(key)+":")) + " " + SafeText(value)
 }
 
 // SectionHeader renders a bold section header with optional count.
 func SectionHeader(title string, count int) string {
 	title = SafeText(title)
 	if count >= 0 {
-		return HeaderStyle.Render(fmt.Sprintf("=== %s (%d) ===", title, count))
+		return render(HeaderStyle, fmt.Sprintf("=== %s (%d) ===", title, count))
 	}
-	return HeaderStyle.Render(title)
+	return render(HeaderStyle, title)
 }
 
 // Summary renders a colored summary line: "8 passed | 2 warnings | 1 failed".
 func Summary(passed, warned, failed int) string {
 	parts := []string{
-		lipgloss.NewStyle().Foreground(SuccessColor).Render(fmt.Sprintf("\u2713 %d passed", passed)),
-		lipgloss.NewStyle().Foreground(WarningColor).Render(fmt.Sprintf("\u26a0 %d warnings", warned)),
-		lipgloss.NewStyle().Foreground(ErrorColor).Render(fmt.Sprintf("\u2717 %d failed", failed)),
+		render(lipgloss.NewStyle().Foreground(SuccessColor), fmt.Sprintf("\u2713 %d passed", passed)),
+		render(lipgloss.NewStyle().Foreground(WarningColor), fmt.Sprintf("\u26a0 %d warnings", warned)),
+		render(lipgloss.NewStyle().Foreground(ErrorColor), fmt.Sprintf("\u2717 %d failed", failed)),
 	}
 	return strings.Join(parts, " | ")
 }
 
 // Divider renders a dimmed horizontal line.
 func Divider() string {
-	return MutedStyle.Render("\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500")
+	return render(MutedStyle, "\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500")
 }
 
 // Timestamp renders a dimmed timestamp.
 func Timestamp(t time.Time) string {
 	if t.IsZero() {
-		return MutedStyle.Render("--")
+		return render(MutedStyle, "--")
 	}
-	return MutedStyle.Render(t.Format("15:04:05"))
+	return render(MutedStyle, t.Format("15:04:05"))
 }
 
 // TimestampFull renders a dimmed full timestamp.
 func TimestampFull(t time.Time) string {
 	if t.IsZero() {
-		return MutedStyle.Render("--")
+		return render(MutedStyle, "--")
 	}
-	return MutedStyle.Render(t.Format(time.RFC3339))
+	return render(MutedStyle, t.Format(time.RFC3339))
 }
 
 // RelativeTime renders a human-friendly relative time like "2m ago" or "3d ago".
 func RelativeTime(t time.Time) string {
 	if t.IsZero() {
-		return MutedStyle.Render("--")
+		return render(MutedStyle, "--")
 	}
 	d := time.Since(t)
 	var s string
@@ -302,7 +309,7 @@ func RelativeTime(t time.Time) string {
 	default:
 		s = fmt.Sprintf("%dd ago", int(d.Hours()/24))
 	}
-	return MutedStyle.Render(s)
+	return render(MutedStyle, s)
 }
 
 // Duration renders a human-friendly duration like "4.2s" or "1m30s".
@@ -318,12 +325,12 @@ func Duration(d time.Duration) string {
 
 // FilePath renders a dimmed file path.
 func FilePath(path string) string {
-	return MutedStyle.Render(SafeText(path))
+	return render(MutedStyle, SafeText(path))
 }
 
 // ResourceKind renders a colored resource type label.
 func ResourceKind(kind string) string {
-	return lipgloss.NewStyle().Foreground(AccentColor).Bold(true).Render(SafeText(kind))
+	return render(lipgloss.NewStyle().Foreground(AccentColor).Bold(true), SafeText(kind))
 }
 
 // Detail panel with box-drawing borders.
@@ -340,12 +347,12 @@ func DetailBox(title string, lines []string) string {
 		width = len(title) + 6
 	}
 
-	border := MutedStyle.Render
+	border := func(text string) string { return render(MutedStyle, text) }
 	var b strings.Builder
 
 	// Top border
 	b.WriteString(border("\u250c\u2500 "))
-	b.WriteString(HeaderStyle.Render(title))
+	b.WriteString(render(HeaderStyle, title))
 	b.WriteString(border(" "))
 	remaining := width - len(title) - 4
 	if remaining > 0 {
@@ -371,10 +378,30 @@ func DetailBox(title string, lines []string) string {
 
 // DetailLine renders a label: value pair for use inside DetailBox.
 func DetailLine(label, value string) string {
-	return LabelStyle.Render(fmt.Sprintf("%-12s", SafeText(label)+":")) + " " + SafeText(value)
+	return render(LabelStyle, fmt.Sprintf("%-12s", SafeText(label)+":")) + " " + SafeText(value)
 }
 
-// ForceNoColor disables all color output by switching to an ASCII-only profile.
+var noColor atomic.Bool
+
+// render draws text with style, without any escape sequence after ForceNoColor.
+func render(style lipgloss.Style, text string) string {
+	out := style.Render(text)
+	if noColor.Load() {
+		return ansi.Strip(out)
+	}
+	return out
+}
+
+// ForceNoColor makes every function of this package return plain text.
 func ForceNoColor() {
-	lipgloss.SetColorProfile(termenv.Ascii)
+	noColor.Store(true)
+}
+
+// Fprintln writes line to w, downsampling the colors to what the terminal of w
+// supports and dropping them when w is no terminal or NO_COLOR is set.
+func Fprintln(w io.Writer, line string) {
+	if noColor.Load() {
+		line = ansi.Strip(line)
+	}
+	_, _ = lipgloss.Fprintln(w, line)
 }
