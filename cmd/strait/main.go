@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -76,6 +77,13 @@ func runWith(ctx context.Context, args []string, stdout, stderr io.Writer, env e
 // terminal, or with --format json) or as one styled line on stderr, and returns
 // the exit code for it.
 func reportError(state *appState, err error, args []string, stdout, stderr io.Writer) int {
+	var exit *api.ExitError
+	if errors.As(err, &exit) {
+		// The command already printed its answer on stdout; the reason is one line on stderr.
+		body := output.ErrorBody{Code: "run_failed", Message: exit.Message, Hint: exit.Hint}
+		styles.Fprintln(stderr, output.ErrorLine(body))
+		return api.ExitCode(err)
+	}
 	shaped := api.As(err)
 	format := state.opts.outputFormat
 	if format == "" {

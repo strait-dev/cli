@@ -34,6 +34,29 @@ list is the truth about this binary.
 
 Ids carry a prefix: `run_01H...`, `job_...`, `evt_...`. Pass them as they are.
 
+## On call: runs, trigger, events, dead letters, approvals
+
+- `strait trigger <slug-or-id> [--input '{...}' | --input-file f | -f k=v] [--env e] [--idempotency-key K]
+  [--wait [--timeout 10m]]`. An id starting with `wf_` is a workflow and `job_` a job; a slug is looked up in
+  workflows, then jobs. A slug that matches both is a usage error (exit 3) that lists them: trigger one by id, or
+  narrow it with `--env`. `--wait` prints the final run, with its `result`.
+- `strait runs watch <run-id> --until-done [--timeout d]` waits like `trigger --wait`. Without a terminal nothing is
+  printed until the run ends; then stdout is the final run as one JSON document. The exit code tells how it ended:
+  0 `completed`; 9 `failed`, `dead_letter`, `timed_out`, `canceled` or `expired` (the reason is on stderr, the run on
+  stdout); 10 when `--timeout` ran out and the run is still going (a JSON error with code `wait_timeout` whose
+  hint names `strait runs get <id>`). Without `--until-done`, `watch` prints each status change, one JSON object
+  per line, and exits 0 at the end.
+- `strait runs list [--status s]... [--kind k] [--target-id id] [--top-level] [--limit n] [--all]` answers
+  `{"data", "has_more", "next_cursor"}`; pass `--cursor` or use `--all`. `runs steps <id>` lists the steps,
+  `runs logs <id> [--follow]` the events and log lines (`--follow` ends with the run, one JSON object per line),
+  `runs cancel <id> [--reason r]`, and `runs replay <id> [--from start|unfinished|step --step ref]` makes a new run.
+- `strait events send --source s [--key k] [--payload json | -f k=v] [--dedupe-key K]`.
+- `strait dead-letters list`, `dead-letters replay <run-id>` and `dead-letters purge <run-id> --yes`. Purge
+  deletes for good: without `--yes` and without a terminal it exits 3 and does nothing.
+- `strait approvals list [--status pending] [--waiting]` and
+  `strait approvals decide <approval-id> --approve|--deny [--comment c] [--reason-code r]`. The reason code
+  defaults to the first one the approval allows.
+
 ## Discover, never guess
 
 - `strait commands --json` describes every command: its path, text, positional arguments, flags with type,
@@ -86,6 +109,8 @@ error is one styled line on stderr. The exit code is fixed:
 | 6 | conflict: the state of the resource refuses it (HTTP 409) |
 | 7 | validation: the request or the body is invalid (HTTP 400, 413, 422) |
 | 8 | the server failed or cannot be reached (HTTP 5xx, 429 after the retries, network) |
+| 9 | a run you waited for ended failed, dead_letter, timed_out, canceled or expired (its final state is on stdout) |
+| 10 | the `--timeout` of a wait ended before the run did: the run is still going |
 
 Calls that get HTTP 429 or 503 are retried by the CLI, waiting for `Retry-After` (at most 30 seconds). An
 exit of 8 after that means waiting longer will not help yet.

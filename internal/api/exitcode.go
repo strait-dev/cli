@@ -29,7 +29,27 @@ const (
 	ExitValidation = 7
 	// ExitServerError is a server that failed or that cannot be reached (5xx, 429 after the retries, network).
 	ExitServerError = 8
+	// ExitRunFailed is a run that ended in a failing final status: failed, dead_letter, timed_out, canceled or
+	// expired. `runs watch --until-done` and `trigger --wait` print the final run and exit with it.
+	ExitRunFailed = 9
+	// ExitWaitTimeout is a wait (`--timeout`) that ended before the run did: the run is still going.
+	ExitWaitTimeout = 10
 )
+
+// ExitError ends the command with an exit code and prints only Message and Hint on stderr: the command
+// already wrote its answer to stdout, so no JSON error follows it. It is for a failing run, whose final
+// state is the answer and not an error of the CLI.
+type ExitError struct {
+	// Code is the exit code.
+	Code int
+	// Message says why, in one line.
+	Message string
+	// Hint names the next command to run.
+	Hint string
+}
+
+// Error implements error.
+func (e *ExitError) Error() string { return e.Message }
 
 // ExitCode is the exit code of the CLI for err. It is 0 for nil.
 func ExitCode(err error) int {
@@ -43,6 +63,10 @@ func ExitCode(err error) int {
 	var usage *UsageError
 	if errors.As(err, &usage) {
 		return ExitConfigError
+	}
+	var exit *ExitError
+	if errors.As(err, &exit) {
+		return exit.Code
 	}
 	var apiErr *Error
 	if errors.As(err, &apiErr) {
@@ -62,6 +86,8 @@ func (e *Error) exitCode() int {
 		return ExitAuthError
 	case CodeNetwork, CodeTimeout:
 		return ExitServerError
+	case CodeWaitTimeout:
+		return ExitWaitTimeout
 	}
 	switch {
 	case e.Status == http.StatusUnauthorized, e.Status == http.StatusForbidden:
@@ -98,5 +124,7 @@ func ExitCodes() []ExitCodeInfo {
 		{ExitConflict, "conflict", "the state of the resource refuses the operation (HTTP 409)"},
 		{ExitValidation, "validation", "the request is invalid (HTTP 400, 413, 422), or the body does not fit the schema"},
 		{ExitServerError, "server", "the server failed or cannot be reached (HTTP 5xx, 429 after the retries, network)"},
+		{ExitRunFailed, "run_failed", "a run you waited for ended failed, dead_letter, timed_out, canceled or expired; its final state is on stdout"},
+		{ExitWaitTimeout, "wait_timeout", "the --timeout of a wait ended before the run did; the run is still going"},
 	}
 }

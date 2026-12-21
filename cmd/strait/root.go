@@ -109,6 +109,10 @@ func newRootCommand(args []string, stdout, stderr io.Writer, env environment) (*
 	cmd.AddCommand(newLogoutCommand(state))
 	cmd.AddCommand(newWhoamiCommand(state))
 
+	// on-call commands
+	cmd.AddCommand(newOnCallCommands(state)...)
+	// end on-call commands
+
 	cmd.SetArgs(expandAliasArgs(args, extractConfigPath(args)))
 	registerRootCompletions(cmd)
 
