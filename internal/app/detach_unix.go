@@ -38,13 +38,13 @@ const killWait = 2 * time.Second
 // code is written to exitFile; a script that StopGroup stopped leaves no file.
 //
 // DropEnv names are removed from the inherited environment and env is added, as in Run.
-func (a App) Start(script string, env []string, logFile *os.File, exitFile string) (int, error) {
+func (a App) Start(ctx context.Context, script string, env []string, logFile *os.File, exitFile string) (int, error) {
 	if !a.HasScript(script) {
 		return 0, fmt.Errorf("%w: %q (scripts: %s)", ErrScriptNotFound, script, strings.Join(a.ScriptNames(), ", "))
 	}
 	args := append([]string{"-c", wrapperScript, wrapperName, exitFile, string(a.PackageManager)}, a.runArgs(script)...)
-	// The script must outlive this process and the caller's context, so the command has no context of its own.
-	cmd := exec.CommandContext(context.Background(), "sh", args...)
+	// The script must outlive this process and the caller's context, so cancelling ctx does not end it.
+	cmd := exec.CommandContext(context.WithoutCancel(ctx), "sh", args...)
 	cmd.Dir = a.Dir
 	cmd.Env = append(a.inheritedEnv(), env...)
 	cmd.Stdout, cmd.Stderr = logFile, logFile
@@ -62,7 +62,7 @@ func (a App) Start(script string, env []string, logFile *os.File, exitFile strin
 // GroupAlive reports whether the process group pid, as Start created it, still has a process. A group
 // that exists under that number but was not started by Start, such as one that got the number after a
 // reboot, is not ours and reports false.
-func GroupAlive(pid int) bool {
+func GroupAlive(ctx context.Context, pid int) bool {
 	if pid <= 1 {
 		return false
 	}
@@ -70,7 +70,7 @@ func GroupAlive(pid int) bool {
 	if err != nil && !errors.Is(err, syscall.EPERM) {
 		return false
 	}
-	return ownGroup(pid)
+	return ownGroup(ctx, pid)
 }
 
 // ownGroup reports whether the group led by pid is one Start started. The kernel never gives a number
@@ -79,11 +79,11 @@ func GroupAlive(pid int) bool {
 // recorded pid that a reboot gave to another program fails this check, so StopGroup never signals it.
 // When the arguments cannot be read the group is not treated as ours: it is safer to leave a process
 // running than to signal one that is not ours.
-func ownGroup(pid int) bool {
+func ownGroup(ctx context.Context, pid int) bool {
 	if err := syscall.Kill(pid, 0); errors.Is(err, syscall.ESRCH) {
 		return true
 	}
-	info, ok := readProcess(pid)
+	info, ok := readProcess(ctx, pid)
 	if !ok {
 		// The leader may have ended between the two checks: its members are then ours.
 		return errors.Is(syscall.Kill(pid, 0), syscall.ESRCH)
@@ -102,7 +102,7 @@ type processInfo struct {
 
 // readProcess reads the state and argument list of a process: from /proc where it exists, else from ps,
 // which macOS has and /proc it lacks.
-func readProcess(pid int) (processInfo, bool) {
+func readProcess(ctx context.Context, pid int) (processInfo, bool) {
 	id := strconv.Itoa(pid)
 	if stat, err := os.ReadFile("/proc/" + id + "/stat"); err == nil {
 		// The state is the first field after the command name, which is in parentheses and may hold spaces.
@@ -113,7 +113,7 @@ func readProcess(pid int) (processInfo, bool) {
 		}
 		return processInfo{args: strings.ReplaceAll(string(cmdline), "\x00", " "), ending: len(cmdline) == 0 || strings.HasPrefix(string(stat)[i+2:], "Z")}, true
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), psTimeout)
+	ctx, cancel := context.WithTimeout(ctx, psTimeout)
 	defer cancel()
 	out, err := exec.CommandContext(ctx, "ps", "-o", "stat=,command=", "-p", id).Output()
 	if err != nil {
@@ -128,27 +128,27 @@ func readProcess(pid int) (processInfo, bool) {
 // StopGroup ends the process group pid: SIGTERM, then SIGKILL when it is still there after grace. It
 // returns nil when the group is gone, including when it was gone before the call, and when the number
 // belongs to a group Start did not start. The pid must be one Start returned; 1 and below are refused.
-func StopGroup(pid int, grace time.Duration) error {
+func StopGroup(ctx context.Context, pid int, grace time.Duration) error {
 	if pid <= 1 {
 		return fmt.Errorf("refusing to stop process group %d", pid)
 	}
-	if !GroupAlive(pid) {
+	if !GroupAlive(ctx, pid) {
 		return nil
 	}
 	_ = syscall.Kill(-pid, syscall.SIGTERM)
-	if waitGone(pid, grace) {
+	if waitGone(ctx, pid, grace) {
 		return nil
 	}
 	_ = syscall.Kill(-pid, syscall.SIGKILL)
-	if waitGone(pid, killWait) {
+	if waitGone(ctx, pid, killWait) {
 		return nil
 	}
 	return fmt.Errorf("process group %d did not end after SIGKILL", pid)
 }
 
-func waitGone(pid int, limit time.Duration) bool {
+func waitGone(ctx context.Context, pid int, limit time.Duration) bool {
 	deadline := time.Now().Add(limit)
-	for GroupAlive(pid) {
+	for GroupAlive(ctx, pid) {
 		if time.Now().After(deadline) {
 			return false
 		}

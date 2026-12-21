@@ -34,7 +34,7 @@ func TestStartRunsInTheBackgroundAndRecordsTheExitCode(t *testing.T) {
 	logFile, logPath := openLog(t)
 	exitFile := filepath.Join(t.TempDir(), "exit")
 
-	pid, err := a.Start("dev", []string{"STRAIT_API_URL=http://127.0.0.1:9"}, logFile, exitFile)
+	pid, err := a.Start(t.Context(), "dev", []string{"STRAIT_API_URL=http://127.0.0.1:9"}, logFile, exitFile)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +52,7 @@ func TestStartRunsInTheBackgroundAndRecordsTheExitCode(t *testing.T) {
 			t.Errorf("log lacks %q: %q", want, log)
 		}
 	}
-	waitFor(t, "the group to end", func() bool { return !app.GroupAlive(pid) })
+	waitFor(t, "the group to end", func() bool { return !app.GroupAlive(t.Context(), pid) })
 }
 
 func TestStartDropsTheInheritedConnectionEnv(t *testing.T) {
@@ -61,7 +61,7 @@ func TestStartDropsTheInheritedConnectionEnv(t *testing.T) {
 	a.DropEnv = []string{"STRAIT_API_KEY"}
 	logFile, logPath := openLog(t)
 	exitFile := filepath.Join(t.TempDir(), "exit")
-	if _, err := a.Start("dev", nil, logFile, exitFile); err != nil {
+	if _, err := a.Start(t.Context(), "dev", nil, logFile, exitFile); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "the exit file", func() bool { _, err := os.Stat(exitFile); return err == nil })
@@ -75,7 +75,7 @@ func TestStartUnknownScript(t *testing.T) {
 	t.Parallel()
 	a := project(t, map[string]string{"dev": "exit 0"})
 	f, _ := openLog(t)
-	if _, err := a.Start("nope", nil, f, filepath.Join(t.TempDir(), "x")); !errors.Is(err, app.ErrScriptNotFound) {
+	if _, err := a.Start(t.Context(), "nope", nil, f, filepath.Join(t.TempDir(), "x")); !errors.Is(err, app.ErrScriptNotFound) {
 		t.Fatalf("err = %v, want ErrScriptNotFound", err)
 	}
 }
@@ -84,16 +84,16 @@ func TestStopGroupEndsEverythingTheScriptStarted(t *testing.T) {
 	t.Parallel()
 	a := project(t, map[string]string{"dev": "sleep 60 & sleep 60; wait"})
 	logFile, _ := openLog(t)
-	pid, err := a.Start("dev", nil, logFile, filepath.Join(t.TempDir(), "exit"))
+	pid, err := a.Start(t.Context(), "dev", nil, logFile, filepath.Join(t.TempDir(), "exit"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "the group to run", func() bool { return app.GroupAlive(pid) })
-	if err := app.StopGroup(pid, 2*time.Second); err != nil {
+	waitFor(t, "the group to run", func() bool { return app.GroupAlive(t.Context(), pid) })
+	if err := app.StopGroup(t.Context(), pid, 2*time.Second); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "the group to end", func() bool { return !app.GroupAlive(pid) })
-	if err := app.StopGroup(pid, time.Second); err != nil {
+	waitFor(t, "the group to end", func() bool { return !app.GroupAlive(t.Context(), pid) })
+	if err := app.StopGroup(t.Context(), pid, time.Second); err != nil {
 		t.Errorf("stopping a group that is gone: %v", err)
 	}
 }
@@ -102,26 +102,26 @@ func TestStopGroupKillsAScriptThatIgnoresSIGTERM(t *testing.T) {
 	t.Parallel()
 	a := project(t, map[string]string{"dev": `trap '' TERM; while :; do sleep 1; done`})
 	logFile, _ := openLog(t)
-	pid, err := a.Start("dev", nil, logFile, filepath.Join(t.TempDir(), "exit"))
+	pid, err := a.Start(t.Context(), "dev", nil, logFile, filepath.Join(t.TempDir(), "exit"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "the group to run", func() bool { return app.GroupAlive(pid) })
+	waitFor(t, "the group to run", func() bool { return app.GroupAlive(t.Context(), pid) })
 	time.Sleep(200 * time.Millisecond) // let the shell install its trap
 	start := time.Now()
-	if err := app.StopGroup(pid, 300*time.Millisecond); err != nil {
+	if err := app.StopGroup(t.Context(), pid, 300*time.Millisecond); err != nil {
 		t.Fatal(err)
 	}
 	if time.Since(start) < 250*time.Millisecond {
 		t.Errorf("the group was killed before the grace ended")
 	}
-	waitFor(t, "the group to end", func() bool { return !app.GroupAlive(pid) })
+	waitFor(t, "the group to end", func() bool { return !app.GroupAlive(t.Context(), pid) })
 }
 
 func TestStopGroupRefusesPid1(t *testing.T) {
 	t.Parallel()
 	for _, pid := range []int{0, 1, -5} {
-		if err := app.StopGroup(pid, time.Millisecond); err == nil {
+		if err := app.StopGroup(t.Context(), pid, time.Millisecond); err == nil {
 			t.Errorf("StopGroup(%d) = nil, want an error", pid)
 		}
 	}
@@ -146,10 +146,10 @@ func TestStopGroupLeavesAGroupThatIsNotOurs(t *testing.T) {
 		<-ended
 	})
 	pid := other.Process.Pid
-	if app.GroupAlive(pid) {
+	if app.GroupAlive(t.Context(), pid) {
 		t.Errorf("GroupAlive(%d) = true for a group Start did not start", pid)
 	}
-	if err := app.StopGroup(pid, time.Second); err != nil {
+	if err := app.StopGroup(t.Context(), pid, time.Second); err != nil {
 		t.Errorf("StopGroup: %v", err)
 	}
 	select {

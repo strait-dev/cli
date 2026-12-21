@@ -127,7 +127,7 @@ func (f devAppFiles) openLog() (*os.File, error) {
 
 // start runs the script in the background and records it. It waits settle for the app to end at once (a
 // package manager that is not installed does), so the answer already says so.
-func (f devAppFiles) start(project app.App, script string, env []string, settle time.Duration) (devAppRecord, error) {
+func (f devAppFiles) start(ctx context.Context, project app.App, script string, env []string, settle time.Duration) (devAppRecord, error) {
 	log, err := f.openLog()
 	if err != nil {
 		return devAppRecord{}, err
@@ -136,7 +136,7 @@ func (f devAppFiles) start(project app.App, script string, env []string, settle 
 	if err := os.Remove(f.exit()); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return devAppRecord{}, fmt.Errorf("remove the old exit file: %w", err)
 	}
-	pid, err := project.Start(script, env, log, f.exit())
+	pid, err := project.Start(ctx, script, env, log, f.exit())
 	if err != nil {
 		return devAppRecord{}, err
 	}
@@ -145,21 +145,21 @@ func (f devAppFiles) start(project app.App, script string, env []string, settle 
 		Dir: project.Dir, StartedAt: time.Now().UTC(),
 	}
 	if err := f.write(rec); err != nil {
-		_ = app.StopGroup(pid, time.Second)
+		_ = app.StopGroup(ctx, pid, time.Second)
 		return devAppRecord{}, err
 	}
 	deadline := time.Now().Add(settle)
-	for app.GroupAlive(pid) && time.Now().Before(deadline) {
+	for app.GroupAlive(ctx, pid) && time.Now().Before(deadline) {
 		time.Sleep(appSettlePoll)
 	}
 	return rec, nil
 }
 
 // status reads how the app is doing now.
-func (f devAppFiles) status(rec devAppRecord) devAppStatus {
+func (f devAppFiles) status(ctx context.Context, rec devAppRecord) devAppStatus {
 	st := devAppStatus{
 		PID: rec.PID, Script: rec.Script, Command: rec.Command, Dir: rec.Dir, Log: f.log(), StartedAt: rec.StartedAt,
-		Running: app.GroupAlive(rec.PID),
+		Running: app.GroupAlive(ctx, rec.PID),
 	}
 	if !st.Running {
 		if raw, err := os.ReadFile(f.exit()); err == nil {
@@ -173,7 +173,7 @@ func (f devAppFiles) status(rec devAppRecord) devAppStatus {
 
 // stop ends the app of the stack, if one was started, and removes its files. It reports whether there
 // was an app to stop.
-func (f devAppFiles) stop(grace time.Duration) (bool, error) {
+func (f devAppFiles) stop(ctx context.Context, grace time.Duration) (bool, error) {
 	rec, err := f.read()
 	if err != nil {
 		return false, err
@@ -181,7 +181,7 @@ func (f devAppFiles) stop(grace time.Duration) (bool, error) {
 	if rec == nil {
 		return false, nil
 	}
-	if err := app.StopGroup(rec.PID, grace); err != nil {
+	if err := app.StopGroup(ctx, rec.PID, grace); err != nil {
 		return true, &api.Error{
 			Code: "dev_app_stop_failed", Message: "the app could not be stopped: " + err.Error(),
 			Hint: "stop process group " + strconv.Itoa(rec.PID) + " yourself, then run `strait dev stop` again",

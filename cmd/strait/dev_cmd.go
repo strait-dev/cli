@@ -245,7 +245,7 @@ func (s *appState) runDevDetached(ctx context.Context, opts localstack.Options, 
 
 	project.DropEnv = connectionEnv
 	files := devAppFiles{dir: stack.StateDir()}
-	rec, err := files.start(project, devScript, stack.AppEnv(), cmp.Or(s.dev.AppSettle, defaultAppSettle))
+	rec, err := files.start(ctx, project, devScript, stack.AppEnv(), cmp.Or(s.dev.AppSettle, defaultAppSettle))
 	if err != nil {
 		appErr := &api.Error{
 			Code:    "dev_app_failed",
@@ -254,7 +254,7 @@ func (s *appState) runDevDetached(ctx context.Context, opts localstack.Options, 
 		}
 		return errors.Join(appErr, s.abandon(ctx, stack))
 	}
-	status := files.status(rec)
+	status := files.status(ctx, rec)
 	data["app"], err = asMap(status)
 	if err != nil {
 		return err
@@ -324,7 +324,7 @@ with "strait dev logs --app"). Exits 5 with the code dev_not_running when there 
 				return err
 			}
 			if rec != nil {
-				if data["app"], err = asMap(files.status(*rec)); err != nil {
+				if data["app"], err = asMap(files.status(cmd.Context(), *rec)); err != nil {
 					return err
 				}
 			}
@@ -377,7 +377,7 @@ func (s *appState) devLogs(ctx context.Context, follow, appFlag, serverFlag bool
 	appW, serverW, flush := plan.writers(redacted)
 	defer flush()
 	readApp := func() error {
-		return copyLog(ctx, files.log(), appW, follow, func() bool { return app.GroupAlive(rec.PID) })
+		return copyLog(ctx, files.log(), appW, follow, func() bool { return app.GroupAlive(ctx, rec.PID) })
 	}
 	readServer := func() error { return stack.Logs(ctx, serverW, follow) }
 
@@ -455,7 +455,7 @@ the volume, the stored key and the state files. Exits 5 with the code dev_not_ru
 				return err
 			}
 			// The app first: it talks to the server, which must outlive it.
-			appStopped, err := devAppFiles{dir: dir}.stop(cmp.Or(state.dev.AppGrace, app.DefaultStopGrace))
+			appStopped, err := devAppFiles{dir: dir}.stop(cmd.Context(), cmp.Or(state.dev.AppGrace, app.DefaultStopGrace))
 			if err != nil {
 				return err
 			}

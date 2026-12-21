@@ -82,7 +82,7 @@ func TestDevDetachStartsTheAppAndStopEndsItFirst(t *testing.T) { //nolint:parall
 	if !isTrue(a["running"]) || pid <= 1 || a["script"] != "dev" {
 		t.Fatalf("app = %v", a)
 	}
-	t.Cleanup(func() { _ = app.StopGroup(pid, time.Second) })
+	t.Cleanup(func() { _ = app.StopGroup(context.Background(), pid, time.Second) })
 	if next, _ := status["next"].(string); !strings.Contains(next, "strait trigger") || !strings.Contains(next, "strait dev logs --app") {
 		t.Errorf("next = %q", next)
 	}
@@ -160,7 +160,7 @@ func TestDevDetachStartsTheAppAndStopEndsItFirst(t *testing.T) { //nolint:parall
 	// Stop: the app is gone before the first docker stop.
 	appAliveAtDockerStop := true
 	rig.docker.mu.Lock()
-	rig.docker.onStop = func() { appAliveAtDockerStop = app.GroupAlive(pid) }
+	rig.docker.onStop = func() { appAliveAtDockerStop = app.GroupAlive(t.Context(), pid) }
 	rig.docker.mu.Unlock()
 	stop := rig.run(t.Context(), t, nil, "dev", "stop")
 	if stop.code != 0 {
@@ -172,7 +172,7 @@ func TestDevDetachStartsTheAppAndStopEndsItFirst(t *testing.T) { //nolint:parall
 	if appAliveAtDockerStop {
 		t.Error("the stack was stopped while the app still ran")
 	}
-	if app.GroupAlive(pid) {
+	if app.GroupAlive(t.Context(), pid) {
 		t.Error("the app survives dev stop")
 	}
 	for _, name := range []string{"dev.json", "dev-app.json", "dev-app.log", "dev-app.exit"} {
