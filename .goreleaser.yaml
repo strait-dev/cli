@@ -62,12 +62,12 @@ homebrew_casks:
       name: strait-bot
       email: bot@strait.dev
     homepage: https://github.com/strait-dev/cli
-    description: "Strait CLI -- manage jobs, runs, and workflows"
+    description: "Strait CLI: run, inspect and operate Strait v2 from a terminal or a coding agent"
     # The released binaries are unsigned; remove the macOS quarantine flag so
     # the cask does not trip Gatekeeper's "damaged and cannot be opened" error.
     hooks:
       post:
-        install: |
-          if OS.mac?
-            system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/strait"]
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/strait"]
           end
