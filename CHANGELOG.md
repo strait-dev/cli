@@ -18,6 +18,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - The Homebrew cask removes the macOS quarantine flag with install steps instead of a Ruby hook, which goreleaser deprecated; its description is updated for v2.
 - `make release-smoke VERSION=x.y.z` checks a published release: every checksum, and each binary this machine can run.
+- `strait dev` seeds the local stack with the server's `strait seed-dev` command, and falls back to the internal routes only for an older server image without it.
+- The embedded OpenAPI file follows the server at strait v2 commit 81a7f7b31: `strait api list` and `api call` know `sync-endpoint`, and `strait sync` is checked against its schema.
 
 ## [0.2.1] - 2026-12-21
 
