@@ -18,9 +18,11 @@ import (
 	"github.com/strait-dev/cli/internal/styles"
 )
 
-var version = "0.2.0-dev"
-var commit = "none"
-var date = "unknown"
+var (
+	version = "0.2.0-dev"
+	commit  = "none"
+	date    = "unknown"
+)
 
 func main() {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/strait-dev/cli/internal/credentials"
 	"io"
 	"net"
 	"net/http"
@@ -20,6 +19,7 @@ import (
 	"time"
 
 	"github.com/strait-dev/cli/internal/app"
+	"github.com/strait-dev/cli/internal/credentials"
 	"github.com/strait-dev/cli/internal/localstack"
 )
 

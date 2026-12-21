@@ -6,13 +6,13 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/spf13/cobra"
+
 	"github.com/strait-dev/cli/internal/api"
 	cliconfig "github.com/strait-dev/cli/internal/config"
 	"github.com/strait-dev/cli/internal/credentials"
 	"github.com/strait-dev/cli/internal/output"
 	"github.com/strait-dev/cli/internal/styles"
-
-	"github.com/spf13/cobra"
 )
 
 func newContextCommand(state *appState) *cobra.Command {

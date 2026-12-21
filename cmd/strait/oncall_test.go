@@ -518,8 +518,12 @@ func TestApprovals(t *testing.T) {
 func TestOnCallCommandsNeedAKey(t *testing.T) {
 	t.Parallel()
 	for _, args := range [][]string{
-		{"runs", "list"}, {"runs", "get", "run_1"}, {"trigger", "x"}, {"events", "send", "--source", "s"},
-		{"dead-letters", "list"}, {"approvals", "list"},
+		{"runs", "list"},
+		{"runs", "get", "run_1"},
+		{"trigger", "x"},
+		{"events", "send", "--source", "s"},
+		{"dead-letters", "list"},
+		{"approvals", "list"},
 	} {
 		r := runCLIEnv(t, map[string]string{"STRAIT_SERVER": "http://127.0.0.1:1"}, args...)
 		if r.code != ExitAuthError {

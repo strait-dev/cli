@@ -6,11 +6,11 @@ import (
 	"os/exec"
 	"strings"
 
+	"github.com/spf13/cobra"
+
 	"github.com/strait-dev/cli/internal/api"
 	cliconfig "github.com/strait-dev/cli/internal/config"
 	"github.com/strait-dev/cli/internal/styles"
-
-	"github.com/spf13/cobra"
 )
 
 func newConfigCommand(state *appState) *cobra.Command {
