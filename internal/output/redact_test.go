@@ -30,8 +30,13 @@ func secretData() map[string]any {
 func TestOutputHasNoSecret(t *testing.T) {
 	t.Parallel()
 	formats := []output.Options{
-		{Format: "json"}, {Format: "yaml"}, {Format: "table"}, {Format: "wide"}, {Format: "csv"},
-		{Format: "jsonl"}, {Format: "compact"},
+		{Format: "json"},
+		{Format: "yaml"},
+		{Format: "table"},
+		{Format: "wide"},
+		{Format: "csv"},
+		{Format: "jsonl"},
+		{Format: "compact"},
 		{Format: "go-template", Template: "{{.api_key}} {{.nested}} {{.note}} {{.jwt}}"},
 		{Format: "jsonpath", JSONPath: "$.api_key"},
 	}

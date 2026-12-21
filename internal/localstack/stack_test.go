@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -62,7 +63,7 @@ func (f *fakeRunner) subcommands() []string {
 	return out
 }
 
-func (f *fakeRunner) find(sub string, contains string) (localstack.Command, bool) {
+func (f *fakeRunner) find(sub, contains string) (localstack.Command, bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for _, c := range f.calls {
@@ -96,7 +97,8 @@ func (f *fakeSeeder) Seed(_ context.Context, t localstack.SeedTarget) (localstac
 
 func freePort(t *testing.T) int {
 	t.Helper()
-	l, err := net.Listen("tcp", "127.0.0.1:0")
+	var lc net.ListenConfig
+	l, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -244,13 +246,15 @@ func TestSecretIsMaskedEverywhere(t *testing.T) {
 	var buf bytes.Buffer
 	logger := slog.New(slog.NewJSONHandler(&buf, nil))
 	logger.Info("x", "key", s)
-	js, err := json.Marshal(struct{ K localstack.Secret }{s})
+	js, err := json.Marshal(struct {
+		K localstack.Secret `json:"k"`
+	}{s})
 	if err != nil {
 		t.Fatal(err)
 	}
 	stack := &localstack.Stack{Key: s, SigningSecret: s}
 	outputs := []string{
-		fmt.Sprint(s), fmt.Sprintf("%v %+v %#v %s %q %x %d", s, s, s, s, s, s, s),
+		s.String(), fmt.Sprintf("%v %+v %#v %s %q %x %d", s, s, s, s, s, s, s),
 		fmt.Sprintf("%+v %#v %v", stack, stack, *stack),
 		string(js), buf.String(),
 	}
@@ -310,7 +314,7 @@ func (m *memStore) Save(name string, key, sig localstack.Secret) error {
 	return nil
 }
 
-func (m *memStore) Load(name string) (localstack.Secret, localstack.Secret, error) {
+func (m *memStore) Load(name string) (key, signingSecret localstack.Secret, err error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	v, ok := m.items[name]
@@ -458,12 +462,13 @@ func TestDockerNotRunning(t *testing.T) {
 
 func TestPortInUseIsRefusedBeforeDockerRuns(t *testing.T) {
 	t.Parallel()
-	l, err := net.Listen("tcp", "127.0.0.1:0")
+	var lc net.ListenConfig
+	l, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = l.Close() }()
-	port := l.Addr().(*net.TCPAddr).Port //nolint:forcetypeassert // a TCP listener
+	port := l.Addr().(*net.TCPAddr).Port
 	r := &fakeRunner{}
 	opts := baseOptions(t, r)
 	opts.APIPort = port
@@ -471,7 +476,7 @@ func TestPortInUseIsRefusedBeforeDockerRuns(t *testing.T) {
 	if localstack.CodeOf(err) != localstack.CodePortInUse {
 		t.Fatalf("code = %q, want %q (err %v)", localstack.CodeOf(err), localstack.CodePortInUse, err)
 	}
-	if !strings.Contains(err.Error(), fmt.Sprint(port)) {
+	if !strings.Contains(err.Error(), strconv.Itoa(port)) {
 		t.Errorf("the error must name port %d: %v", port, err)
 	}
 	for _, c := range r.calls {
@@ -669,7 +674,8 @@ func TestEachStartMakesNewSecrets(t *testing.T) {
 		c, _ := r.find("run", "--name t1-server")
 		return strings.Join(c.Env, "|")
 	}
-	if collect() == collect() {
+	first, second := collect(), collect()
+	if first == second {
 		t.Error("two stacks must not share secrets")
 	}
 }

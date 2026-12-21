@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 
 	"github.com/strait-dev/cli/internal/credentials"
 )
@@ -38,7 +37,7 @@ func NewCredentialSecrets(opts credentials.Options) SecretStore {
 		if getenv != nil {
 			return getenv(name)
 		}
-		return os.Getenv(name)
+		return osGetenv(name)
 	}
 	return &credentialSecrets{store: credentials.New(opts)}
 }

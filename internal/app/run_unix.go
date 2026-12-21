@@ -3,6 +3,7 @@
 package app
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"syscall"
@@ -38,7 +39,7 @@ func groupAlive(cmd *exec.Cmd) bool {
 		return false
 	}
 	err := syscall.Kill(-cmd.Process.Pid, 0)
-	return err == nil || err == syscall.EPERM //nolint:errorlint // a bare errno from the syscall
+	return err == nil || errors.Is(err, syscall.EPERM)
 }
 
 func exitCode(ee *exec.ExitError) int {

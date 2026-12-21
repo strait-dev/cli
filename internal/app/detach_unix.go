@@ -3,10 +3,12 @@
 package app
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -15,6 +17,13 @@ import (
 // wrapperScript runs the command in "$@" and writes its exit code to the file named by $1 when it ends on
 // its own, so a later process can read how the script ended. A script stopped by StopGroup leaves no file.
 const wrapperScript = `f=$1; shift; "$@"; code=$?; printf '%s' "$code" > "$f"; exit "$code"`
+
+// wrapperName is the $0 of the wrapper shell. It shows in the argument list of the group leader, which is how
+// ownGroup tells a group this package started from a process that later got the same number.
+const wrapperName = "strait-app"
+
+// psTimeout bounds the call of ps that reads the arguments of a process where /proc has none.
+const psTimeout = 2 * time.Second
 
 // stopPollInterval paces the wait of StopGroup.
 const stopPollInterval = 50 * time.Millisecond
@@ -33,8 +42,9 @@ func (a App) Start(script string, env []string, logFile *os.File, exitFile strin
 	if !a.HasScript(script) {
 		return 0, fmt.Errorf("%w: %q (scripts: %s)", ErrScriptNotFound, script, strings.Join(a.ScriptNames(), ", "))
 	}
-	args := append([]string{"-c", wrapperScript, "strait-app", exitFile, string(a.PackageManager)}, a.runArgs(script)...)
-	cmd := exec.Command("sh", args...) //nolint:gosec // a fixed script; the package manager is one of four known names
+	args := append([]string{"-c", wrapperScript, wrapperName, exitFile, string(a.PackageManager)}, a.runArgs(script)...)
+	// The script must outlive this process and the caller's context, so the command has no context of its own.
+	cmd := exec.CommandContext(context.Background(), "sh", args...)
 	cmd.Dir = a.Dir
 	cmd.Env = append(a.inheritedEnv(), env...)
 	cmd.Stdout, cmd.Stderr = logFile, logFile
@@ -43,23 +53,81 @@ func (a App) Start(script string, env []string, logFile *os.File, exitFile strin
 	if err := cmd.Start(); err != nil {
 		return 0, fmt.Errorf("start %s run %s in the background: %w", a.PackageManager, script, err)
 	}
-	// Reap the process if this one outlives it; when this process exits first, init does.
+	// Reap the process if this one outlives it; when this process exits first, init does. The goroutine
+	// ends with the process: nothing else holds it.
 	go func() { _ = cmd.Wait() }()
 	return cmd.Process.Pid, nil
 }
 
-// GroupAlive reports whether any process of the process group pid still exists.
+// GroupAlive reports whether the process group pid, as Start created it, still has a process. A group
+// that exists under that number but was not started by Start, such as one that got the number after a
+// reboot, is not ours and reports false.
 func GroupAlive(pid int) bool {
 	if pid <= 1 {
 		return false
 	}
 	err := syscall.Kill(-pid, 0)
-	return err == nil || errors.Is(err, syscall.EPERM)
+	if err != nil && !errors.Is(err, syscall.EPERM) {
+		return false
+	}
+	return ownGroup(pid)
+}
+
+// ownGroup reports whether the group led by pid is one Start started. The kernel never gives a number
+// to a new process while a group of that number still has members, so when the leader is gone the
+// members left are ours. When the leader is there, its arguments must show the wrapper of Start: a
+// recorded pid that a reboot gave to another program fails this check, so StopGroup never signals it.
+// When the arguments cannot be read the group is not treated as ours: it is safer to leave a process
+// running than to signal one that is not ours.
+func ownGroup(pid int) bool {
+	if err := syscall.Kill(pid, 0); errors.Is(err, syscall.ESRCH) {
+		return true
+	}
+	info, ok := readProcess(pid)
+	if !ok {
+		// The leader may have ended between the two checks: its members are then ours.
+		return errors.Is(syscall.Kill(pid, 0), syscall.ESRCH)
+	}
+	return info.ending || strings.Contains(info.args, wrapperName)
+}
+
+// processInfo is what ownGroup needs to know about the leader of a group.
+type processInfo struct {
+	args string
+	// ending is true for a process that has ended and is not reaped yet, or is on its way out: it has
+	// no argument list left, so it cannot be told from ours, but a leader that is going away is the
+	// one Start started, and the members that remain are ours.
+	ending bool
+}
+
+// readProcess reads the state and argument list of a process: from /proc where it exists, else from ps,
+// which macOS has and /proc it lacks.
+func readProcess(pid int) (processInfo, bool) {
+	id := strconv.Itoa(pid)
+	if stat, err := os.ReadFile("/proc/" + id + "/stat"); err == nil {
+		// The state is the first field after the command name, which is in parentheses and may hold spaces.
+		i := strings.LastIndex(string(stat), ") ")
+		cmdline, cmdErr := os.ReadFile("/proc/" + id + "/cmdline")
+		if i < 0 || cmdErr != nil {
+			return processInfo{}, false
+		}
+		return processInfo{args: strings.ReplaceAll(string(cmdline), "\x00", " "), ending: len(cmdline) == 0 || strings.HasPrefix(string(stat)[i+2:], "Z")}, true
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), psTimeout)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "ps", "-o", "stat=,command=", "-p", id).Output()
+	if err != nil {
+		return processInfo{}, false
+	}
+	state, args, _ := strings.Cut(strings.TrimSpace(string(out)), " ")
+	args = strings.TrimSpace(args)
+	// ps shows the name in parentheses for a process that has no argument list left.
+	return processInfo{args: args, ending: args == "" || strings.HasPrefix(state, "Z") || strings.HasPrefix(args, "(")}, true
 }
 
 // StopGroup ends the process group pid: SIGTERM, then SIGKILL when it is still there after grace. It
-// returns nil when the group is gone, including when it was gone before the call. The pid must be one
-// Start returned: a group id that is not ours is refused only for 1 and below.
+// returns nil when the group is gone, including when it was gone before the call, and when the number
+// belongs to a group Start did not start. The pid must be one Start returned; 1 and below are refused.
 func StopGroup(pid int, grace time.Duration) error {
 	if pid <= 1 {
 		return fmt.Errorf("refusing to stop process group %d", pid)
