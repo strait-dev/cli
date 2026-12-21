@@ -14,7 +14,7 @@ If instructions conflict, use this priority order:
 ## 1) What this project is
 
 - **Project**: Strait CLI
-- **Language**: Go 1.26.3
+- **Language**: Go 1.27.5
 - **Module**: `github.com/strait-dev/cli`
 - **Purpose**: Standalone command-line interface for the Strait orchestration platform. Strait is **orchestration-only** — customer code runs on customer infrastructure (Vercel, Cloudflare Workers, AWS Lambda, Netlify, Express, Kubernetes, Go) and Strait orchestrates execution via signed HTTPS push (`strait.serve`) or a long-lived gRPC worker stream (`strait.worker`).
   - Canonical surface: jobs, runs, workflows, workflow-runs, triggers, webhooks, event-sources, log-drains, secrets, team, projects, env, analytics, usage, auth, debug, extension, init, migrate, deploy push, endpoint, worker, dev
