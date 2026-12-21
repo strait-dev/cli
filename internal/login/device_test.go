@@ -268,8 +268,10 @@ func TestHTTPAdapter(t *testing.T) {
 		code string
 		want error
 	}{
-		{"pending", login.ErrPending}, {"expired", login.ErrExpired},
-		{"claimed", login.ErrClaimed}, {"limited", login.ErrSlowDown},
+		{"pending", login.ErrPending},
+		{"expired", login.ErrExpired},
+		{"claimed", login.ErrClaimed},
+		{"limited", login.ErrSlowDown},
 	} {
 		if _, err := api.Poll(ctx, tt.code); !errors.Is(err, tt.want) {
 			t.Errorf("poll %s: err = %v, want %v", tt.code, err, tt.want)

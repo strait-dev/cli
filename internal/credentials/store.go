@@ -55,7 +55,7 @@ type Store struct {
 func New(opts Options) *Store {
 	s := &Store{getenv: opts.Getenv, keyring: opts.Keyring, warn: opts.Warn}
 	if s.getenv == nil {
-		s.getenv = os.Getenv
+		s.getenv = os.Getenv //nolint:forbidigo // the one place the real environment is read; tests inject Options.Getenv
 	}
 	if s.keyring == nil {
 		s.keyring = OSKeyring{}
@@ -72,7 +72,7 @@ func New(opts Options) *Store {
 }
 
 func defaultConfigDir(getenv func(string) string) string {
-	if runtime.GOOS == "windows" {
+	if runtime.GOOS == goosWindows {
 		if dir, err := os.UserConfigDir(); err == nil {
 			return dir
 		}

@@ -1,3 +1,5 @@
+// Package config reads and writes the YAML config file of the CLI, and merges its settings with the
+// environment and the flags of one run into a Resolved.
 package config
 
 import (
@@ -14,8 +16,15 @@ const (
 	localConfigName = ".strait.yaml"
 	serviceDirName  = "strait"
 	configFileName  = "config.yaml"
+
+	defaultServer  = "http://localhost:8080"
+	defaultTimeout = "30s"
+
+	dirMode  = 0o700
+	fileMode = 0o600
 )
 
+// Context is a named server, project and organization a user switches between.
 type Context struct {
 	Server  string `yaml:"server,omitempty"`
 	Project string `yaml:"project,omitempty"`
@@ -23,6 +32,7 @@ type Context struct {
 	Format  string `yaml:"format,omitempty"`
 }
 
+// File is the content of a config file, `.strait.yaml` or the one under the home directory.
 type File struct {
 	ServerURL      string              `yaml:"server,omitempty"`
 	Token          string              `yaml:"api_key,omitempty"`
@@ -35,6 +45,7 @@ type File struct {
 	Contexts       map[string]Context  `yaml:"contexts,omitempty"`
 }
 
+// LoadResult is a config file as Load found it.
 type LoadResult struct {
 	Path    string
 	Exists  bool
@@ -42,6 +53,7 @@ type LoadResult struct {
 	Data    *File
 }
 
+// ResolveInput is every source of a setting that Resolve merges: flags, the environment and the config file.
 type ResolveInput struct {
 	Flags           map[string]string
 	BoolFlags       map[string]bool
@@ -52,6 +64,7 @@ type ResolveInput struct {
 	ContextOverride string
 }
 
+// Resolved is the settings of one run, after the flags, the environment and the config file are merged.
 type Resolved struct {
 	ServerURL   string
 	Credential  string
@@ -66,79 +79,109 @@ type Resolved struct {
 	ConfigPath  string
 }
 
+// Load reads the config file: pathOverride when it is set, else `.strait.yaml`
+// of the working directory, else the one under the home directory. A file that
+// does not exist is no error: the result is a default config with Exists false.
 func Load(pathOverride string) (*LoadResult, error) {
-	paths, err := candidatePaths(pathOverride)
+	cwd := ""
+	if pathOverride == "" {
+		var err error
+		cwd, err = os.Getwd()
+		if err != nil {
+			return nil, fmt.Errorf("get working directory: %w", err)
+		}
+	}
+	return load(pathOverride, cwd)
+}
+
+// load is Load with the working directory given, so a test needs not change it.
+func load(pathOverride, cwd string) (*LoadResult, error) {
+	paths, err := candidatePaths(pathOverride, cwd)
 	if err != nil {
 		return nil, err
 	}
 
-	var localPath string
+	localPath := ""
 	if pathOverride == "" {
-		cwd, cwdErr := os.Getwd()
-		if cwdErr == nil {
-			localPath = filepath.Join(cwd, localConfigName)
-		}
+		localPath = filepath.Join(cwd, localConfigName)
 	}
 
 	for _, p := range paths {
-		st, statErr := os.Stat(p)
-		if statErr != nil {
-			if errors.Is(statErr, os.ErrNotExist) {
-				continue
-			}
-			return nil, fmt.Errorf("stat config %q: %w", p, statErr)
+		cfg, found, err := readFile(p)
+		if err != nil {
+			return nil, err
 		}
-		if st.IsDir() {
-			return nil, fmt.Errorf("config path %q is a directory", p)
+		if !found {
+			continue
 		}
-
-		content, readErr := os.ReadFile(p) //nolint:gosec // config path is explicit override or trusted discovery path
-		if readErr != nil {
-			return nil, fmt.Errorf("read config %q: %w", p, readErr)
-		}
-
-		cfg := &File{}
-		if len(content) > 0 {
-			if unmarshalErr := yaml.Unmarshal(content, cfg); unmarshalErr != nil {
-				return nil, fmt.Errorf("parse config %q: %w", p, unmarshalErr)
-			}
-		}
-		normalize(cfg)
-
-		isLocal := false
-		if localPath != "" {
-			resolvedP, errP := filepath.EvalSymlinks(p)
-			resolvedLocal, errL := filepath.EvalSymlinks(localPath)
-			if errP == nil && errL == nil && resolvedP == resolvedLocal {
-				isLocal = true
-			}
-		}
-
-		return &LoadResult{Path: p, Exists: true, IsLocal: isLocal, Data: cfg}, nil
+		return &LoadResult{Path: p, Exists: true, IsLocal: samePath(p, localPath), Data: cfg}, nil
 	}
 
 	defaultPath := paths[len(paths)-1]
 	return &LoadResult{Path: defaultPath, Exists: false, Data: newDefault()}, nil
 }
 
+// readFile parses the config file at p. It reports found false when p does not exist.
+func readFile(p string) (cfg *File, found bool, err error) {
+	st, err := os.Stat(p)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, false, nil
+		}
+		return nil, false, fmt.Errorf("stat config %q: %w", p, err)
+	}
+	if st.IsDir() {
+		return nil, false, fmt.Errorf("config path %q is a directory", p)
+	}
+
+	content, err := os.ReadFile(p)
+	if err != nil {
+		return nil, false, fmt.Errorf("read config %q: %w", p, err)
+	}
+
+	cfg = &File{}
+	if len(content) > 0 {
+		if err := yaml.Unmarshal(content, cfg); err != nil {
+			return nil, false, fmt.Errorf("parse config %q: %w", p, err)
+		}
+	}
+	normalize(cfg)
+	return cfg, true, nil
+}
+
+// samePath reports whether a and b are the same file once symbolic links are followed.
+// An empty b is no path.
+func samePath(a, b string) bool {
+	if b == "" {
+		return false
+	}
+	resolvedA, errA := filepath.EvalSymlinks(a)
+	resolvedB, errB := filepath.EvalSymlinks(b)
+	return errA == nil && errB == nil && resolvedA == resolvedB
+}
+
+// Save writes cfg to path, creating its directory, readable by the user only.
 func Save(path string, cfg *File) error {
 	normalize(cfg)
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), dirMode); err != nil {
 		return fmt.Errorf("create config directory: %w", err)
 	}
 
-	encoded, err := yaml.Marshal(cfg)
+	encoded, err := yaml.Marshal(cfg) //nolint:gosec // G117: File round-trips an api_key a user set by hand; the file is written 0600
 	if err != nil {
 		return fmt.Errorf("encode config: %w", err)
 	}
 
-	if writeErr := os.WriteFile(path, encoded, 0o600); writeErr != nil {
+	if writeErr := os.WriteFile(path, encoded, fileMode); writeErr != nil {
 		return fmt.Errorf("write config file: %w", writeErr)
 	}
 
 	return nil
 }
 
+// Resolve merges the settings of one run. A later source wins over an earlier
+// one: the environment, then the config file, then the active context, then the
+// flags the user set.
 func Resolve(input ResolveInput) Resolved {
 	cfg := input.Config
 	if cfg == nil {
@@ -167,52 +210,52 @@ func Resolve(input ResolveInput) Resolved {
 		Timeout:     strings.TrimSpace(input.DurationFlags["timeout"]),
 	}
 
-	if cfg.ServerURL != "" {
-		resolved.ServerURL = cfg.ServerURL
-	}
-	if cfg.Token != "" {
-		resolved.Credential = cfg.Token
-	}
-	if cfg.DefaultProject != "" {
-		resolved.ProjectID = cfg.DefaultProject
-	}
-	if cfg.DefaultOrg != "" {
-		resolved.OrgID = cfg.DefaultOrg
-	}
-	if cfg.OutputFormat != "" {
-		resolved.Format = cfg.OutputFormat
-	}
-
+	applyFile(&resolved, cfg)
 	if ctx, ok := cfg.Contexts[active]; ok {
-		if ctx.Server != "" {
-			resolved.ServerURL = ctx.Server
-		}
-		if ctx.Project != "" {
-			resolved.ProjectID = ctx.Project
-		}
-		if ctx.Org != "" {
-			resolved.OrgID = ctx.Org
-		}
-		if ctx.Format != "" {
-			resolved.Format = ctx.Format
-		}
+		applyContext(&resolved, ctx)
+	}
+	applyFlags(&resolved, input)
+
+	if resolved.ServerURL == "" {
+		resolved.ServerURL = defaultServer
+	}
+	// An empty format stays empty: the output is a table on a terminal and JSON anywhere else.
+	if resolved.Timeout == "" {
+		resolved.Timeout = defaultTimeout
 	}
 
-	if input.Changed["server"] {
-		resolved.ServerURL = strings.TrimSpace(input.Flags["server"])
+	return resolved
+}
+
+// applyFile lets the settings of the config file override the environment.
+func applyFile(resolved *Resolved, cfg *File) {
+	setIf(&resolved.ServerURL, cfg.ServerURL)
+	setIf(&resolved.Credential, cfg.Token)
+	setIf(&resolved.ProjectID, cfg.DefaultProject)
+	setIf(&resolved.OrgID, cfg.DefaultOrg)
+	setIf(&resolved.Format, cfg.OutputFormat)
+}
+
+// applyContext lets the active context override the config file.
+func applyContext(resolved *Resolved, ctx Context) {
+	setIf(&resolved.ServerURL, ctx.Server)
+	setIf(&resolved.ProjectID, ctx.Project)
+	setIf(&resolved.OrgID, ctx.Org)
+	setIf(&resolved.Format, ctx.Format)
+}
+
+// applyFlags lets every flag the user set override the rest.
+func applyFlags(resolved *Resolved, input ResolveInput) {
+	setFlag := func(dst *string, name string) {
+		if input.Changed[name] {
+			*dst = strings.TrimSpace(input.Flags[name])
+		}
 	}
-	if input.Changed["api-key"] {
-		resolved.Credential = strings.TrimSpace(input.Flags["api-key"])
-	}
-	if input.Changed["project"] {
-		resolved.ProjectID = strings.TrimSpace(input.Flags["project"])
-	}
-	if input.Changed["format"] {
-		resolved.Format = strings.TrimSpace(input.Flags["format"])
-	}
-	if input.Changed["context"] {
-		resolved.ContextName = strings.TrimSpace(input.Flags["context"])
-	}
+	setFlag(&resolved.ServerURL, "server")
+	setFlag(&resolved.Credential, "api-key")
+	setFlag(&resolved.ProjectID, "project")
+	setFlag(&resolved.Format, "format")
+	setFlag(&resolved.ContextName, "context")
 	if input.Changed["no-color"] {
 		resolved.NoColor = input.BoolFlags["no-color"]
 	}
@@ -225,26 +268,18 @@ func Resolve(input ResolveInput) Resolved {
 	if input.Changed["timeout"] {
 		resolved.Timeout = input.DurationFlags["timeout"]
 	}
-
-	if resolved.ServerURL == "" {
-		resolved.ServerURL = "http://localhost:8080"
-	}
-	// An empty format stays empty: the output is a table on a terminal and JSON anywhere else.
-	if resolved.Timeout == "" {
-		resolved.Timeout = "30s"
-	}
-
-	return resolved
 }
 
-func candidatePaths(pathOverride string) ([]string, error) {
+// setIf sets *dst to value when value is not empty.
+func setIf(dst *string, value string) {
+	if value != "" {
+		*dst = value
+	}
+}
+
+func candidatePaths(pathOverride, cwd string) ([]string, error) {
 	if pathOverride != "" {
 		return []string{pathOverride}, nil
-	}
-
-	cwd, err := os.Getwd()
-	if err != nil {
-		return nil, fmt.Errorf("get working directory: %w", err)
 	}
 
 	home, err := os.UserHomeDir()

@@ -103,22 +103,8 @@ func Run(ctx context.Context, api DeviceAPI, opts Options) (Result, error) {
 			cause:    err,
 		}
 	}
-	interval, expiresIn := dc.Interval, dc.ExpiresIn
-	if interval <= 0 {
-		interval = defaultInterval
-	}
-	if expiresIn <= 0 {
-		expiresIn = defaultExpires
-	}
-	deadline := opts.Now().Add(expiresIn)
-
-	verifyURL := verificationURL(opts.DashboardURL, dc.VerificationURL)
-	_, _ = fmt.Fprintf(opts.Out, "Open %s and enter the code %s\n", verifyURL, dc.UserCode)
-	if opts.OpenBrowser != nil {
-		if err := opts.OpenBrowser(ctx, verifyURL); err != nil {
-			_, _ = fmt.Fprintln(opts.Out, "Could not open a browser; open the URL yourself.")
-		}
-	}
+	interval, deadline := schedule(dc, opts.Now())
+	announce(ctx, opts, dc)
 
 	for {
 		if err := opts.Sleep(ctx, interval); err != nil {
@@ -130,29 +116,60 @@ func Run(ctx context.Context, api DeviceAPI, opts Options) (Result, error) {
 		tok, err := api.Poll(ctx, dc.DeviceCode)
 		switch {
 		case err == nil:
-			return Result{Key: tok.Key, ProjectID: tok.ProjectID, Scopes: tok.Scopes, ExpiresAt: tok.ExpiresAt}, nil
+			return Result(tok), nil
 		case errors.Is(err, ErrPending):
 		case errors.Is(err, ErrSlowDown):
 			interval += slowDownStep
-		case errors.Is(err, ErrExpired):
-			return Result{}, expiredError()
-		case errors.Is(err, ErrClaimed):
-			return Result{}, &Error{
-				code:     CodeClaimed,
-				message:  "this login code was already used",
-				hint:     hintLoginAgain,
-				exitCode: ExitCodeAuth,
-				cause:    err,
-			}
 		default:
-			return Result{}, &Error{
-				code:     CodeFailed,
-				message:  "login failed while waiting for approval",
-				hint:     hintLoginAgain,
-				exitCode: ExitCodeFailure,
-				cause:    err,
-			}
+			return Result{}, pollError(err)
 		}
+	}
+}
+
+// schedule returns the wait between polls and the moment the code expires,
+// with the defaults for what the server left out.
+func schedule(dc DeviceCode, now time.Time) (interval time.Duration, deadline time.Time) {
+	interval, expiresIn := dc.Interval, dc.ExpiresIn
+	if interval <= 0 {
+		interval = defaultInterval
+	}
+	if expiresIn <= 0 {
+		expiresIn = defaultExpires
+	}
+	return interval, now.Add(expiresIn)
+}
+
+// announce tells the person where to enter the code, and opens the browser when it can.
+func announce(ctx context.Context, opts Options, dc DeviceCode) {
+	verifyURL := verificationURL(opts.DashboardURL, dc.VerificationURL)
+	_, _ = fmt.Fprintf(opts.Out, "Open %s and enter the code %s\n", verifyURL, dc.UserCode)
+	if opts.OpenBrowser != nil {
+		if err := opts.OpenBrowser(ctx, verifyURL); err != nil {
+			_, _ = fmt.Fprintln(opts.Out, "Could not open a browser; open the URL yourself.")
+		}
+	}
+}
+
+// pollError turns an error that ends the wait into the Error the command prints.
+func pollError(err error) *Error {
+	switch {
+	case errors.Is(err, ErrExpired):
+		return expiredError()
+	case errors.Is(err, ErrClaimed):
+		return &Error{
+			code:     CodeClaimed,
+			message:  "this login code was already used",
+			hint:     hintLoginAgain,
+			exitCode: ExitCodeAuth,
+			cause:    err,
+		}
+	}
+	return &Error{
+		code:     CodeFailed,
+		message:  "login failed while waiting for approval",
+		hint:     hintLoginAgain,
+		exitCode: ExitCodeFailure,
+		cause:    err,
 	}
 }
 
