@@ -1,85 +1,53 @@
 ---
-title: "CI/CD Integration"
-description: "Add Strait orchestration sync to your CI pipeline"
+title: "CI and deploys"
+description: "What the CLI does after your host deploys: sync and apply"
 ---
 
-## Generate your pipeline config
+Strait never deploys your code. Your host (Vercel, Cloudflare, Netlify, AWS Lambda, a Node server) ships it. Then CI tells Strait which code is live.
 
-Let the CLI detect your CI provider and write the workflow file for you:
+```text
+host deploys code  ->  strait sync --url <serve URL> --env production  ->  strait apply --yes
+```
+
+## Sync
 
 ```bash
-strait ci setup
-strait ci setup --provider github --env production --dry-run
+strait sync --url https://app.example.com/api/strait --env production --wait-ready 2m
 ```
 
-Supported providers: `github`, `gitlab`, `generic`.
+Strait makes a signed call to the URL and registers the code version, the per-build URL and the workflows and jobs the endpoint answers with.
 
-## Validate CI readiness
+- The same code gives `"changed": false` and exit 0, so run it on every deploy.
+- A retry after a network error registers nothing twice.
+- Workflows the endpoint no longer has are listed in `missing_workflows` and stay on the server. Sync removes nothing.
+- `--wait-ready` polls the URL until it answers (any status below 500), for a host that is still switching to the new build.
 
-Make sure your environment has everything it needs:
+<Note>
+The server route is still a proposal (`POST /v2/endpoints/sync`). Until it ships, sync fails with the error code `sync_not_supported` and exit 8.
+</Note>
+
+## Apply the configuration bundle
 
 ```bash
-strait ci check
+strait diff
+strait apply --env production --yes
 ```
 
-## Authenticate in CI
+The bundle (schedules, environments, subscriptions) is read from `strait.bundle.yaml`, then `.yml`, then `.json` in the current folder, or from the file you pass. `apply` applies exactly the diff it printed: the server refuses with 409 if the project or the bundle changed in between. Nothing is deleted. Without a terminal `apply` needs `--yes` and exits 3 without it.
 
-No browser, no problem. Pipe your API key through stdin:
+## GitHub Actions example
 
-<CodeGroup>
-```yaml GitHub Actions
-- name: Authenticate
-  run: echo ${{ secrets.STRAIT_API_KEY }} | strait auth login --with-token
-```
-
-```yaml GitLab CI
-script:
-  - echo $STRAIT_API_KEY | strait auth login --with-token
-```
-</CodeGroup>
-
-## Sync in CI mode
-
-The `--ci` flag disables color and interactive prompts — safe for headless environments:
-
-```bash
-strait sync --file strait.json --ci
-```
-
-## Required environment variables
-
-| Variable | What it does |
-|---|---|
-| `STRAIT_API_KEY` | Authenticates the CLI |
-| `STRAIT_SERVER` | Points to your API server |
-| `STRAIT_PROJECT` | Sets the default project |
-
-<Tip>
-  Create a dedicated API key with minimal scopes for CI usage — not your personal credentials. See [API Scopes](/cli-reference/scopes) for the right combination.
-</Tip>
-
-<Accordion title="Full GitHub Actions example">
 ```yaml
-name: Sync Strait
-on:
-  push:
-    branches: [main]
-
-jobs:
-  sync:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install Strait CLI
-        run: |
-          curl -L https://github.com/strait-dev/cli/releases/latest/download/strait_linux_amd64.tar.gz | tar xz
-          sudo mv strait /usr/local/bin/
-
-      - name: Authenticate
-        run: echo ${{ secrets.STRAIT_API_KEY }} | strait auth login --with-token
-
-      - name: Sync
-        run: strait sync --file strait.json --ci
+- run: strait sync --url "$APP_URL/api/strait" --env production --wait-ready 2m
+  env:
+    STRAIT_API_KEY: ${{ secrets.STRAIT_API_KEY }}
+    STRAIT_PROJECT: ${{ vars.STRAIT_PROJECT }}
+    STRAIT_SERVER: ${{ vars.STRAIT_SERVER }}
+- run: strait apply --env production --yes
+  env:
+    STRAIT_API_KEY: ${{ secrets.STRAIT_API_KEY }}
+    STRAIT_PROJECT: ${{ vars.STRAIT_PROJECT }}
+    STRAIT_SERVER: ${{ vars.STRAIT_SERVER }}
 ```
-</Accordion>
+
+Use exit codes to branch: 4 is a bad key, 7 is an invalid bundle, 8 is a server or network failure worth retrying.

@@ -1,190 +1,46 @@
 ---
-title: "Error Reference"
-description: "Saw an error? Find it here with the cause and the fix"
+title: "Errors and exit codes"
+description: "The error shape and the fixed exit codes"
 ---
 
-## API errors
+On failure nothing is printed to stdout except, when stdout is not a terminal or with `--format json`, this object. The keys `field`, `hint` and `request_id` are left out when empty.
 
-<AccordionGroup>
-  <Accordion title="request failed (409): already exists / conflict">
-    **Cause**: You tried to create a resource with a name or slug that already exists.
+```json
+{"error": {"code": "validation_failed", "message": "required field is missing", "field": "slug",
+           "hint": "read the schema with `strait api describe create-environment`", "request_id": "req_..."}}
+```
 
-    **Fix**:
-    ```bash
-    # Use a different name/slug
-    strait jobs create --name "new-name" --slug "new-slug" ...
+`code` is stable, so branch on it. `hint` names the next command to run. On a terminal the same error is one styled line on stderr.
 
-    # Or update the existing resource
-    strait jobs update existing-slug --field "endpoint_url=https://new-url.com"
-    ```
-  </Accordion>
+## Exit codes
 
-  <Accordion title="request failed (404): not found">
-    **Cause**: The resource ID or slug does not exist, or you are looking in the wrong project.
+| Code | Name | Meaning |
+|---|---|---|
+| 0 | ok | the command succeeded |
+| 1 | error | an unexpected or unclassified error |
+| 2 | panic | the CLI crashed: report it |
+| 3 | usage | a wrong flag, argument or configuration, or a CLI older than the server accepts |
+| 4 | auth | no key, an invalid key, or a key without the permission (HTTP 401, 403) |
+| 5 | not_found | the resource does not exist (HTTP 404, 410) |
+| 6 | conflict | the state of the resource refuses the operation (HTTP 409) |
+| 7 | validation | the request is invalid (HTTP 400, 413, 422), or the body does not fit the schema |
+| 8 | server | the server failed or cannot be reached (HTTP 5xx, 429 after the retries, network) |
+| 9 | run_failed | a run you waited for ended failed, dead_letter, timed_out, canceled or expired |
+| 10 | wait_timeout | the `--timeout` of a wait ended before the run did: the run is still going |
 
-    **Fix**:
-    ```bash
-    # Verify the resource exists
-    strait jobs list
-    strait workflows list
+Calls that get HTTP 429 or 503 are retried, waiting for `Retry-After` (at most 30 seconds). An exit of 8 after that means waiting longer will not help yet.
 
-    # Check you are in the right project/context
-    strait context current
-    ```
-  </Accordion>
+## Codes you will meet
 
-  <Accordion title="request failed (401): invalid or missing">
-    **Cause**: No API key provided, or the key is expired/invalid.
-
-    **Fix**:
-    ```bash
-    # Re-authenticate
-    strait auth login
-
-    # Or set the key directly
-    export STRAIT_API_KEY=strait_abc123...
-    ```
-  </Accordion>
-
-  <Accordion title="request failed (403): unauthorized / permission">
-    **Cause**: Your API key lacks the required scope for this operation.
-
-    **Fix**:
-    ```bash
-    # Check your key's scopes
-    strait api-keys list --project proj_1
-
-    # Create a new key with the required scopes
-    strait api-keys create --project proj_1 --name "Full Access" --scopes "jobs:read,jobs:write,workflows:read,workflows:write"
-    ```
-  </Accordion>
-</AccordionGroup>
-
-## Configuration errors
-
-<AccordionGroup>
-  <Accordion title="No project specified">
-    **Cause**: No project ID was found in flags, env vars, or config.
-
-    **Fix**:
-    ```bash
-    # Set via flag
-    strait jobs list --project proj_abc123
-
-    # Set via environment
-    export STRAIT_PROJECT=proj_abc123
-
-    # Set in context
-    strait context create default --project proj_abc123
-    ```
-  </Accordion>
-
-  <Accordion title="server URL is required">
-    **Cause**: No server URL configured.
-
-    **Fix**:
-    ```bash
-    export STRAIT_SERVER=https://api.strait.dev
-    # or
-    strait context create default --server https://api.strait.dev
-    ```
-  </Accordion>
-
-  <Accordion title="invalid timeout">
-    **Cause**: The `--timeout` flag value is not a valid Go duration.
-
-    **Fix**: Use format like `30s`, `5m`, `1h`.
-    ```bash
-    strait jobs list --timeout 60s
-    ```
-  </Accordion>
-</AccordionGroup>
-
-## Connection errors
-
-<AccordionGroup>
-  <Accordion title="connection refused / timeout">
-    **Cause**: The server is unreachable.
-
-    **Fix**:
-    ```bash
-    # Check server URL
-    strait version --check-server
-
-    # Run full diagnostics
-    strait doctor --verbose
-    ```
-  </Accordion>
-
-  <Accordion title="non-interactive terminal detected">
-    **Cause**: `strait auth login` was run without a TTY and no token was provided.
-
-    **Fix**:
-    ```bash
-    # Provide token directly
-    strait auth login --token strait_abc123...
-
-    # Or pipe from env
-    echo $STRAIT_API_KEY | strait auth login --with-token
-    ```
-  </Accordion>
-</AccordionGroup>
-
-## Validation errors
-
-<AccordionGroup>
-  <Accordion title="kind is required / metadata.name is required / spec is required">
-    **Cause**: Declarative manifest YAML is missing required fields.
-
-    **Fix**: Ensure every manifest has `kind`, `metadata.name`, and `spec`:
-    ```yaml
-    kind: Job
-    metadata:
-      name: my-job
-    spec:
-      project_id: proj_abc123
-      endpoint_url: https://example.com/api
-    ```
-  </Accordion>
-
-  <Accordion title="job spec requires project_id and endpoint_url">
-    **Cause**: Job manifest is missing required spec fields.
-
-    **Fix**: Add both fields to the spec.
-  </Accordion>
-
-  <Accordion title="unsupported kind">
-    **Cause**: The `kind` field is not `Job`, `Workflow`, or `api-key`.
-
-    **Fix**: Use one of the supported kinds.
-  </Accordion>
-
-  <Accordion title="payload must be valid JSON">
-    **Cause**: The `--payload` or `--data` flag contains invalid JSON.
-
-    **Fix**: Validate your JSON:
-    ```bash
-    echo '{"key": "value"}' | jq .   # Check syntax
-    strait jobs trigger my-job --payload '{"key": "value"}'
-    ```
-  </Accordion>
-</AccordionGroup>
-
-## Tool dependency errors
-
-<AccordionGroup>
-  <Accordion title="docker is required for dev mode">
-    **Cause**: `strait dev` needs Docker but it is not installed.
-
-    **Fix**: Install Docker, or skip it:
-    ```bash
-    strait dev --no-docker
-    ```
-  </Accordion>
-
-  <Accordion title="pg_dump not found in PATH">
-    **Cause**: `strait backup create` requires PostgreSQL client tools.
-
-    **Fix**: Install the PostgreSQL client package for your OS.
-  </Accordion>
-</AccordionGroup>
+| Code | Where | What to do |
+|---|---|---|
+| `no_key` | any command | run `strait login`, or set `STRAIT_API_KEY` |
+| `credentials_file_mode` | any command | `chmod 600` the credentials file |
+| `upgrade_required` | any command | upgrade the CLI |
+| `sync_not_supported` | `sync` | the server has no sync route yet |
+| `environment_not_found` | `sync` | create the environment or fix `--env` |
+| `endpoint_unreachable` | `sync` | the server could not call your URL: check it and `--wait-ready` |
+| `describe_signature_invalid` | `sync` | the endpoint's signing secret does not match |
+| `wait_timeout` | `trigger --wait`, `runs watch` | read the run with `strait runs get <id>` |
+| `dev_not_running` | `dev exec` | run `strait dev --detach --no-app` |
+| `docker_missing`, `docker_not_running`, `port_in_use`, `image_not_found` | `dev` | see the hint |

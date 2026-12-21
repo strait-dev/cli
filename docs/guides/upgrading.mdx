@@ -1,68 +1,32 @@
 ---
-title: "Upgrading"
-description: "Check for updates and upgrade the CLI in one command"
+title: "Upgrading from 0.1.x"
+description: "What changed in CLI 0.2.0 and how to do the same work in v2"
 ---
 
-## Check current version
+CLI 0.2.0 works only with a Strait v2 server. A v1 server needs CLI 0.1.x.
 
-```bash
-strait version
-```
+## What changed
 
-## Check for updates
+- The CLI never deploys. Your host ships the code, then `strait sync` tells Strait which code is live.
+- Every v1 command was removed. `strait api call <operation-id>` reaches what they reached.
+- `--ci`, `--non-interactive`, `--verbose` and `--api-key` are gone. The CLI never prompts without a terminal, and the key comes from `STRAIT_API_KEY` or the keyring.
+- Exit codes 9 and 10 were added for waited-for runs.
+- Errors use one shape: `{"error": {"code", "message", "field", "hint", "request_id"}}`.
 
-```bash
-strait version --check-update
-```
+## Most used commands
 
-This compares your installed version against the latest release.
-
-## Upgrade
-
-<Tabs>
-  <Tab title="Built-in">
-    ```bash
-    strait upgrade
-    ```
-  </Tab>
-
-  <Tab title="Homebrew">
-    ```bash
-    brew upgrade strait-dev/tap/strait
-    ```
-  </Tab>
-
-  <Tab title="Go">
-    ```bash
-    go install github.com/strait-dev/cli/cmd/strait@latest
-    ```
-  </Tab>
-
-  <Tab title="Binary">
-    Download the latest release from [GitHub Releases](https://github.com/strait-dev/cli/releases) and replace the existing binary.
-  </Tab>
-</Tabs>
-
-## Verify after upgrade
-
-```bash
-strait version
-strait doctor
-```
-
-## Version info flags
-
-| Flag | Description |
+| v1 | v2 |
 |---|---|
-| `--short` | Print only the version number |
-| `--json` | Machine-readable JSON output |
-| `--check-server` | Also check configured server health |
-| `--check-update` | Check if a newer version is available |
+| `strait auth login` | `strait login` |
+| `strait auth whoami` | `strait whoami` |
+| `strait jobs trigger <job>` | `strait trigger <job>` |
+| `strait runs get <id>` | `strait runs get <id>` |
+| `strait runs cancel <id>` | `strait runs cancel <id>` |
+| `strait workflows trigger <wf>` | `strait trigger <wf>` |
+| `strait sync` (from `strait.json`) | `strait sync --url <serve URL> --env <env>` |
+| `strait deploy push` | removed: your host deploys; run `strait sync` after it |
+| `strait dev` (tunnel) | `strait dev` (local stack and app) |
+| `strait init --template <name>` | `strait init --host <host>` |
+| `strait secrets ...`, `strait jobs list`, and the rest | `strait api list`, then `strait api call <operation-id>` |
 
-```bash
-# Full version info as JSON
-strait version --json
-
-# Quick version check in scripts
-strait version --short
-```
+See the [CHANGELOG](https://github.com/strait-dev/cli/blob/main/CHANGELOG.md) for the full list of removed commands.

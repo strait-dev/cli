@@ -1,24 +1,54 @@
 ---
-title: "Local Development"
-description: "Route signed Strait pushes to a local endpoint"
+title: "Local development"
+description: "Run the stack and your app on your machine, and test offline"
 ---
 
-Run your application locally with its normal framework command, then use
-`strait dev` to make Strait reach it through a temporary tunnel.
+`strait dev` needs Docker. It starts a local Strait stack (the v2 server in all mode, Postgres and Redis) and then runs the `dev` script of your `package.json` with the stack's settings in its environment: `STRAIT_API_URL`, `STRAIT_API_KEY`, `STRAIT_WORKER_ADDR` and `STRAIT_SIGNING_SECRET`.
+
+`dev` needs no key from you. It uses the key of its own local server and never reads or sends the one you signed in with. The stack's key and signing secret are kept in the OS keychain (else a 0600 file), never in `dev.json`.
+
+## At a terminal
 
 ```bash
-npm run dev
-strait dev --port 3000
+strait dev
 ```
 
-`strait dev` reads `strait.json`, opens a Cloudflare Quick Tunnel, updates each
-configured job endpoint to the tunnel URL, and restores the previous endpoints
-on shutdown.
+Stack and app run in the foreground. Ctrl-C stops the app, drains the runs in flight and removes the stack. Exit code 0. If the app exits on its own, the stack stops and the exit code is the app's.
+
+## In the background
 
 ```bash
-strait dev --file ./strait.json
-strait dev --keep-endpoint
+strait dev --detach
+strait trigger hello --wait
+strait runs steps <run-id>
+strait dev status
+strait dev logs --app --follow
+strait dev stop
 ```
 
-This is only local endpoint orchestration. Strait does not run your process,
-start Docker dependencies, or deploy your runtime.
+## Your own app, or a one-off script
+
+```bash
+strait dev --detach --no-app
+strait dev exec -- npm run dev
+strait dev exec -- node scripts/seed.js
+```
+
+`exec` adds the four settings to the environment of one command, passes its output through with secrets removed and exits with its code. It exits 5 with the code `dev_not_running` when there is no stack.
+
+## The image
+
+Until the server publishes a v2 image, pass `--image <ref>` or set `STRAIT_DEV_IMAGE`. The default is `ghcr.io/strait-dev/strait:v2`.
+
+## Offline tests
+
+```bash
+strait test
+strait test -- --reporter=verbose
+```
+
+Runs the `test` script with `STRAIT_TEST=1` and without any key or server address, so the tests use the SDK's in-memory engine: no key, no network, no Docker. Without a `test` script the exit code is 3.
+
+## Dev errors
+
+`docker_missing`, `docker_not_running`, `port_in_use`, `image_not_found`. Each has a hint.

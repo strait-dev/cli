@@ -1,75 +1,58 @@
 ---
 title: "Quickstart"
-description: "Go from zero to your first running job in 5 minutes"
+description: "From sign in to a synced deploy in five minutes"
 ---
 
-This path logs you in, scaffolds a project, syncs its orchestration
-definitions, triggers a job, and watches it run.
+You need the CLI ([install](/getting-started/installation)), Node.js for the scaffolded project, and Docker for the local stack.
 
 <Steps>
-  <Step title="Log in">
+  <Step title="Sign in">
     ```bash
-    strait auth login
+    strait login
     ```
-
-    Your browser opens, you confirm a one-time code, and you are in. The API key is stored in your system keyring — you will not need to paste it again.
+    A browser opens and you approve the code shown in the terminal. In CI and in agents, set `STRAIT_API_KEY` instead and nothing is stored. Check who you are with `strait whoami`.
   </Step>
-
-  <Step title="Confirm you are authenticated">
+  <Step title="Scaffold a project">
     ```bash
-    strait auth whoami
+    strait init --host vercel
     ```
-
-    You should see your user, context, server, and project.
+    Hosts: `cloudflare`, `express`, `lambda`, `netlify`, `vercel`. This writes one workflow, one test, the `dev` and `test` scripts, an `AGENTS.md` section and a skill file. It never overwrites a file.
   </Step>
-
-  <Step title="Set up your project">
+  <Step title="Run the stack and your app locally">
     ```bash
-    strait init --template vercel --name my-app
-    cd my-app
+    strait dev --detach
     ```
-
-    This scaffolds a starter runtime and a canonical `strait.json` orchestration file.
+    This starts a local Strait server, Postgres and Redis in Docker, and the `dev` script of your project, in the background. It prints the status as JSON. Until the server publishes an image, add `--image <ref>` or set `STRAIT_DEV_IMAGE`.
   </Step>
-
-  <Step title="Sync orchestration definitions">
+  <Step title="Trigger a run and wait for it">
     ```bash
-    strait sync
+    strait trigger hello --wait
+    strait runs steps <run-id>
     ```
-
-    `strait sync` registers jobs and workflows from `strait.json`. Your code still runs on your infrastructure.
+    `--wait` prints the final run, with its `result`. `runs steps` shows each step.
   </Step>
-
-  <Step title="Trigger it">
+  <Step title="Stop the stack">
     ```bash
-    strait jobs trigger hello --payload '{"hello": "world"}'
+    strait dev logs --app
+    strait dev stop
     ```
-
-    The CLI returns a run ID. Hold on to it for the next step.
   </Step>
-
-  <Step title="Watch it run">
+  <Step title="Sync after your host deploys">
     ```bash
-    strait runs watch <run-id>
+    strait sync --url https://app.example.com/api/strait --env production
     ```
-
-    The CLI polls until the run completes (or fails). Want the full log stream instead? Use `strait runs logs <run-id> --follow`.
+    Strait calls your live endpoint and registers the code version and the workflows. Run it on every deploy: the same code answers `"changed": false` and exit 0.
+    <Note>
+    The server route for sync is still a proposal. Until it ships, `strait sync` fails with the error code `sync_not_supported` and exit 8.
+    </Note>
+  </Step>
+  <Step title="Apply the configuration bundle">
+    ```bash
+    strait diff
+    strait apply --env production --yes
+    ```
+    The bundle holds schedules, environments and subscriptions. `diff` shows what `apply` would create, update or skip.
   </Step>
 </Steps>
 
-## What to explore next
-
-<CardGroup cols={2}>
-  <Card title="Configuration" icon="sliders" href="/guides/configuration">
-    Set up contexts, output formats, aliases, and shell completion
-  </Card>
-  <Card title="Sync" icon="rotate" href="/guides/deployment">
-    Sync orchestration definitions from strait.json
-  </Card>
-  <Card title="GitOps" icon="code-branch" href="/guides/gitops">
-    Manage your jobs as code with validate, diff, and apply
-  </Card>
-  <Card title="Examples" icon="book" href="/guides/examples">
-    Real-world recipes for common workflows
-  </Card>
-</CardGroup>
+Next: [use the CLI with an agent](/guides/agents), or read the [CI guide](/guides/ci-cd).

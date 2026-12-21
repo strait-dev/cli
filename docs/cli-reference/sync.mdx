@@ -1,26 +1,27 @@
 ---
 title: "sync"
-description: "Sync strait.json orchestration definitions"
+description: "Tell Strait which code is live at your serve URL"
 ---
 
-## strait sync
-
-Read `strait.json` and upsert jobs and workflows into Strait.
-
 ```bash
-strait sync
-strait sync --file ./strait.json
-strait sync --dry-run
-strait sync --prune --yes
+strait sync --url <serve URL> --env <environment> [--wait-ready 2m]
 ```
 
-| Flag | Description |
-|---|---|
-| `--dir` | Project root containing `strait.json` |
-| `--file`, `-f` | Explicit path to a `strait.json` file |
-| `--dry-run` | Print planned changes without applying them |
-| `--prune` | Delete remote jobs and workflows absent from local `strait.json` |
-| `--yes` | Skip confirmation for `--prune` |
+Run it in CI after the host deploy. Strait makes a signed describe call to your live endpoint and registers what it answers with: the code version, the per-build URL, and the workflows and jobs.
 
-`sync` only changes orchestration metadata. Customer code runs on customer
-infrastructure.
+| Flag | Meaning |
+|---|---|
+| `--url` | the URL where your app's `serve()` answers (required) |
+| `--env` | the environment that receives the code, such as `production` (required) |
+| `--wait-ready` | poll the URL until it answers (any status below 500), for at most this long, before syncing |
+
+- The same code version with the same definitions answers `"changed": false` and exits 0.
+- A retry after a network error registers nothing twice.
+- Workflows the endpoint no longer has are listed in `missing_workflows` and stay on the server: sync removes nothing.
+- There is no canary mode. A job canary stays reachable through `strait api`.
+
+The answer has `environment`, `code_version`, `url`, `per_build_url`, `status`, `workflows`, `jobs`, `missing_workflows` and `changed`.
+
+<Note>
+The server route (`POST /v2/endpoints/sync`) is a proposal. Until it ships, sync fails with the error code `sync_not_supported` and exit 8. Other codes: `environment_not_found`, `endpoint_unreachable`, `describe_signature_invalid`.
+</Note>

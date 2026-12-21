@@ -1,0 +1,17 @@
+---
+title: "approvals"
+description: "List approvals and decide the ones that wait"
+---
+
+```bash
+strait approvals list [--status s] [--waiting] [--limit n] [--cursor c] [--all]
+strait approvals decide <approval-id> --approve|--deny [--comment c] [--reason-code r]
+```
+
+| Flag | Meaning |
+|---|---|
+| `--status` | pending, approved, rejected, expired or canceled |
+| `--waiting` | only approvals that wait for an answer of the caller |
+| `--approve`, `--deny` | the decision (the server calls deny "reject") |
+| `--comment` | a note kept with the decision |
+| `--reason-code` | one of the reason codes the approval allows (default: the first) |

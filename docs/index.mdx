@@ -1,59 +1,35 @@
 ---
 title: "Strait CLI"
-description: "Manage jobs, runs, workflows, and orchestration from your terminal"
+description: "Run, inspect and operate Strait v2 from a terminal, a script or a coding agent"
 ---
 
-Your entire job orchestration platform, one `strait` command away. Trigger jobs, watch runs in real time, sync orchestration definitions, and manage infrastructure as code — all without leaving the terminal.
+`strait` is the command line of Strait v2. Strait runs durable background work: workflows, jobs, schedules, events, retries and approvals. Your code stays on your own infrastructure (Vercel, Cloudflare, AWS Lambda, Netlify, Express or a worker). Strait calls it, saves the result of every step and keeps the run alive.
+
+Because of that, the CLI never builds, uploads or hosts code. Your host ships the code. The CLI signs in, scaffolds a project, runs a local stack, operates runs and tells Strait which code is live.
+
+<Warning>
+CLI 0.2.0 works only with a Strait v2 server. If your server is v1, use CLI 0.1.x. See [Upgrading from 0.1.x](/guides/upgrading).
+</Warning>
 
 <CardGroup cols={2}>
-  <Card title="Install in 30 seconds" icon="download" href="/getting-started/installation">
-    Homebrew, Go, or pre-built binaries for every platform
+  <Card title="Install" icon="download" href="/getting-started/installation">
+    Homebrew, go install or a release binary
   </Card>
-  <Card title="Your first run in 5 minutes" icon="rocket" href="/getting-started/quickstart">
-    Log in, create a job, trigger it, and watch it complete
+  <Card title="Five minute path" icon="rocket" href="/getting-started/quickstart">
+    Log in, scaffold, run locally, trigger, sync, apply
   </Card>
-  <Card title="Set up authentication" icon="key" href="/getting-started/authentication">
-    Browser login, API keys, and multi-environment contexts
+  <Card title="Use it with an agent" icon="robot" href="/guides/agents">
+    Discovery commands, JSON errors, exit codes, no prompts
   </Card>
-  <Card title="Explore 55+ commands" icon="terminal" href="/cli-reference">
-    Full reference for every command, flag, and output format
-  </Card>
-</CardGroup>
-
-## Everything you need, nothing you don't
-
-<CardGroup cols={3}>
-  <Card title="Jobs" icon="briefcase" href="/cli-reference/jobs">
-    Create, trigger, schedule, and edit jobs with a single command
-  </Card>
-  <Card title="Runs" icon="play" href="/cli-reference/runs">
-    Watch runs live, replay failures, diff two runs side by side
-  </Card>
-  <Card title="Workflows" icon="diagram-project" href="/cli-reference/workflows">
-    Build multi-step DAG pipelines and visualize them in ASCII
-  </Card>
-  <Card title="Sync" icon="rotate" href="/guides/deployment">
-    Sync orchestration definitions from strait.json — one command
-  </Card>
-  <Card title="GitOps" icon="code-branch" href="/guides/gitops">
-    Define resources in YAML, validate, diff, and apply
-  </Card>
-  <Card title="Live monitoring" icon="chart-line" href="/guides/monitoring">
-    TUI dashboard, streaming logs, and queue depth — in your terminal
+  <Card title="Command reference" icon="terminal" href="/cli-reference">
+    Every command group, flag and exit code
   </Card>
 </CardGroup>
 
-## Plays nice with your tools
+## The shape of the CLI
 
-Every command outputs table for humans and JSON for machines. Pipe to `jq`, feed into scripts, or use in CI — the CLI handles both:
-
-```bash
-strait jobs list                    # Pretty table in your terminal
-strait jobs list -o json | jq '.'  # Clean JSON for scripts
-```
-
-<Info>
-  Styled output goes to stderr. Data goes to stdout. So you can pipe JSON while still seeing progress messages — no parsing tricks needed.
-</Info>
-
-Six output formats built in: `table`, `json`, `yaml`, `csv`, `go-template`, `jsonpath`.
+- Task commands are thin: `runs`, `trigger`, `events`, `dead-letters`, `approvals`, `sync`, `apply`, `diff`.
+- `strait api list|describe|call` reaches every other operation of the server by operation id.
+- `strait guide` and `strait commands --json` describe the CLI itself, with no network.
+- Output is JSON on stdout when stdout is not a terminal, and styled text on stderr on a terminal.
+- Every error has a stable `code`, a `message` and a `hint` that names the next command.

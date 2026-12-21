@@ -1,29 +1,45 @@
 ---
 title: "api"
-description: "Call the Strait REST API directly"
+description: "Reach any operation of the server by operation id"
 ---
 
-## strait api
+The server has over 300 operations. Task commands cover the common ones; `strait api` reaches all of them.
 
-Make raw HTTP requests to the Strait API using your current authentication.
-
-```bash
-strait api <METHOD> <PATH>
-```
-
-### Examples
+## api list
 
 ```bash
-strait api GET /v1/projects/proj_1/jobs
-strait api POST /v1/projects/proj_1/jobs --field 'name=my-job' --field 'endpoint=http://example.com'
-strait api DELETE /v1/projects/proj_1/jobs/my-job --header 'X-Custom:value'
+strait api list [--filter text]
 ```
 
-| Flag | Description |
+Lists operations: id, method, path, summary and permission. `--filter` keeps those whose id, path, summary or tag holds the text.
+
+## api describe
+
+```bash
+strait api describe <operation-id>
+```
+
+Prints the parameters, the JSON Schema of the request body and the schemas of the answers.
+
+## api call
+
+```bash
+strait api call <operation-id> -p name=value -f field=value [--input file|-] [--paginate] [--idempotency-key K] [--reveal]
+```
+
+| Flag | Meaning |
 |---|---|
-| `--field` | Request body field in `key=value` form (repeatable) |
-| `--header` | Custom HTTP header (repeatable) |
+| `-p, --param` | parameter as `name=value` (path, query or header); repeatable |
+| `-f, --field` | body field as `name=value`; a dotted name nests; repeatable |
+| `--input` | JSON body from a file, or `-` for stdin |
+| `--paginate` | follow `next_cursor` and print every item |
+| `--idempotency-key` | send this `Idempotency-Key` |
+| `--reveal` | do not redact keys and secrets in the answer |
 
-<Warning>
-  Only API paths are allowed (e.g. `/v1/projects/...`). Absolute URLs are rejected. The CLI automatically prepends your configured server URL.
-</Warning>
+The body is checked against its schema before it is sent, and an error names the failing field. You pass an operation id, never a URL: the key is sent only to the server of the current context.
+
+## Flag of the group
+
+| Flag | Meaning |
+|---|---|
+| `--remote` | read the OpenAPI file from the server instead of the copy built into the CLI (it can be newer) |

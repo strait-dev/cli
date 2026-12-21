@@ -1,125 +1,63 @@
 ---
 title: "runs"
-description: "List, inspect, watch, cancel, replay, and inspect run artifacts"
+description: "Find, read, watch, cancel and replay runs"
 ---
 
-## strait runs list
+Run ids look like `run_01H...`. Pass them as they are.
 
-List runs for a project.
+## runs list
 
 ```bash
-strait runs list --project proj_1 --status failed --limit 10
+strait runs list [--status s]... [--kind k] [--target-id id] [--top-level] [--limit n] [--cursor c] [--all]
 ```
 
-| Flag | Description | Default |
-|---|---|---|
-| `--project` | Project ID | from config |
-| `--status` | Status filter | all |
-| `--limit` | Max runs to return | `50` |
+Newest first. Answers `{"data", "has_more", "next_cursor"}`.
 
-## strait runs get
+| Flag | Meaning |
+|---|---|
+| `--status` | scheduled, queued, running, waiting, paused, completed, failed, timed_out, expired, canceled, dead_letter; repeat for several |
+| `--kind` | job, pipeline or workflow |
+| `--target-id` | only runs of this job, pipeline or workflow id |
+| `--top-level` | only runs that no other run started |
+| `--limit` | items per page (50) |
+| `--cursor` | continue after this `next_cursor` |
+| `--all` | follow `next_cursor` and print every item |
 
-Get a run by ID.
+## runs get, steps
 
 ```bash
 strait runs get <run-id>
+strait runs steps <run-id> [--limit n] [--cursor c] [--all]
 ```
 
-## strait runs watch
+`get` prints status, target, payload, result and error. `steps` lists each step with its status, attempt and error.
 
-Watch a run until it reaches a terminal state.
+## runs logs
 
 ```bash
-strait runs watch <run-id>
+strait runs logs <run-id> [--follow] [--level l] [--interval 2s] [--timeout d] [--limit n] [--cursor c] [--all]
 ```
 
-| Flag | Description | Default |
-|---|---|---|
-| `--interval` | Poll interval | `2s` |
-| `--timeout` | Max watch duration (0 disables) | `5m` |
+Prints log lines and events. `--follow` reads until the run ends, one JSON object per line. `--timeout` stops after that long and exits 10.
 
-## strait runs cancel
-
-Cancel one or more runs.
+## runs watch
 
 ```bash
-strait runs cancel <run-id>
-strait runs cancel --all --status executing --project proj_1 --yes
+strait runs watch <run-id> [--until-done] [--interval 2s] [--timeout d]
 ```
 
-| Flag | Description |
-|---|---|
-| `--all` | Cancel all runs matching filters |
-| `--project` | Project ID (for `--all` mode) |
-| `--status` | Status filter (for `--all` mode) |
-| `--limit` | Max runs to consider (default: 100) |
-| `--yes` | Confirm bulk cancellation |
+Without `--until-done`, prints each status change as one JSON object per line and exits 0 at the end. With `--until-done`, prints only the final run. Exit 0 for `completed`, 9 for `failed`, `dead_letter`, `timed_out`, `canceled` or `expired`, and 10 when `--timeout` ran out and the run is still going (error code `wait_timeout`).
 
-## strait runs logs
-
-Show run events and logs.
+## runs cancel
 
 ```bash
-strait runs logs <run-id>
-strait runs logs <run-id> --follow
+strait runs cancel <run-id> [--reason r]
 ```
 
-| Flag | Short | Description |
-|---|---|---|
-| `--follow` | `-f` | Stream logs over SSE |
-| `--level` | | Event level filter (`debug`, `info`, `warn`, `error`) |
-| `--type` | | Event type filter (`log`, `state_change`, `error`, `progress`) |
-
-## strait runs replay
-
-Replay a run using its original payload.
+## runs replay
 
 ```bash
-strait runs replay <run-id>
-strait runs replay <run-id> --wait
+strait runs replay <run-id> [--from start|unfinished|step] [--step step_ref]
 ```
 
-| Flag | Description |
-|---|---|
-| `--wait` | Wait for replayed run to reach terminal state |
-
-## strait runs reschedule
-
-Reschedule a run for a future execution time.
-
-```bash
-strait runs reschedule <run-id> --at 2026-12-01T00:00:00Z
-```
-
-## strait runs dlq
-
-List runs in the dead-letter queue.
-
-```bash
-strait runs dlq --project proj_1
-strait runs dlq-replay <dlq-id>
-```
-
-## strait runs outputs
-
-List structured outputs produced by a run.
-
-```bash
-strait runs outputs <run-id>
-```
-
-## strait runs tool-calls
-
-List tool calls made during a run.
-
-```bash
-strait runs tool-calls <run-id>
-```
-
-## strait runs checkpoints
-
-List checkpoints recorded during a run.
-
-```bash
-strait runs checkpoints <run-id>
-```
+Runs an ended run again, with the same input, as a new run. `start` runs everything again, `unfinished` keeps the steps that completed, `step` starts from `--step`.

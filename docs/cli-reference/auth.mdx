@@ -1,55 +1,38 @@
 ---
-title: "auth"
-description: "Authentication commands: login, logout, whoami, auth status"
+title: "login, logout, whoami"
+description: "Sign in, sign out and see who the key is"
 ---
 
-## strait auth login
-
-Authenticate with the Strait API.
+## login
 
 ```bash
-strait auth login                          # Browser-based device code flow
-strait auth login --token <api-key>        # Direct token
-echo $KEY | strait auth login --with-token # Read from stdin
-strait auth login --browser                # Open dashboard to create key
-strait auth login --no-browser             # Skip browser, manual entry
+strait login [--with-token] [--context name] [--server url]
 ```
 
-| Flag | Description |
+Signs in to the server of the context and stores an API key for it, in the OS keychain, or in a file of mode 0600 when there is no keychain. Without a flag it runs the device flow: it prints a code and a URL, opens the browser and waits until you approve. It needs a terminal; without one it exits 4 and opens no browser.
+
+| Flag | Meaning |
 |---|---|
-| `--token` | API key for direct authentication |
-| `--with-token` | Read API key from stdin |
-| `--api-key` | API key (deprecated, use `--token`) |
-| `--context` | Context to save API key under |
-| `--server` | Server URL to validate against |
-| `--browser` | Open dashboard API key page |
-| `--no-browser` | Do not open browser |
+| `--with-token` | read the API key from stdin, check it with `GET /v2/me`, and store it |
 
-## strait logout
-
-Remove stored API key from the system keyring.
+The context is `--context`, else the active one, else `default`. `STRAIT_API_KEY` always wins over a stored key. The key is never printed.
 
 ```bash
-strait logout
-strait logout --context staging
+printf '%s' "$KEY" | strait login --with-token
 ```
 
-| Flag | Description |
-|---|---|
-| `--context` | Context to remove API key from |
-
-## strait auth whoami
-
-Show the authenticated user, active context, server, and project.
+## logout
 
 ```bash
-strait auth whoami
+strait logout [--context name]
 ```
 
-## strait auth status
+Removes the key of the context from the OS keychain and from the credentials file. It succeeds when there is no key. It cannot unset `STRAIT_API_KEY`.
 
-Show current authentication state.
+## whoami
 
 ```bash
-strait auth status
+strait whoami
 ```
+
+Calls `GET /v2/me` and prints the kind of key (`user`, `oidc_machine` or `internal`), the id, the project and the environment, the role and the permissions, and where the key comes from (`env`, `config`, `keychain` or `file`).

@@ -1,0 +1,10 @@
+---
+title: "test"
+description: "Run the project's tests offline"
+---
+
+```bash
+strait test [-- args...]
+```
+
+Runs the `test` script of `package.json` with `STRAIT_TEST=1`. The environment has no `STRAIT_API_KEY`, `STRAIT_API_URL`, `STRAIT_WORKER_ADDR` or `STRAIT_SIGNING_SECRET`, so the tests use the SDK's in-memory engine: no key, no network, no Docker. Output passes through and the exit code is the script's. Arguments after `--` go to the script. Without a `test` script the exit code is 3: `strait init` writes one.

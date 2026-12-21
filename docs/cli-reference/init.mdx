@@ -1,0 +1,17 @@
+---
+title: "init"
+description: "Write a Strait TypeScript project"
+---
+
+```bash
+strait init [dir] --host cloudflare|express|lambda|netlify|vercel [--name pkg]
+```
+
+Writes into `dir` (default: the current folder): a workflow, a test, a `package.json` with the `dev` and `test` scripts, an `AGENTS.md` section and a skill file for coding agents. It never overwrites: a file that exists is skipped, and an existing `AGENTS.md` only gets the Strait section once. Running it twice changes nothing. The answer lists the files created, updated and skipped.
+
+| Flag | Meaning |
+|---|---|
+| `--host` | where the code runs; without it a terminal is asked, and without a terminal the command exits 3 and lists the hosts |
+| `--name` | package name (default: the name of the folder) |
+
+Next step: `strait dev`.

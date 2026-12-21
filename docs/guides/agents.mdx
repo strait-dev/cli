@@ -1,0 +1,58 @@
+---
+title: "Use the CLI with a coding agent"
+description: "How an agent discovers, drives and recovers with the strait CLI"
+---
+
+The CLI is designed for coding agents. It describes itself, answers JSON, never waits for input and tells the agent what to do after an error.
+
+## Discover, never guess
+
+```bash
+strait guide                          # what Strait is, the loop, the error shape, the exit codes
+strait commands --json                # every command, flag, type, default, exit code; no network
+strait api list --filter runs         # the operations of the API
+strait api describe trigger-job       # parameters and the JSON Schema of the body
+strait api call trigger-job -p job_id=job_01H -f payload='{"a":1}' --idempotency-key k1
+```
+
+`strait guide` is embedded in the binary. `strait commands --json` is the truth about this build: a command that is not in it does not exist yet.
+
+## The loop
+
+```bash
+strait init --host vercel
+strait dev --detach
+strait trigger hello --wait
+strait runs steps <run-id>
+strait dev logs --app
+strait dev stop
+strait test
+```
+
+An agent cannot hold a foreground process, so use `dev --detach`. It starts the stack and the app in the background and prints JSON: the stack (`api_url`, `worker_addr`, `project_id`) and the app (`app.running`, `app.pid`, `app.exit_code` once it ended). To run your own app or a one-off script against the stack, use `strait dev --detach --no-app` and `strait dev exec -- <command>`.
+
+## Waiting
+
+- `strait trigger <workflow-or-job> --wait` starts a run and prints the final run.
+- `strait runs watch <run-id> --until-done` waits for an existing run. Without a terminal, nothing is printed until the run ends, then stdout is the final run.
+- Exit 0 means `completed`. Exit 9 means the run ended `failed`, `dead_letter`, `timed_out`, `canceled` or `expired`. Exit 10 means `--timeout` ran out and the run is still going.
+
+## Output and errors
+
+- JSON on stdout whenever stdout is not a terminal, or with `--format json`.
+- A list answers `{"data": [...], "has_more": bool, "next_cursor": "..."}`. Use `--all` or `--cursor`.
+- On failure stdout holds only this object, and the exit code is fixed. See [Errors and exit codes](/guides/errors).
+
+```json
+{"error": {"code": "validation_failed", "message": "required field is missing", "field": "slug",
+           "hint": "read the schema with `strait api describe create-environment`", "request_id": "req_..."}}
+```
+
+Branch on `code`. Do what `hint` says before you retry.
+
+## Safety rules the CLI enforces
+
+- No command prompts without a terminal. Destructive commands need `--yes`: `dead-letters purge` and `apply`.
+- Keys and secrets are redacted from all output. Only `strait api call --reveal` shows them.
+- `strait api call` takes an operation id, never a URL, so the key goes only to the server of the current context.
+- Use `--idempotency-key` on a call you might repeat.

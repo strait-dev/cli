@@ -4,17 +4,54 @@ All notable changes to the Strait CLI are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## [0.2.0] - 2026-12-21
 
-### v2 base (breaking)
+CLI 0.2.0 works only with a Strait v2 server. Use CLI 0.1.x with a v1 server. Strait v2 is orchestration-only: your code runs on your own infrastructure, your host ships it, and the CLI never builds, uploads or hosts code.
 
-The CLI now works with a Strait v2 server and needs one. Use CLI 0.1.x with a v1 server.
+### Added
 
-- Added `strait api list|describe|call` (every operation of the API by operation id, with the body checked against its JSON Schema), `strait commands --json` (every command, flag and exit code as data), and `strait guide` (an embedded guide for coding agents).
-- Added a typed client generated from the server's OpenAPI file, retries of 429 and 503 that honor `Retry-After`, and one error shape: `{"error": {"code", "message", "field", "hint", "request_id"}}` on stdout when stdout is not a terminal.
-- Keys and secrets are redacted from all output (`strait api call --reveal` shows them).
-- Removed every v1 command: `auth`, `jobs`, `runs`, `workflows`, `workflow-runs`, `triggers`, `webhooks`, `event-sources`, `log-drains`, `secrets`, `team`, `projects`, `env`, `analytics`, `billing`, `usage`, `deploy`, `deployments`, `sync` (v1), `endpoint`, `worker`, `dev` (v1), `init` (v1), `migrate`, `tui`, `extension`, `export`, `llms`, `debug`, `upgrade`, and the rest. `strait api call <operation-id>` reaches what they reached. `strait runs`, `trigger`, `login`, `init`, `dev`, `test` and `sync` return in v2 form.
-- Removed `--ci`, `--non-interactive`, `--verbose` and `--api-key`; the CLI never prompts without a terminal, and the key comes from `STRAIT_API_KEY` or the keyring.
+- Base: `strait api list|describe|call` (every operation of the API by operation id, with the body checked against its JSON Schema, `--paginate`, `--idempotency-key`, `--reveal`, `--remote`), `strait commands --json` (every command, flag and exit code as data) and `strait guide` (an embedded guide for coding agents).
+- A typed client generated from the server's OpenAPI file, retries of 429 and 503 that honor `Retry-After`, and one error shape on stdout when stdout is not a terminal: `{"error": {"code", "message", "field", "hint", "request_id"}}`. Keys and secrets are redacted from all output.
+- Exit codes 3 to 8 by kind of failure, and two new ones for waits: 9 (a run ended failed, dead_letter, timed_out, canceled or expired) and 10 (the wait timed out while the run still goes).
+- `strait login` (device flow in the browser, or `--with-token` from stdin), `strait logout` and `strait whoami`. Keys are kept in the OS keychain, else in a file of mode 0600. `STRAIT_API_KEY` wins over a stored key. `strait version --check-server` and the `upgrade_required` error.
+- On-call commands: `strait runs list|get|steps|logs|watch|cancel|replay`, `strait trigger <workflow-or-job> [--wait]`, `strait events send`, `strait dead-letters list|replay|purge`, `strait approvals list|decide`. `trigger --wait` and `runs watch --until-done` return the final run and set the exit code.
+- Local developer loop: `strait init --host <vercel|cloudflare|express|lambda|netlify>` writes a TypeScript project with one workflow, one test, the scripts, an `AGENTS.md` section and a skill file. `strait dev` runs a local stack (server, Postgres, Redis in Docker). `strait test` runs the project's tests offline with `STRAIT_TEST=1`.
+- `strait dev --detach` starts the stack and runs the app's `dev` script in the background, with `dev status`, `dev logs [--app|--server] [--follow]` and `dev stop`. `strait dev exec -- <command>` runs any command with the stack's environment. `--no-app` starts the stack alone.
+- Stack secrets (the local key and signing secret) are kept in the credential store (OS keychain, else a 0600 file) and never written to `dev.json`. Output of the app and of `dev exec` has secrets removed.
+- `strait sync --url <serve URL> --env <env> [--wait-ready]` tells Strait which code is live: Strait calls the endpoint and registers the code version and the workflows. It is idempotent and removes nothing. The server route is still a proposal (`docs/proposals/sync-route.md`): until it ships, sync fails with the code `sync_not_supported` and exit 8.
+- `strait diff` and `strait apply` for the configuration bundle (schedules, environments, subscriptions). `apply` applies exactly the diff it printed, needs `--yes` without a terminal, and deletes nothing.
+- Docs rewritten for v2: README, the Mintlify site in `docs/`, `llms.txt` and `llms-full.txt`.
+
+### Changed
+
+- The CLI works with a Strait v2 server only. A call to `/v2/me` that answers 404 means the server is v1.
+- JSON on stdout whenever stdout is not a terminal; styled text on stderr on a terminal. No command prompts without a terminal.
+- A strict golangci-lint configuration now passes across the tree.
+- Go 1.27.5. Dependencies updated: lipgloss v2 (`charm.land/lipgloss/v2`), `go-keyring` 0.2.9, `golang.org/x/term` 0.49.0, `golang.org/x/sys` 0.51.0, and new `oapi-codegen` runtime and `jsonschema` v6. The bubbletea, termenv and `strait-go` dependencies are gone.
+
+### Removed
+
+- Every v1 command: `auth`, `jobs`, `job-groups`, `workflows`, `workflow-runs`, `triggers`, `webhooks`, `event-sources`, `log-drains`, `secrets`, `api-keys`, `team`, `projects`, `env`, `analytics`, `billing`, `usage`, `deploy`, `deployments`, `sync` (v1), `endpoint`, `worker`, `dev` (v1), `init` (v1), `migrate`, `tui`, `extension`, `export`, `llms`, `debug`, `upgrade`, and the rest. `strait api call <operation-id>` reaches what they reached: find the operation with `strait api list --filter <text>`, read it with `strait api describe <operation-id>`, call it with `strait api call`.
+- `--ci`, `--non-interactive`, `--verbose` and `--api-key`. The CLI never prompts without a terminal, and the key comes from `STRAIT_API_KEY` or the keyring.
+
+### The most used v1 commands in v2
+
+| v1 | v2 |
+|---|---|
+| `strait auth login` | `strait login` |
+| `strait auth whoami` | `strait whoami` |
+| `strait jobs trigger <job>` | `strait trigger <job> [--wait]` |
+| `strait workflows trigger <workflow>` | `strait trigger <workflow> [--wait]` |
+| `strait runs list\|get\|cancel` | `strait runs list\|get\|cancel` |
+| `strait runs events <run>` | `strait runs logs <run>` |
+| `strait workflow-runs steps list` | `strait runs steps <run-id>` |
+| `strait sync` (from `strait.json`) | `strait sync --url <serve URL> --env <env>` |
+| `strait deploy push` | removed: your host deploys, then `strait sync` |
+| `strait dev` (tunnel) | `strait dev` (local stack and app) |
+| `strait init --template <name>` | `strait init --host <host>` |
+| any other (`jobs list`, `secrets ...`, `team ...`) | `strait api list`, then `strait api call <operation-id>` |
+
+## Before 0.2.0 (v1 work that never shipped in a release)
 
 ### Orchestration-only refactor (STR-505)
 

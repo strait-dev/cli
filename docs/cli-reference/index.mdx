@@ -1,84 +1,17 @@
 ---
-title: "CLI Reference"
-description: "Every command, every flag, every option — all in one place"
+title: "CLI reference"
+description: "Every command group of the strait CLI"
 ---
 
-Find what you need. Every Strait CLI command is documented below with its subcommands, flags, and usage patterns.
+`strait commands --json` is the exact list for your build: every command, flag, type, default, whether it needs a key, and the exit codes. This reference follows it.
 
-<CardGroup cols={2}>
-  <Card title="auth" icon="key" href="/cli-reference/auth">
-    `login`, `logout`, `auth status`, `whoami`
-  </Card>
-  <Card title="jobs" icon="briefcase" href="/cli-reference/jobs">
-    `list`, `get`, `create`, `update`, `delete`, `clone`, `trigger`, `health`, `versions`, `dependencies`, `add-dependency`, `batch`
-  </Card>
-  <Card title="job-groups" icon="objects-column" href="/cli-reference/job-groups">
-    `list`, `get`, `create`, `update`, `delete`, `jobs`, `pause`, `resume`, `stats`
-  </Card>
-  <Card title="runs" icon="play" href="/cli-reference/runs">
-    `list`, `get`, `watch`, `cancel`, `replay`, `logs`, `reschedule`, `dlq`, `dlq-replay`, `outputs`, `tool-calls`, `checkpoints`
-  </Card>
-  <Card title="workflows" icon="diagram-project" href="/cli-reference/workflows">
-    `list`, `get`, `create`, `update`, `delete`, `clone`, `trigger`, `dry-run`, `plan`, `simulate`, `versions`, `diff`, `policy`, `visualize`
-  </Card>
-  <Card title="workflow-runs" icon="layer-group" href="/cli-reference/workflow-runs">
-    `list`, `get`, `steps`, `watch`, `cancel`, `pause`, `resume`, `retry`, step actions
-  </Card>
-  <Card title="sync" icon="rotate" href="/cli-reference/sync">
-    Sync `strait.json` jobs and workflows
-  </Card>
-  <Card title="deploy" icon="cloud-arrow-up" href="/cli-reference/deploy">
-    Deprecated compatibility alias for `sync`
-  </Card>
-  <Card title="secrets" icon="lock" href="/cli-reference/secrets">
-    `list`, `create`, `delete`, `local set`, `local get`
-  </Card>
-  <Card title="api-keys" icon="key" href="/cli-reference/api-keys">
-    `list`, `create`, `rotate`, `revoke`
-  </Card>
-  <Card title="triggers" icon="bolt" href="/cli-reference/triggers">
-    `list`, `get`, `send`, `purge`
-  </Card>
-  <Card title="notifications" icon="bell" href="/cli-reference/notifications">
-    `list`, `get`, `create`, `update`, `delete`
-  </Card>
-  <Card title="team" icon="users" href="/cli-reference/team">
-    `list`, `add`, `remove`, `roles`
-  </Card>
-  <Card title="audit" icon="clipboard-list" href="/cli-reference/audit">
-    View audit log events with filters
-  </Card>
-  <Card title="config" icon="sliders" href="/cli-reference/config">
-    `edit`, `path`
-  </Card>
-  <Card title="context" icon="circle-nodes" href="/cli-reference/context">
-    `create`, `use`, `list`, `current`
-  </Card>
-  <Card title="logs / events / send" icon="scroll" href="/cli-reference/logs">
-    `logs`, `events`, `send`
-  </Card>
-  <Card title="dev" icon="code" href="/cli-reference/dev">
-    Local tunnel and endpoint registration from `strait.json`
-  </Card>
-  <Card title="ci" icon="gears" href="/cli-reference/ci">
-    `setup`, `check`
-  </Card>
-  <Card title="tui" icon="desktop" href="/cli-reference/tui">
-    Interactive terminal dashboard
-  </Card>
-  <Card title="api" icon="plug" href="/cli-reference/api">
-    Raw REST API calls
-  </Card>
-  <Card title="project" icon="folder" href="/cli-reference/project">
-    `export`, `import`
-  </Card>
-  <Card title="backup" icon="database" href="/cli-reference/backup">
-    `create`, `restore`
-  </Card>
-  <Card title="fixtures" icon="flask" href="/cli-reference/fixtures">
-    `create`, `clean`
-  </Card>
-  <Card title="utilities" icon="wrench" href="/cli-reference/utilities">
-    `doctor`, `diagnose`, `verify`, `cleanup`, `top`, `trace`, `perf`, `wait`, `drain`, and more
-  </Card>
-</CardGroup>
+| Group | Commands | Page |
+|---|---|---|
+| Discovery | `guide`, `commands`, `api list\|describe\|call` | [guide](/cli-reference/guide), [commands](/cli-reference/commands), [api](/cli-reference/api) |
+| Sign in | `login`, `logout`, `whoami` | [login, logout, whoami](/cli-reference/auth) |
+| Setup | `context`, `alias`, `config`, `completion`, `version` | [context](/cli-reference/context), [alias](/cli-reference/alias), [config](/cli-reference/config), [completion](/cli-reference/completion), [version](/cli-reference/version) |
+| On call | `runs`, `trigger`, `events`, `dead-letters`, `approvals` | [runs](/cli-reference/runs), [trigger](/cli-reference/trigger), [events](/cli-reference/events), [dead-letters](/cli-reference/dead-letters), [approvals](/cli-reference/approvals) |
+| Develop | `init`, `dev`, `test` | [init](/cli-reference/init), [dev](/cli-reference/dev), [test](/cli-reference/test) |
+| Ship | `sync`, `apply`, `diff` | [sync](/cli-reference/sync), [apply](/cli-reference/apply), [diff](/cli-reference/diff) |
+
+Also: [global flags](/cli-reference/global-flags), [output formats](/cli-reference/output-formats), [exit codes](/cli-reference/exit-codes) and [environment variables](/cli-reference/environment-variables).

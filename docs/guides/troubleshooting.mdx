@@ -1,79 +1,34 @@
 ---
 title: "Troubleshooting"
-description: "Something not working? Start here"
+description: "Common problems and the command that fixes them"
 ---
 
-## Quick diagnostics
-
-```bash
-strait doctor
-strait doctor --verbose
-```
-
-## Common issues
-
 <AccordionGroup>
-  <Accordion title="Not authenticated">
-    ```bash
-    strait auth login
-    # or
-    export STRAIT_API_KEY=strait_abc123...
-    ```
+  <Accordion title="Exit 4, code no_key">
+    No key was found. Run `strait login` at a terminal, or set `STRAIT_API_KEY`. `strait whoami` shows where the key comes from.
   </Accordion>
-
-  <Accordion title="No project specified">
-    ```bash
-    strait context create default --project proj_abc123
-    # or
-    export STRAIT_PROJECT=proj_abc123
-    # or pass --project on each command
-    ```
+  <Accordion title="login exits 4 in CI">
+    `login` needs a terminal. In CI set `STRAIT_API_KEY`, or store a key with `printf '%s' "$KEY" | strait login --with-token`.
   </Accordion>
-
-  <Accordion title="Server unreachable">
-    ```bash
-    strait version --check-server
-    strait health
-    ```
+  <Accordion title="A call to /v2/me answers 404">
+    The server is v1. CLI 0.2.0 needs a v2 server. Install CLI 0.1.x for v1.
   </Accordion>
-
-  <Accordion title="Permission denied">
-    Check your API key scopes:
-
-    ```bash
-    strait api-keys list --project proj_1
-    ```
+  <Accordion title="Exit 3, code upgrade_required">
+    The server asks for a newer CLI. Upgrade it. `strait version --check-server` shows the minimum.
   </Accordion>
-
-  <Accordion title="Resource not found">
-    Verify the resource exists:
-
-    ```bash
-    strait jobs list
-    strait workflows list
-    ```
+  <Accordion title="sync says sync_not_supported">
+    The server has no sync route yet. The route is a proposal in `docs/proposals/sync-route.md`. Until it ships, register code with `strait api call`.
   </Accordion>
-
-  <Accordion title="Config file errors">
-    ```bash
-    strait config path    # Find the file
-    strait config edit    # Edit and auto-validate
-    ```
+  <Accordion title="dev cannot start">
+    Check the code: `docker_missing` (install Docker), `docker_not_running` (start it), `port_in_use` (pass `--api-port` and `--worker-port`), `image_not_found` (pass `--image <ref>` or set `STRAIT_DEV_IMAGE`).
+  </Accordion>
+  <Accordion title="trigger says the slug matches a workflow and a job">
+    That is a usage error (exit 3) that lists both. Trigger by id (`wf_...` or `job_...`), or narrow with `--env`.
+  </Accordion>
+  <Accordion title="The credentials file is refused">
+    Run `chmod 600` on the path in the error.
+  </Accordion>
+  <Accordion title="Exit 8 after retries">
+    The server failed or is unreachable. Check `--server` and your network, or run `strait --debug <command>` to print each request's method, path and status to stderr.
   </Accordion>
 </AccordionGroup>
-
-## Debug a run
-
-```bash
-strait diagnose run <run-id>
-strait debug bundle <run-id>
-strait trace <run-id>
-```
-
-## Get help
-
-```bash
-strait --help
-strait <command> --help
-strait docs
-```

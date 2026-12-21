@@ -1,0 +1,15 @@
+---
+title: "version"
+description: "Print the CLI version and check it against the server"
+---
+
+```bash
+strait version [--short] [--check-server]
+```
+
+| Flag | Meaning |
+|---|---|
+| `--short` | print only the version number |
+| `--check-server` | read the server's `/health` and compare its minimum CLI version |
+
+Exit 3 with the code `upgrade_required` means upgrade the CLI.

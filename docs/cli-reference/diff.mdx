@@ -1,0 +1,12 @@
+---
+title: "diff"
+description: "Show what apply would change, without writing"
+---
+
+```bash
+strait diff [bundle-file] [--env e]
+```
+
+Reads the bundle (YAML or JSON), asks the server to check it against the project and prints what an apply would CREATE, UPDATE or SKIP, with the fields that change. A problem in the bundle is named with its path, such as `resources.jobs[2].slug`. Nothing is written. The output has a checksum that `apply` sends back.
+
+The answer has `file`, `environment`, `checksum`, `applied`, `created`, `updated`, `skipped`, `failed` and `diff` (rows with `action`, `resource_type`, `slug`, `path` and `fields`).

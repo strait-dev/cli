@@ -1,90 +1,40 @@
 ---
 title: "Configuration"
-description: "Customize the CLI with config files, env vars, output formats, and aliases"
+description: "Environment variables, config files, contexts and precedence"
 ---
 
-## Where config lives
+Precedence, highest first: flags, environment, the active context, the config file.
 
-The CLI checks these sources in order — first match wins:
+## Environment
 
-1. **Flags** you pass on the command (always win)
-2. **Environment variables** (`STRAIT_SERVER`, `STRAIT_API_KEY`, etc.)
-3. **Local config** (`.strait.yaml` in the current directory)
-4. **Global config** (`~/.config/strait/config.yaml`)
-
-### Edit your config
-
-```bash
-strait config path               # See where it lives
-strait config edit               # Open in $EDITOR
-strait config edit --editor vim  # Pick your editor
-```
-
-The CLI validates the file after you save, so you will know right away if something is off.
-
-## Environment variables
-
-| Variable | What it does |
+| Variable | Meaning |
 |---|---|
-| `STRAIT_SERVER` | API server URL |
-| `STRAIT_API_KEY` | API key for authentication |
-| `STRAIT_PROJECT` | Default project ID |
-| `STRAIT_FORMAT` | Output format (`table`, `json`, `yaml`, `csv`) |
-| `STRAIT_CONTEXT` | Active context name |
-| `NO_COLOR` | Disable color output |
-| `STRAIT_CI` | CI mode — no color, no interactive prompts |
+| `STRAIT_API_KEY` | The API key. Wins over anything stored. |
+| `STRAIT_SERVER` | The server URL. |
+| `STRAIT_PROJECT` | The project id, sent as `X-Project-Id`. |
+| `STRAIT_ORG` | The organization id. |
+| `STRAIT_FORMAT` | The default output format. |
+| `STRAIT_CONTEXT` | The context to use. |
+| `STRAIT_DEV_IMAGE` | The server image for `strait dev`. |
+| `NO_COLOR` | Disables color. |
 
-See the full list in the [Environment Variables reference](/cli-reference/environment-variables).
+The default server is `http://localhost:8080`.
 
-## Pick your output format
+## Config files
 
-Every command speaks six formats. Use whichever fits:
+The CLI reads `.strait.yaml` in the current folder first, else `~/.config/strait/config.yaml`. `strait config path` prints the one in use and `strait config edit` opens it. Keys of the config file: `server`, `api_key`, `project`, `org`, `format`, `aliases`, `active_context`, `contexts`. Prefer `strait login` over `api_key` in a file.
 
-```bash
-strait jobs list -o json       # Pipe to jq
-strait jobs list -o yaml       # Human-friendly structured data
-strait jobs list -o csv        # Drop into a spreadsheet
-strait jobs list -o wide       # More columns in the table
-strait jobs list -o go-template --output-template '{{.ID}} {{.Status}}'
-strait jobs list -o jsonpath --output-jsonpath '{.items[*].name}'
-```
-
-## Shell completion
-
-Tab completion saves keystrokes. Set it up once:
-
-<Tabs>
-  <Tab title="Bash">
-    ```bash
-    strait completion bash > /etc/bash_completion.d/strait
-    ```
-  </Tab>
-  <Tab title="Zsh">
-    ```bash
-    strait completion zsh > "${fpath[1]}/_strait"
-    ```
-  </Tab>
-  <Tab title="Fish">
-    ```bash
-    strait completion fish > ~/.config/fish/completions/strait.fish
-    ```
-  </Tab>
-  <Tab title="PowerShell">
-    ```powershell
-    strait completion powershell | Out-String | Invoke-Expression
-    ```
-  </Tab>
-</Tabs>
-
-## Create your own shortcuts
-
-Tired of typing `strait runs list --status failed`? Make an alias:
+## Contexts
 
 ```bash
-strait alias set rl "runs list --status failed"
-strait alias set trig "trigger"
-strait alias list
-strait alias delete rl
+strait context create staging --server https://api.staging.example --project proj_01
+strait context use staging
+strait context list
+strait context current
 ```
 
-Aliases expand before parsing, so you can alias entire command chains — flags and all.
+`--context` and `--project` override per command.
+
+## Where keys live
+
+`STRAIT_API_KEY`, then the OS keychain, then a 0600 credentials file. See [Authentication](/getting-started/authentication).

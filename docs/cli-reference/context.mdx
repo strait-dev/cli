@@ -1,43 +1,22 @@
 ---
 title: "context"
-description: "Manage CLI contexts for multiple environments"
+description: "Keep several servers or projects under names"
 ---
 
-## strait context create
-
-Create or update a named context.
+A context is a server, a project and a format under a name.
 
 ```bash
-strait context create prod --server https://api.strait.dev --project proj_1
-```
-
-| Flag | Description |
-|---|---|
-| `--server` | Server URL for this context |
-| `--project` | Default project ID |
-| `--format` | Default output format |
-| `--api-key` | API key for this context |
-
-## strait context use
-
-Switch to a named context.
-
-```bash
-strait context use prod
-```
-
-## strait context list
-
-List all configured contexts.
-
-```bash
+strait context create <name> [--server url] [--project id] [--format f] [--api-key key]
+strait context use <name>
 strait context list
-```
-
-## strait context current
-
-Show the currently active context.
-
-```bash
 strait context current
 ```
+
+| Flag of `create` | Meaning |
+|---|---|
+| `--server` | context server URL |
+| `--project` | default project for the context |
+| `--format` | default output format for the context |
+| `--api-key` | API key to store in the keychain for this context |
+
+`create` creates or updates. Override per command with `--context` and `--project`, or with `STRAIT_CONTEXT`. Sign in to a context with `strait login --context <name>`.

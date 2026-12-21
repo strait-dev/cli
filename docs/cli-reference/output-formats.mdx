@@ -1,64 +1,19 @@
 ---
-title: "Output Formats"
-description: "Six formats for humans and machines — table, JSON, YAML, CSV, Go templates, JSONPath"
+title: "Output formats"
+description: "JSON on stdout for machines, styled text on stderr for people"
 ---
 
-Every list and get command speaks six formats. Pick the one that fits your workflow.
+Machine output goes to stdout. Styled text goes to stderr. When stdout is not a terminal, or with `--format json`, every command prints JSON.
 
-## Available formats
-
-| Format | Description |
-|---|---|
-| `table` | Human-readable table (default in TTY) |
-| `json` | JSON object or array |
-| `yaml` | YAML document |
-| `csv` | Comma-separated values |
-| `wide` | Extended table with additional columns |
-| `go-template` | Custom output using Go templates |
-| `jsonpath` | Extract fields using JSONPath expressions |
-
-## Examples
-
-<CodeGroup>
-```bash Table (default)
-strait jobs list
-```
-
-```bash JSON
-strait jobs list -o json
-```
-
-```bash YAML
-strait jobs list -o yaml
-```
-
-```bash CSV
-strait jobs list -o csv
-```
-
-```bash Go template
-strait jobs list -o go-template --output-template '{{.ID}} {{.Slug}}'
-```
-
-```bash JSONPath
-strait jobs list -o jsonpath --output-jsonpath '{.items[*].name}'
-```
-</CodeGroup>
-
-## TTY vs piped output
-
-The CLI automatically detects whether output is going to a terminal or being piped:
-
-- **TTY (terminal)**: Styled output with colors and formatting goes to **stderr**
-- **Piped/redirected**: Machine-readable data (JSON) goes to **stdout**
-
-This means you can safely pipe output while still seeing status messages:
+Formats: `table`, `json`, `jsonl`, `compact`, `yaml`, `csv`, `go-template`, `jsonpath`.
 
 ```bash
-strait runs list -o json | jq '.[] | select(.status == "failed")'
+strait runs list --format table
+strait runs list --format jsonpath --output-jsonpath '$.data[*].id'
+strait runs list --format go-template --output-template '{{range .data}}{{.id}}{{"\n"}}{{end}}'
+strait runs list --quiet
 ```
 
-<Info>
-  Use `--no-color` or set `NO_COLOR=1` to disable color output in TTY mode.
-  Use `--ci` to disable both color and interactive prompts.
-</Info>
+A list answers `{"data": [...], "has_more": bool, "next_cursor": "..."}`. Pass `--cursor` or `--all`.
+
+Keys and secrets are redacted from all output. `strait api call --reveal` prints them: use it only for the one answer that creates a key.

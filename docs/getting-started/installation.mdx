@@ -1,92 +1,43 @@
 ---
 title: "Installation"
-description: "Install the Strait CLI on macOS, Linux, or Windows"
+description: "Install the strait CLI with Homebrew, go install or a release binary"
 ---
 
-Pick your preferred method — you will be up and running in under a minute.
+## Homebrew (macOS and Linux)
 
-<Tabs>
-  <Tab title="Homebrew">
-    The fastest way on macOS and Linux:
+```bash
+brew install strait-dev/tap/strait
+```
 
-    ```bash
-    brew install strait-dev/tap/strait
-    ```
-  </Tab>
+## Go
 
-  <Tab title="Go">
-    If you already have Go 1.26+ installed:
+Needs Go 1.27 or newer.
 
-    ```bash
-    go install github.com/strait-dev/cli/cmd/strait@latest
-    ```
-  </Tab>
+```bash
+go install github.com/strait-dev/cli/cmd/strait@latest
+```
 
-  <Tab title="Pre-built binaries">
-    Grab a binary from [GitHub Releases](https://github.com/strait-dev/cli/releases) — available for Linux, macOS, and Windows on both amd64 and arm64.
+## Release binaries
 
-    <CodeGroup>
-    ```bash macOS (Apple Silicon)
-    curl -L https://github.com/strait-dev/cli/releases/latest/download/strait_darwin_arm64.tar.gz | tar xz
-    sudo mv strait /usr/local/bin/
-    ```
+Download a binary for darwin, linux or windows from [GitHub Releases](https://github.com/strait-dev/cli/releases) and put it on your `PATH`.
 
-    ```bash macOS (Intel)
-    curl -L https://github.com/strait-dev/cli/releases/latest/download/strait_darwin_amd64.tar.gz | tar xz
-    sudo mv strait /usr/local/bin/
-    ```
-
-    ```bash Linux (amd64)
-    curl -L https://github.com/strait-dev/cli/releases/latest/download/strait_linux_amd64.tar.gz | tar xz
-    sudo mv strait /usr/local/bin/
-    ```
-    </CodeGroup>
-  </Tab>
-</Tabs>
-
-## Verify it works
+## Check the install
 
 ```bash
 strait version
+strait version --check-server
 ```
 
-You should see your version number, commit hash, build date, and Go version.
+`--check-server` reads the `/health` of your server and says whether this CLI is new enough for it. An exit code of 3 with the error code `upgrade_required` means you must upgrade the CLI.
 
-<Tip>
-  Run `strait version --check-update` at any time to see if a newer release is available.
-</Tip>
+<Warning>
+CLI 0.2.0 needs a Strait v2 server. If a call to `/v2/me` answers 404, the server is v1: install CLI 0.1.x instead.
+</Warning>
 
-## Set up shell completion
-
-Tab completion makes the CLI feel native. Set it up once and forget about it:
-
-<Tabs>
-  <Tab title="Bash">
-    ```bash
-    strait completion bash > /etc/bash_completion.d/strait
-    ```
-  </Tab>
-  <Tab title="Zsh">
-    ```bash
-    strait completion zsh > "${fpath[1]}/_strait"
-    ```
-  </Tab>
-  <Tab title="Fish">
-    ```bash
-    strait completion fish > ~/.config/fish/completions/strait.fish
-    ```
-  </Tab>
-  <Tab title="PowerShell">
-    ```powershell
-    strait completion powershell | Out-String | Invoke-Expression
-    ```
-  </Tab>
-</Tabs>
-
-## Keep it fresh
+## Shell completion
 
 ```bash
-strait upgrade
+strait completion zsh > "${fpath[1]}/_strait"
 ```
 
-That is it. Head to the [Quickstart](/getting-started/quickstart) to trigger your first run.
+Supported shells: `bash`, `zsh`, `fish`, `powershell`. See [completion](/cli-reference/completion).
