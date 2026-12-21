@@ -81,6 +81,12 @@ CI and in agents, or `strait login` for a person at a browser.
   its code version, its per-build URL, its workflows and jobs. Run it on every deploy: the same code answers
   `status: "unchanged"` and exits 0, and a retry after a network error registers nothing twice.
 - Workflows the endpoint no longer has are listed in `missing_workflows` and stay on the server.
+- A sync makes the synced code version current for the environment, older or not: a rollback is a sync of the
+  older build.
+- The first sync of an endpoint, and the first after its signing secret changed, must send the secret: set
+  `STRAIT_SIGNING_SECRET` to the app's value and add `--with-signing-secret` (the key needs `secrets:write`).
+  Error code `signing_secret_required` (exit 7) means exactly that. `describe_signature_invalid` means the
+  endpoint refused Strait's signature: the two secrets differ.
 - Error code `sync_not_supported` (exit 8) means the server has no sync route yet.
 - `strait diff [bundle-file]` shows what `strait apply` would CREATE, UPDATE or SKIP in the project's
   configuration (schedules, environments, subscriptions). `apply` applies exactly the diff it printed, and

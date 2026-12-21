@@ -47,6 +47,9 @@ type appState struct {
 	stdin io.Reader
 	// reveal turns off the redaction of keys in the output of one command.
 	reveal bool
+	// extraSecrets are values a command read, such as a signing secret, that are redacted from all output
+	// like the key.
+	extraSecrets []string
 	// env is what the CLI reads from the machine.
 	env environment
 	// keySource says where opts.apiKey came from: env, config, keychain or file.

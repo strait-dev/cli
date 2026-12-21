@@ -226,3 +226,55 @@ func TestSyncStopsWhenContextCanceled(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestSyncSendsTheSigningSecretOnlyWhenGiven(t *testing.T) {
+	t.Parallel()
+	secret := strings.Repeat("s", 40)
+	tests := []struct {
+		name   string
+		secret string
+	}{
+		{"without", ""},
+		{"with", secret},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			srv := &fakeServer{steps: []step{{resp: created()}}}
+			tgt := target
+			tgt.SigningSecret = tt.secret
+			if _, err := sync.Sync(context.Background(), srv, tgt); err != nil {
+				t.Fatalf("Sync: %v", err)
+			}
+			if got := srv.calls[0].SigningSecret; got != tt.secret {
+				t.Fatalf("sent secret %q, want %q", got, tt.secret)
+			}
+		})
+	}
+}
+
+func TestSyncRejectsASigningSecretOfTheWrongSize(t *testing.T) {
+	t.Parallel()
+	for _, n := range []int{1, 31, 4097} {
+		srv := &fakeServer{steps: []step{{resp: created()}}}
+		tgt := target
+		tgt.SigningSecret = strings.Repeat("s", n)
+		_, err := sync.Sync(context.Background(), srv, tgt)
+		if api.ExitCode(err) != api.ExitConfigError || len(srv.calls) != 0 {
+			t.Fatalf("%d bytes: exit %d, calls %d; want 3 and no call", n, api.ExitCode(err), len(srv.calls))
+		}
+	}
+}
+
+func TestSyncSigningSecretRequiredNamesTheFlag(t *testing.T) {
+	t.Parallel()
+	srv := &fakeServer{steps: []step{{err: &api.Error{
+		Status: http.StatusUnprocessableEntity, Code: sync.CodeSigningSecretRequired, Message: "the endpoint is new", Field: "signing_secret",
+	}}}}
+	_, err := sync.Sync(context.Background(), srv, target)
+	shaped := api.As(err)
+	if shaped.Code != sync.CodeSigningSecretRequired || api.ExitCode(err) != api.ExitValidation ||
+		!strings.Contains(shaped.Hint, "--with-signing-secret") || !strings.Contains(shaped.Hint, "STRAIT_SIGNING_SECRET") {
+		t.Fatalf("code %q exit %d hint %q", shaped.Code, api.ExitCode(err), shaped.Hint)
+	}
+}

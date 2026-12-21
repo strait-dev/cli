@@ -4,7 +4,7 @@ description: "Tell Strait which code is live at your serve URL"
 ---
 
 ```bash
-strait sync --url <serve URL> --env <environment> [--wait-ready 2m]
+strait sync --url <serve URL> --env <environment> [--wait-ready 2m] [--with-signing-secret]
 ```
 
 Run it in CI after the host deploy. Strait makes a signed describe call to your live endpoint and registers what it answers with: the code version, the per-build URL, and the workflows and jobs.
@@ -14,14 +14,29 @@ Run it in CI after the host deploy. Strait makes a signed describe call to your 
 | `--url` | the URL where your app's `serve()` answers (required) |
 | `--env` | the environment that receives the code, such as `production` (required) |
 | `--wait-ready` | poll the URL until it answers (any status below 500), for at most this long, before syncing |
+| `--with-signing-secret` | send the app's signing secret, read from `STRAIT_SIGNING_SECRET` |
 
 - The same code version with the same definitions answers `"changed": false` and exits 0.
 - A retry after a network error registers nothing twice.
 - Workflows the endpoint no longer has are listed in `missing_workflows` and stay on the server: sync removes nothing.
+- A sync makes the synced code version current for the environment, older or not. To roll back, sync the older build.
 - There is no canary mode. A job canary stays reachable through `strait api`.
+
+## The signing secret
+
+Strait signs every call to your endpoint with a secret your app also holds. The first sync of an endpoint, and the first one after you change the secret, must send it:
+
+```bash
+STRAIT_SIGNING_SECRET=... strait sync --url https://app.example.com/api/strait --env production --with-signing-secret
+```
+
+The key then needs the `secrets:write` permission. Without `--with-signing-secret` the secret is never sent, even when the variable is set, so a CI key without `secrets:write` keeps working on every other sync. The secret is read only from the environment and never printed. It must be 32 to 4096 bytes.
+
+- `signing_secret_required` (exit 7): the endpoint is new to Strait. Run again with `--with-signing-secret`.
+- `describe_signature_invalid` (exit 8): the endpoint refused Strait's signature, so Strait and the app hold different secrets.
 
 The answer has `environment`, `code_version`, `url`, `per_build_url`, `status`, `workflows`, `jobs`, `missing_workflows` and `changed`.
 
 <Note>
-The server route (`POST /v2/endpoints/sync`) is a proposal. Until it ships, sync fails with the error code `sync_not_supported` and exit 8. Other codes: `environment_not_found`, `endpoint_unreachable`, `describe_signature_invalid`.
+The server route (`POST /v2/endpoints/sync`) is a proposal. Until it ships, sync fails with the error code `sync_not_supported` and exit 8. Other codes: `environment_not_found`, `endpoint_unreachable`, `describe_signature_invalid`, `signing_secret_required`.
 </Note>

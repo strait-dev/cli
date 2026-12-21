@@ -6,6 +6,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Added
+
+- `strait sync --with-signing-secret` sends the app's signing secret from `STRAIT_SIGNING_SECRET`, for the first sync of an endpoint and after its secret changed. Without the flag the secret is never sent, and it is never printed. The server's `signing_secret_required` refusal names the flag.
+
 ### Fixed
 
 - `strait dev stop` and `dev status` no longer count a program that is just starting under a reused pid as the app the CLI started, so `dev stop` cannot signal it.
