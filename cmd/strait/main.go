@@ -84,7 +84,17 @@ func reportError(state *appState, err error, args []string, stdout, stderr io.Wr
 		styles.Fprintln(stderr, output.ErrorLine(body))
 		return api.ExitCode(err)
 	}
+	code := api.ExitCode(err)
 	shaped := api.As(err)
+	var chosen *exitError
+	if errors.As(err, &chosen) {
+		// The command chose its exit code: a script's own, or one for a local stack.
+		code = chosen.Code
+		if chosen.Err == nil {
+			return code
+		}
+		shaped = api.As(chosen.Err)
+	}
 	format := state.opts.outputFormat
 	if format == "" {
 		format = formatFromArgs(args, state.env.Getenv("STRAIT_FORMAT"))
@@ -98,7 +108,7 @@ func reportError(state *appState, err error, args []string, stdout, stderr io.Wr
 	if werr := output.WriteError(stdout, stderr, body, output.ErrorsAsJSON(format, state.stdoutIsTTY()), state.secrets()...); werr != nil {
 		fmt.Fprintln(stderr, shaped.Message)
 	}
-	return api.ExitCode(err)
+	return code
 }
 
 // formatFromArgs finds the output format when cobra failed before the flags

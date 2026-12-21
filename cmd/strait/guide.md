@@ -14,7 +14,7 @@ is live.
 
 ## The loop
 
-Run these in order. Each step has a command; `strait <command> --help` and `strait commands --json` give
+Run these in order (`init`, `dev --detach`, run the app, `trigger --wait`, `runs steps`, `test`). Each step has a command; `strait <command> --help` and `strait commands --json` give
 its exact flags. A command that your build does not have yet is missing from `strait commands --json`: that
 list is the truth about this binary.
 
@@ -22,12 +22,19 @@ list is the truth about this binary.
    nothing is stored.
 2. `strait init --host <vercel|cloudflare|express|lambda|netlify>` writes a TypeScript project with one
    workflow, one test and the scripts. It also writes an `AGENTS.md` section and a skill file.
-3. `strait dev --detach` starts the local stack (a Strait server, Postgres and Redis in Docker) and the
-   app, and returns at once. `strait dev status`, `strait dev logs` and `strait dev stop` manage it.
+3. `strait dev` starts the local stack (a Strait server, Postgres and Redis in Docker), runs the `dev` script
+   of the project with the stack's settings in its environment, and streams the app's output; Ctrl-C drains
+   and removes the stack. An agent cannot hold a foreground process, so it uses `strait dev --detach`: it
+   starts the stack only and prints its status as JSON (`api_url`, `worker_addr`, `project_id`), then you run
+   the app yourself. `strait dev status`, `strait dev logs [--follow]` and `strait dev stop` manage it. Until
+   the server publishes an image, pass `--image <ref>` or set `STRAIT_DEV_IMAGE`. `dev` needs no key: it uses
+   the key of its own local server and never reads or sends the one you signed in with.
 4. `strait trigger <workflow-or-job> --input '{...}' --wait` starts a run and returns the final run.
 5. `strait runs list --status failed`, `strait runs get <run-id>`, `strait runs steps <run-id>` and
    `strait runs logs <run-id>` show what happened. `strait runs replay <run-id> --from start` runs it again.
-6. `strait test` runs the project's tests offline, with no key and no server.
+6. `strait test [-- args]` runs the `test` script with `STRAIT_TEST=1` and without any key or server address,
+   so the tests run offline against the SDK's in-memory engine. Its exit code is the script's. No `test`
+   script is exit 3.
 7. In CI, after the host deploys: `strait sync --url <serve-url> --env production` tells Strait which code
    is live, then `strait apply --env production` applies the project's configuration (schedules,
    environments, subscriptions). `strait diff` shows what apply would change.
