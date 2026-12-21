@@ -40,8 +40,7 @@ func ensureDocker(ctx context.Context, r Runner) error {
 
 // classifyRunError turns the failure of `docker run` into an error with a code and a hint.
 func classifyRunError(args []string, err error) error {
-	var ce *CommandError
-	if errors.As(err, &ce) {
+	if ce, ok := errors.AsType[*CommandError](err); ok {
 		low := strings.ToLower(ce.Stderr)
 		switch {
 		case strings.Contains(low, "port is already allocated"), strings.Contains(low, "address already in use"):
@@ -111,10 +110,11 @@ func (s *Stack) Logs(ctx context.Context, w io.Writer, follow bool) error {
 		args = append(args, "--follow")
 	}
 	args = append(args, s.server())
-	if _, err := s.runner.Run(ctx, Command{Args: args, Stdout: w}); err != nil {
-		if follow && ctx.Err() != nil {
-			return nil
-		}
+	_, err := s.runner.Run(ctx, Command{Args: args, Stdout: w})
+	if follow && ctx.Err() != nil {
+		return nil //nolint:nilerr // following ends when the context does: that is not a failure
+	}
+	if err != nil {
 		return fmt.Errorf("read the server log: %w", err)
 	}
 	return nil
@@ -130,12 +130,12 @@ func (s *Stack) Logs(ctx context.Context, w io.Writer, follow bool) error {
 func (s *Stack) Stop(ctx context.Context) error {
 	data := strconv.Itoa(dataStopTimeout)
 	steps := [][]string{
-		{"stop", "--time", s.stopSeconds(), s.server()},
-		{"rm", "--force", "--volumes", s.server()},
-		{"stop", "--time", data, s.redis()},
-		{"rm", "--force", "--volumes", s.redis()},
-		{"stop", "--time", data, s.postgres()},
-		{"rm", "--force", "--volumes", s.postgres()},
+		{cmdStop, flagTime, s.stopSeconds(), s.server()},
+		{"rm", flagForce, flagVolumes, s.server()},
+		{cmdStop, flagTime, data, s.redis()},
+		{"rm", flagForce, flagVolumes, s.redis()},
+		{cmdStop, flagTime, data, s.postgres()},
+		{"rm", flagForce, flagVolumes, s.postgres()},
 		{"network", "rm", s.network()},
 		{"volume", "rm", s.volume()},
 	}
@@ -162,8 +162,8 @@ func (s *Stack) Stop(ctx context.Context) error {
 }
 
 func alreadyGone(err error) bool {
-	var ce *CommandError
-	if !errors.As(err, &ce) {
+	ce, ok := errors.AsType[*CommandError](err)
+	if !ok {
 		return false
 	}
 	low := strings.ToLower(ce.Stderr)
@@ -188,7 +188,7 @@ func WithHTTPClient(c *http.Client) LoadOption { return func(s *Stack) { s.http 
 // state file.
 func Load(stateDir string, opts ...LoadOption) (*Stack, error) {
 	if stateDir == "" {
-		dir, err := defaultStateDir()
+		dir, err := defaultStateDir(osGetenv)
 		if err != nil {
 			return nil, err
 		}

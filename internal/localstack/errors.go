@@ -17,7 +17,7 @@ const (
 	CodeSeedFailed       = "dev_seed_failed"
 	CodeStartFailed      = "dev_start_failed"
 	CodeStopFailed       = "dev_stop_failed"
-	CodeNoSecrets        = "dev_secrets_missing"
+	CodeNoSecrets        = "dev_secrets_missing" //nolint:gosec // G101: an error code, not a credential
 )
 
 // Error is a failure of the local stack with a stable code and a hint that
@@ -44,8 +44,7 @@ func (e *Error) Unwrap() error {
 
 // CodeOf returns the code of the first *Error in the chain, or "".
 func CodeOf(err error) string {
-	var le *Error
-	if errors.As(err, &le) {
+	if le, ok := errors.AsType[*Error](err); ok {
 		return le.Code
 	}
 	return ""
@@ -53,8 +52,7 @@ func CodeOf(err error) string {
 
 // HintOf returns the hint of the first *Error in the chain, or "".
 func HintOf(err error) string {
-	var le *Error
-	if errors.As(err, &le) {
+	if le, ok := errors.AsType[*Error](err); ok {
 		return le.Hint
 	}
 	return ""

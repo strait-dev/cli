@@ -13,9 +13,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -55,6 +57,16 @@ const (
 	secretBytes     = 32
 	passwordBytes   = 16
 	stateDirName    = "strait"
+	portsNeeded     = 2 // one for the API and one for the worker gateway
+
+	flagLabel   = "--label"
+	flagName    = "--name"
+	flagTime    = "--time"
+	flagForce   = "--force"
+	flagNetwork = "--network"
+	flagVolumes = "--volumes"
+	cmdStop     = "stop"
+	cmdRun      = "run"
 )
 
 // Options configure Start.
@@ -74,6 +86,8 @@ type Options struct {
 	// Secrets keeps the local key and signing secret away from dev.json. Nil puts them in
 	// dev.json, which is mode 0600 in a folder of mode 0700.
 	Secrets SecretStore
+	// Getenv reads the environment, for the state folder. Nil means the real environment.
+	Getenv func(string) string
 	// HTTPClient calls the local server. Nil means a client with timeouts.
 	HTTPClient *http.Client
 	// APIPort and WorkerPort are the host ports of the API and the gRPC worker gateway.
@@ -134,7 +148,7 @@ func Start(ctx context.Context, opts Options) (*Stack, error) {
 	if err := s.refuseExisting(ctx); err != nil {
 		return nil, err
 	}
-	if err := s.assignPorts(opts.APIPort, opts.WorkerPort); err != nil {
+	if err := s.assignPorts(ctx, opts.APIPort, opts.WorkerPort); err != nil {
 		return nil, err
 	}
 	sec, err := newSecrets()
@@ -165,7 +179,11 @@ func newStack(opts Options) (*Stack, error) {
 	dir := opts.StateDir
 	if dir == "" {
 		var err error
-		if dir, err = defaultStateDir(); err != nil {
+		getenv := opts.Getenv
+		if getenv == nil {
+			getenv = osGetenv
+		}
+		if dir, err = defaultStateDir(getenv); err != nil {
 			return nil, err
 		}
 	}
@@ -194,11 +212,17 @@ func ResolveStateDir(dir string) (string, error) {
 	if dir != "" {
 		return dir, nil
 	}
-	return defaultStateDir()
+	return defaultStateDir(osGetenv)
 }
 
-func defaultStateDir() (string, error) {
-	if x := os.Getenv("XDG_STATE_HOME"); x != "" {
+// osGetenv reads the real environment. It is the one place this package does, so every other read goes
+// through an injected function and tests never see the developer's machine.
+func osGetenv(name string) string {
+	return os.Getenv(name) //nolint:forbidigo // the boundary: callers inject Options.Getenv in tests
+}
+
+func defaultStateDir(getenv func(string) string) (string, error) {
+	if x := getenv("XDG_STATE_HOME"); x != "" {
 		return filepath.Join(x, stateDirName), nil
 	}
 	home, err := os.UserHomeDir()
@@ -210,6 +234,17 @@ func defaultStateDir() (string, error) {
 
 // StateDir is the folder of dev.json. The CLI keeps the files of the app it started there too.
 func (s *Stack) StateDir() string { return s.stateDir }
+
+// AppEnv is the environment the app of the project needs to reach this stack.
+// It holds secrets: pass it to the app and nowhere else.
+func (s *Stack) AppEnv() []string {
+	return []string{
+		"STRAIT_API_URL=" + s.APIURL,
+		"STRAIT_API_KEY=" + s.Key.Reveal(),
+		"STRAIT_WORKER_ADDR=" + s.WorkerAddr,
+		"STRAIT_SIGNING_SECRET=" + s.SigningSecret.Reveal(),
+	}
+}
 
 // Names of the resources.
 func (s *Stack) network() string  { return s.Name }
@@ -223,19 +258,19 @@ func (s *Stack) stopSeconds() string {
 	return strconv.Itoa(int((s.drain + stopGrace) / time.Second))
 }
 
-func (s *Stack) assignPorts(api, worker int) error {
+func (s *Stack) assignPorts(ctx context.Context, api, worker int) error {
 	if api != 0 {
-		if err := checkPortFree(api, "API"); err != nil {
+		if err := checkPortFree(ctx, api, "API"); err != nil {
 			return err
 		}
 	}
 	if worker != 0 {
-		if err := checkPortFree(worker, "worker gateway"); err != nil {
+		if err := checkPortFree(ctx, worker, "worker gateway"); err != nil {
 			return err
 		}
 	}
 	if api == 0 || worker == 0 {
-		free, err := freePorts(2) //nolint:mnd // one for the API and one for the worker gateway
+		free, err := freePorts(ctx, portsNeeded)
 		if err != nil {
 			return err
 		}
@@ -255,7 +290,7 @@ func (s *Stack) refuseExisting(ctx context.Context) error {
 	old, err := Load(s.stateDir, WithRunner(s.runner), WithHTTPClient(s.http), WithSecretStore(s.store))
 	if err != nil {
 		// No file, or a damaged one: either way no stack to protect. The next write replaces it.
-		return nil //nolint:nilerr // see above
+		return nil
 	}
 	status, err := old.Status(ctx)
 	if err == nil && status.Running {
@@ -350,12 +385,31 @@ func (s *Stack) run(ctx context.Context, args ...string) ([]byte, error) {
 }
 
 func (s *Stack) bringUp(ctx context.Context, logs io.Writer, sec secrets, seeder Seeder, readyTimeout time.Duration) error {
+	if err := s.createResources(ctx, logs); err != nil {
+		return err
+	}
+	if err := s.startData(ctx, logs, sec, readyTimeout); err != nil {
+		return err
+	}
+	fmt.Fprintf(logs, "starting the strait server (%s)\n", s.Image)
+	if err := s.runContainer(ctx, s.serverCommand(sec)); err != nil {
+		return err
+	}
+	fmt.Fprintf(logs, "waiting for %s\n", s.readyURL())
+	if err := s.waitReady(ctx, readyTimeout); err != nil {
+		return err
+	}
+	return s.seedProject(ctx, logs, sec, seeder)
+}
+
+// createResources makes the network and the database volume.
+func (s *Stack) createResources(ctx context.Context, logs io.Writer) error {
 	steps := []struct {
 		say  string
 		args []string
 	}{
-		{"creating the network", []string{"network", "create", "--label", s.label(), s.network()}},
-		{"creating the database volume", []string{"volume", "create", "--label", s.label(), s.volume()}},
+		{"creating the network", []string{"network", "create", flagLabel, s.label(), s.network()}},
+		{"creating the database volume", []string{"volume", "create", flagLabel, s.label(), s.volume()}},
 	}
 	for _, st := range steps {
 		fmt.Fprintf(logs, "%s\n", st.say)
@@ -363,7 +417,11 @@ func (s *Stack) bringUp(ctx context.Context, logs io.Writer, sec secrets, seeder
 			return startFailed(st.say, err)
 		}
 	}
+	return nil
+}
 
+// startData starts Postgres and Redis and waits until both answer.
+func (s *Stack) startData(ctx context.Context, logs io.Writer, sec secrets, readyTimeout time.Duration) error {
 	fmt.Fprintf(logs, "starting postgres\n")
 	if err := s.runContainer(ctx, s.postgresCommand(sec)); err != nil {
 		return err
@@ -378,32 +436,23 @@ func (s *Stack) bringUp(ctx context.Context, logs io.Writer, sec secrets, seeder
 	}); err != nil {
 		return err
 	}
-	if err := s.waitFor(ctx, "redis", readyTimeout, func(ctx context.Context) bool {
+	return s.waitFor(ctx, "redis", readyTimeout, func(ctx context.Context) bool {
 		out, err := s.run(ctx, "exec", s.redis(), "redis-cli", "ping")
 		return err == nil && strings.TrimSpace(string(out)) == "PONG"
-	}); err != nil {
-		return err
-	}
+	})
+}
 
-	fmt.Fprintf(logs, "starting the strait server (%s)\n", s.Image)
-	if err := s.runContainer(ctx, s.serverCommand(sec)); err != nil {
-		return err
-	}
-	fmt.Fprintf(logs, "waiting for %s\n", s.readyURL())
-	if err := s.waitReady(ctx, readyTimeout); err != nil {
-		return err
-	}
-
+// seedProject makes the local project and key and stores them.
+func (s *Stack) seedProject(ctx context.Context, logs io.Writer, sec secrets, seeder Seeder) error {
 	fmt.Fprintf(logs, "making the local project and key\n")
 	seed, err := seeder.Seed(ctx, SeedTarget{
 		APIURL: s.APIURL, InternalSecret: sec.internal, Server: s.server(), Runner: s.runner, HTTP: s.http,
 	})
 	if err != nil {
-		var le *Error
-		if errors.As(err, &le) {
+		if _, ok := errors.AsType[*Error](err); ok {
 			return err
 		}
-		return &Error{Code: CodeSeedFailed, Message: "make the local project and key failed", Hint: "run `strait dev logs`, then `strait dev stop` and start again", Err: err}
+		return &Error{Code: CodeSeedFailed, Message: "make the local project and key failed", Hint: hintLogsThenRestart, Err: err}
 	}
 	s.ProjectID, s.Key = seed.ProjectID, seed.Key
 	return s.persistSecrets()
@@ -503,7 +552,7 @@ func (s *Stack) logTail(ctx context.Context) string {
 func (s *Stack) postgresCommand(sec secrets) Command {
 	return Command{
 		Args: []string{
-			"run", "-d", "--name", s.postgres(), "--network", s.network(), "--label", s.label(),
+			cmdRun, "-d", flagName, s.postgres(), flagNetwork, s.network(), flagLabel, s.label(),
 			"-v", s.volume() + ":/var/lib/postgresql",
 			"-e", "POSTGRES_USER=" + dbUser, "-e", "POSTGRES_DB=" + dbName, "-e", "POSTGRES_PASSWORD",
 			PostgresImage,
@@ -514,21 +563,22 @@ func (s *Stack) postgresCommand(sec secrets) Command {
 
 func (s *Stack) redisCommand() Command {
 	return Command{Args: []string{
-		"run", "-d", "--name", s.redis(), "--network", s.network(), "--label", s.label(),
+		cmdRun, "-d", flagName, s.redis(), flagNetwork, s.network(), flagLabel, s.label(),
 		RedisImage, "redis-server", "--save", "", "--appendonly", "no",
 	}}
 }
 
 func (s *Stack) serverCommand(sec secrets) Command {
-	dbURL := fmt.Sprintf("postgres://%s:%s@%s:%d/%s?sslmode=disable", dbUser, sec.dbPassword.Reveal(), s.postgres(), dbPort, dbName)
-	args := []string{
-		"run", "-d", "--name", s.server(), "--network", s.network(), "--label", s.label(),
+	dbURL := "postgres://" + dbUser + ":" + sec.dbPassword.Reveal() + "@" +
+		net.JoinHostPort(s.postgres(), strconv.Itoa(dbPort)) + "/" + dbName + "?sslmode=disable"
+	base := []string{
+		cmdRun, "-d", flagName, s.server(), flagNetwork, s.network(), flagLabel, s.label(),
 		"--stop-timeout", s.stopSeconds(),
 		"--add-host", "host.docker.internal:host-gateway",
 		"-p", fmt.Sprintf("%s:%d:%d", loopback, s.apiPort, serverAPIPort),
 		"-p", fmt.Sprintf("%s:%d:%d", loopback, s.wrkPort, serverGRPCPort),
 	}
-	for _, kv := range []string{
+	plain := []string{
 		"PORT=" + strconv.Itoa(serverAPIPort),
 		"STRAIT_ENV=development",
 		"MIGRATION_MODE=auto",
@@ -540,8 +590,6 @@ func (s *Stack) serverCommand(sec secrets) Command {
 		"GRPC_PORT=" + strconv.Itoa(serverGRPCPort),
 		"GRPC_ALLOW_PLAINTEXT=true",
 		"WORKER_DRAIN_TIMEOUT=" + s.drain.String(),
-	} {
-		args = append(args, "-e", kv)
 	}
 	env := []string{
 		"DATABASE_URL=" + dbURL,
@@ -550,21 +598,21 @@ func (s *Stack) serverCommand(sec secrets) Command {
 		"ENCRYPTION_KEY=" + sec.encryption.Reveal(),
 		"SECRET_ENCRYPTION_KEY=" + sec.sealing.Reveal(),
 	}
+	// The secrets are named, never valued, on the command line: docker reads each value from its own environment.
+	names := make([]string, 0, len(env))
 	for _, kv := range env {
 		name, _, _ := strings.Cut(kv, "=")
-		args = append(args, "-e", name)
+		names = append(names, name)
 	}
-	args = append(args, s.Image, "serve", "--mode", "all")
+	args := slices.Concat(base, envFlags(plain), envFlags(names), []string{s.Image, "serve", "--mode", "all"})
 	return Command{Args: args, Env: env}
 }
 
-// AppEnv is the environment the app of the project needs to reach this stack.
-// It holds secrets: pass it to the app and nowhere else.
-func (s *Stack) AppEnv() []string {
-	return []string{
-		"STRAIT_API_URL=" + s.APIURL,
-		"STRAIT_API_KEY=" + s.Key.Reveal(),
-		"STRAIT_WORKER_ADDR=" + s.WorkerAddr,
-		"STRAIT_SIGNING_SECRET=" + s.SigningSecret.Reveal(),
+// envFlags turns each entry into a "-e entry" pair of arguments.
+func envFlags(entries []string) []string {
+	out := make([]string, 0, 2*len(entries))
+	for _, e := range entries {
+		out = append(out, "-e", e)
 	}
+	return out
 }

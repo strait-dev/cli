@@ -1,6 +1,7 @@
 package localstack
 
 import (
+	"context"
 	"fmt"
 	"net"
 	"strconv"
@@ -10,7 +11,7 @@ const loopback = "127.0.0.1"
 
 // freePorts returns n distinct free loopback TCP ports. The listeners stay
 // open until all are chosen, so no two are the same.
-func freePorts(n int) ([]int, error) {
+func freePorts(ctx context.Context, n int) ([]int, error) {
 	listeners := make([]net.Listener, 0, n)
 	defer func() {
 		for _, l := range listeners {
@@ -18,8 +19,9 @@ func freePorts(n int) ([]int, error) {
 		}
 	}()
 	ports := make([]int, 0, n)
+	var lc net.ListenConfig
 	for range n {
-		l, err := net.Listen("tcp", net.JoinHostPort(loopback, "0"))
+		l, err := lc.Listen(ctx, "tcp", net.JoinHostPort(loopback, "0"))
 		if err != nil {
 			return nil, fmt.Errorf("find a free port: %w", err)
 		}
@@ -34,8 +36,9 @@ func freePorts(n int) ([]int, error) {
 }
 
 // checkPortFree reports an *Error with CodePortInUse when the port cannot be bound.
-func checkPortFree(port int, what string) error {
-	l, err := net.Listen("tcp", net.JoinHostPort(loopback, strconv.Itoa(port)))
+func checkPortFree(ctx context.Context, port int, what string) error {
+	var lc net.ListenConfig
+	l, err := lc.Listen(ctx, "tcp", net.JoinHostPort(loopback, strconv.Itoa(port)))
 	if err != nil {
 		return portInUse(port, what, err)
 	}

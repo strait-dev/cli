@@ -23,7 +23,7 @@ const (
 	seedBodyLimit      = 1 << 20
 	seedHTTPTimeout    = 30 * time.Second
 	seedErrorLimit     = 300
-	internalSecretHdr  = "X-Internal-Secret"
+	internalAuthHeader = "X-Internal-Secret"
 	actorIDHdr         = "X-Actor-Id"
 )
 
@@ -74,6 +74,9 @@ type SeedDevOutput struct {
 
 const seedKeyPrefix = "strait_"
 
+// hintLogsThenRestart is the next step after a failure of the local server.
+const hintLogsThenRestart = "run `strait dev logs`, then `strait dev stop` and start again"
+
 // seedCommandExists says whether the server image has `strait seed-dev`. It does not yet (server plan Q7),
 // so DefaultSeeder uses the internal routes only. Flip it, and nothing else, when the command ships and
 // prints SeedDevOutput; SeedCommand then runs first and falls back to the routes only when the image
@@ -107,11 +110,10 @@ const (
 func (SeedCommand) Seed(ctx context.Context, t SeedTarget) (Seed, error) {
 	out, err := t.Runner.Run(ctx, Command{Args: []string{"exec", t.Server, "strait", "seed-dev"}})
 	if err != nil {
-		var ce *CommandError
-		if errors.As(err, &ce) && seedCommandMissing(ce) {
+		if ce, ok := errors.AsType[*CommandError](err); ok && seedCommandMissing(ce) {
 			return Seed{}, fmt.Errorf("seed-dev: %w", ErrSeedUnsupported)
 		}
-		return Seed{}, &Error{Code: CodeSeedFailed, Message: "strait seed-dev failed", Hint: "run `strait dev logs`, then `strait dev stop` and start again", Err: err}
+		return Seed{}, &Error{Code: CodeSeedFailed, Message: "strait seed-dev failed", Hint: hintLogsThenRestart, Err: err}
 	}
 	return ParseSeedDevOutput(out)
 }
@@ -229,7 +231,7 @@ func (c *internalClient) do(ctx context.Context, method, path, actor string, bod
 	if err != nil {
 		return fmt.Errorf("build the request: %w", err)
 	}
-	req.Header.Set(internalSecretHdr, c.secret.Reveal())
+	req.Header.Set(internalAuthHeader, c.secret.Reveal())
 	req.Header.Set("Accept", "application/json")
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
@@ -250,7 +252,7 @@ func (c *internalClient) do(ctx context.Context, method, path, actor string, bod
 		return &Error{
 			Code:    CodeSeedFailed,
 			Message: fmt.Sprintf("%s %s answered %d: %s", method, path, resp.StatusCode, truncate(string(raw), seedErrorLimit)),
-			Hint:    "run `strait dev logs`, then `strait dev stop` and start again",
+			Hint:    hintLogsThenRestart,
 		}
 	}
 	if out == nil {

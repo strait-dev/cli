@@ -64,13 +64,19 @@ func (e *CommandError) Unwrap() error {
 // ExecRunner runs the docker binary. The zero value uses "docker" from PATH.
 type ExecRunner struct {
 	Binary string
+	// Environ returns the environment the docker process inherits. Nil means the environment of this process.
+	Environ func() []string
 }
 
 // Run implements Runner.
 func (r ExecRunner) Run(ctx context.Context, c Command) ([]byte, error) {
 	bin := cmp.Or(r.Binary, defaultDockerBinary)
-	cmd := exec.CommandContext(ctx, bin, c.Args...) //nolint:gosec // the arguments are built by this package from its own settings
-	cmd.Env = append(os.Environ(), c.Env...)
+	cmd := exec.CommandContext(ctx, bin, c.Args...)
+	environ := r.Environ
+	if environ == nil {
+		environ = os.Environ //nolint:forbidigo // the one place the real environment goes to docker; tests set ExecRunner.Environ
+	}
+	cmd.Env = append(environ(), c.Env...)
 	cmd.WaitDelay = waitDelay
 	var stdout, stderr bytes.Buffer
 	if c.Stdout != nil {
@@ -83,8 +89,7 @@ func (r ExecRunner) Run(ctx context.Context, c Command) ([]byte, error) {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return nil, fmt.Errorf("docker %s: %w", subcommand(c.Args), ctxErr)
 		}
-		var exitErr *exec.ExitError
-		if errors.As(err, &exitErr) {
+		if exitErr, ok := errors.AsType[*exec.ExitError](err); ok {
 			return stdout.Bytes(), &CommandError{
 				Subcommand: subcommand(c.Args),
 				ExitCode:   exitErr.ExitCode(),
