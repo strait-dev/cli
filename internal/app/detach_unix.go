@@ -22,6 +22,13 @@ const wrapperScript = `f=$1; shift; "$@"; code=$?; printf '%s' "$code" > "$f"; e
 // ownGroup tells a group this package started from a process that later got the same number.
 const wrapperName = "strait-app"
 
+// argsRereads and argsRereadDelay bound how long ownGroup waits for a leader with no arguments to show
+// them: a program that has just started shows them within a few milliseconds.
+const (
+	argsRereads     = 10
+	argsRereadDelay = 10 * time.Millisecond
+)
+
 // psTimeout bounds the call of ps that reads the arguments of a process where /proc has none.
 const psTimeout = 2 * time.Second
 
@@ -83,21 +90,38 @@ func ownGroup(ctx context.Context, pid int) bool {
 	if err := syscall.Kill(pid, 0); errors.Is(err, syscall.ESRCH) {
 		return true
 	}
-	info, ok := readProcess(ctx, pid)
-	if !ok {
-		// The leader may have ended between the two checks: its members are then ours.
-		return errors.Is(syscall.Kill(pid, 0), syscall.ESRCH)
+	for attempt := 0; ; attempt++ {
+		info, ok := readProcess(ctx, pid)
+		if !ok {
+			// The leader may have ended between the two checks: its members are then ours.
+			return errors.Is(syscall.Kill(pid, 0), syscall.ESRCH)
+		}
+		if !info.noArgs {
+			return strings.Contains(info.args, wrapperName)
+		}
+		// A zombie leader is the one Start started, and the members left are ours. A leader with no
+		// arguments that is not a zombie is either on its way out or a program that is just starting: the
+		// kernel shows no arguments for a moment after exec. Read again until the arguments appear or the
+		// process becomes a zombie; one that stays without arguments is treated as on its way out.
+		if info.zombie || attempt == argsRereads {
+			return true
+		}
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(argsRereadDelay):
+		}
 	}
-	return info.ending || strings.Contains(info.args, wrapperName)
 }
 
 // processInfo is what ownGroup needs to know about the leader of a group.
 type processInfo struct {
 	args string
-	// ending is true for a process that has ended and is not reaped yet, or is on its way out: it has
-	// no argument list left, so it cannot be told from ours, but a leader that is going away is the
-	// one Start started, and the members that remain are ours.
-	ending bool
+	// noArgs is true when the process shows no argument list: it has ended or is exiting, or it has just
+	// started a new program and its arguments are not set yet.
+	noArgs bool
+	// zombie is true for a process that has ended and is not reaped yet.
+	zombie bool
 }
 
 // readProcess reads the state and argument list of a process: from /proc where it exists, else from ps,
@@ -111,7 +135,8 @@ func readProcess(ctx context.Context, pid int) (processInfo, bool) {
 		if i < 0 || cmdErr != nil {
 			return processInfo{}, false
 		}
-		return processInfo{args: strings.ReplaceAll(string(cmdline), "\x00", " "), ending: len(cmdline) == 0 || strings.HasPrefix(string(stat)[i+2:], "Z")}, true
+		zombie := strings.HasPrefix(string(stat)[i+2:], "Z")
+		return processInfo{args: strings.ReplaceAll(string(cmdline), "\x00", " "), noArgs: len(cmdline) == 0 || zombie, zombie: zombie}, true
 	}
 	ctx, cancel := context.WithTimeout(ctx, psTimeout)
 	defer cancel()
@@ -122,7 +147,8 @@ func readProcess(ctx context.Context, pid int) (processInfo, bool) {
 	state, args, _ := strings.Cut(strings.TrimSpace(string(out)), " ")
 	args = strings.TrimSpace(args)
 	// ps shows the name in parentheses for a process that has no argument list left.
-	return processInfo{args: args, ending: args == "" || strings.HasPrefix(state, "Z") || strings.HasPrefix(args, "(")}, true
+	zombie := strings.HasPrefix(state, "Z")
+	return processInfo{args: args, noArgs: args == "" || zombie || strings.HasPrefix(args, "("), zombie: zombie}, true
 }
 
 // StopGroup ends the process group pid: SIGTERM, then SIGKILL when it is still there after grace. It
