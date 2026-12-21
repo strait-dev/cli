@@ -41,7 +41,7 @@ func fakeBrowser(t *testing.T) (binDir, logFile string) {
 	logFile = filepath.Join(t.TempDir(), "opened")
 	script := "#!/bin/sh\nprintf '%s\\n' \"$1\" >> \"$FAKE_BROWSER_LOG\"\n"
 	for _, name := range []string{"xdg-open", "open"} {
-		if err := os.WriteFile(filepath.Join(binDir, name), []byte(script), 0o700); err != nil { //nolint:gosec // a test script must be executable
+		if err := os.WriteFile(filepath.Join(binDir, name), []byte(script), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -49,7 +49,7 @@ func fakeBrowser(t *testing.T) (binDir, logFile string) {
 }
 
 // approve approves a user code with the key, as the dashboard does for a person.
-func approve(ctx context.Context, t *testing.T, apiURL, key, userCode string) (int, string) {
+func approve(ctx context.Context, t *testing.T, apiURL, key, userCode string) (status int, answer string) {
 	t.Helper()
 	body, err := json.Marshal(map[string]string{"user_code": userCode})
 	if err != nil {
@@ -90,7 +90,7 @@ func TestE2ELogin(t *testing.T) {
 	browserDir, openedLog := fakeBrowser(t)
 	loginCtx, loginCancel := context.WithTimeout(ctx, loginWait)
 	defer loginCancel()
-	cmd := exec.CommandContext(loginCtx, r.bin, "--config", r.cfg, "login", "--server", up.APIURL) //nolint:gosec // the binary was built by this test
+	cmd := exec.CommandContext(loginCtx, r.bin, "--config", r.cfg, "login", "--server", up.APIURL)
 	cmd.Dir = t.TempDir()
 	cmd.Env = append(r.environ(nil),
 		"PATH="+browserDir+string(os.PathListSeparator)+os.Getenv("PATH"),
@@ -144,7 +144,7 @@ func TestE2ELogin(t *testing.T) {
 	}
 
 	// The browser was asked to open the page of the code.
-	opened, _ := os.ReadFile(openedLog) //nolint:gosec // a path of this test
+	opened, _ := os.ReadFile(openedLog)
 	if !strings.Contains(string(opened), "http") {
 		t.Errorf("the fake browser was not asked to open a URL: %q", opened)
 	}

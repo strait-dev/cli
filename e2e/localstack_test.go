@@ -35,7 +35,7 @@ const (
 	buildTimeout = 20 * time.Minute
 )
 
-func run(ctx context.Context, t *testing.T, dir string, name string, args ...string) string {
+func run(ctx context.Context, t *testing.T, dir, name string, args ...string) string {
 	t.Helper()
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir = dir
@@ -210,7 +210,7 @@ func TestE2ELocalStack(t *testing.T) {
 		t.Errorf("dev.json left: %v", err)
 	}
 	u, _ := url.Parse(stack.APIURL)
-	if resp, err := http.Get("http://" + u.Host + "/health/ready"); err == nil { //nolint:noctx // a probe that must fail
+	if resp, err := http.Get("http://" + u.Host + "/health/ready"); err == nil {
 		_ = resp.Body.Close()
 		t.Error("the API still answers after Stop")
 	}
