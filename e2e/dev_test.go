@@ -50,7 +50,7 @@ func newDevRig(t *testing.T) *devRig {
 		t.Fatal(err)
 	}
 	bin := filepath.Join(t.TempDir(), "strait")
-	run(ctx, t, root, "go", "build", "-o", bin, "./cmd/strait")
+	run(ctx, t, root, "go", "build", "-tags", "e2e", "-o", bin, "./cmd/strait")
 
 	r := &devRig{
 		bin: bin, state: filepath.Join(t.TempDir(), "state-home"), home: filepath.Join(t.TempDir(), "config-home"),
