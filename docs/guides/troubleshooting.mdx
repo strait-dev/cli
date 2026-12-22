@@ -17,10 +17,19 @@ description: "Common problems and the command that fixes them"
     The server asks for a newer CLI. Upgrade it. `strait version --check-server` shows the minimum.
   </Accordion>
   <Accordion title="sync says sync_not_supported">
-    The server has no sync route yet. The route is a proposal in `docs/proposals/sync-route.md`. Until it ships, register code with `strait api call`.
+    The server is older than the sync route. Upgrade the server, or register code with `strait api call` until you do.
   </Accordion>
   <Accordion title="dev cannot start">
     Check the code: `docker_missing` (install Docker), `docker_not_running` (start it), `port_in_use` (pass `--api-port` and `--worker-port`), `image_not_found` (pass `--image <ref>` or set `STRAIT_DEV_IMAGE`).
+  </Accordion>
+  <Accordion title="dev on Linux: the server cannot reach your app (ufw)">
+    The local server runs in Docker and calls your app on this machine through `host.docker.internal`. On Linux, the ufw firewall drops that traffic by default, so runs never reach the app and `strait sync` to a local URL fails with `endpoint_unreachable`. Allow Docker's networks, which use 172.16.0.0/12 by default:
+
+    ```bash
+    sudo ufw allow in from 172.16.0.0/12
+    ```
+
+    If Docker is set to other address ranges, allow those instead: `docker network inspect strait-dev --format '{{range .IPAM.Config}}{{.Subnet}}{{end}}'` shows the one in use. macOS and Windows with Docker Desktop are not affected.
   </Accordion>
   <Accordion title="trigger says the slug matches a workflow and a job">
     That is a usage error (exit 3) that lists both. Trigger by id (`wf_...` or `job_...`), or narrow with `--env`.

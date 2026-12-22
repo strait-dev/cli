@@ -12,6 +12,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Troubleshooting, the `dev` reference and `strait guide` explain that ufw on Linux blocks the local server from reaching the app, and give the command that allows it.
 - `strait dev stop` and `dev status` no longer count a program that is just starting under a reused pid as the app the CLI started, so `dev stop` cannot signal it.
 
 ### Changed

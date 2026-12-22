@@ -54,6 +54,9 @@ CI and in agents, or `strait login` for a person at a browser.
 - A person at a terminal runs plain `strait dev`: stack and app in the foreground, and Ctrl-C drains and
   removes both. An agent uses `--detach`, since it cannot hold a foreground process.
 - Until the server publishes an image, pass `--image <ref>` or set `STRAIT_DEV_IMAGE`.
+- On Linux with the ufw firewall, the server in Docker cannot reach the app on this machine: runs never
+  start and a sync to a local URL fails with `endpoint_unreachable`. Tell the person to run
+  `sudo ufw allow in from 172.16.0.0/12` (Docker's default networks); do not change a firewall yourself.
 - `strait test` runs the `test` script with `STRAIT_TEST=1` and with no key or server address, so tests run
   offline against the SDK's in-memory engine. It exits with the script's code; a project without a `test`
   script exits 3.
