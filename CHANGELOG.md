@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [0.2.2] - 2026-12-22
+
 ### Added
 
 - `strait sync --with-signing-secret` sends the app's signing secret from `STRAIT_SIGNING_SECRET`, for the first sync of an endpoint and after its secret changed. Without the flag the secret is never sent, and it is never printed. The server's `signing_secret_required` refusal names the flag.
