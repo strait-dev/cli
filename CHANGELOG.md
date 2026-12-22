@@ -6,6 +6,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Added
+
+- `strait dev` registers the app with the local server once it answers, by a sync of its serve URL, so `strait trigger` works right after `strait dev`. The app gets a free `PORT` unless one is set, and `--app-url` names another URL. The foreground `dev` syncs again every few seconds; `strait dev sync` does it by hand after `--detach`.
+- While a `strait dev` stack runs, a command with no key and no server set uses the stack's server and local key, so the local loop needs no key, as `strait guide` says. A key or a server set anywhere wins.
+
 ### Fixed
 
 - `strait init` templates work with the published `@strait/ts` 0.7.0: Express, Lambda and Cloudflare use its `toExpressHandler`, `toLambdaHandler` and `toCloudflareHandler` adapters, Vercel and Netlify mount `serve` from `@strait/ts/serve`, and the sample test matches the run outcome with `toMatchObject`. Before, every template failed `npm run typecheck`.

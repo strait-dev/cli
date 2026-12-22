@@ -21,6 +21,8 @@ import (
 const (
 	// credentialSourceConfig is a key read from the api_key field of the config file.
 	credentialSourceConfig credentials.Source = "config"
+	// credentialSourceDev is the local key of the running `strait dev` stack.
+	credentialSourceDev credentials.Source = "dev"
 	// maxTokenBytes bounds the key read from stdin with --with-token.
 	maxTokenBytes = 4096
 	// defaultContextName names the context a login creates when none exists.

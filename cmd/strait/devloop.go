@@ -15,6 +15,7 @@ import (
 	"github.com/strait-dev/cli/internal/app"
 	"github.com/strait-dev/cli/internal/localstack"
 	"github.com/strait-dev/cli/internal/output"
+	straitsync "github.com/strait-dev/cli/internal/sync"
 )
 
 // Names of the variables that connect an app to a Strait server. `dev` sets all
@@ -49,6 +50,12 @@ type devEnv struct {
 	AppSettle time.Duration
 	// AppGrace is how long `dev stop` waits after SIGTERM before it kills the app. Zero means app.DefaultStopGrace.
 	AppGrace time.Duration
+	// RegisterApp syncs the app to the local server. Nil waits for the app and calls the server's sync route.
+	RegisterApp func(ctx context.Context, stack *localstack.Stack, u devAppURL, wait time.Duration) (straitsync.Report, error)
+	// ResyncEvery is how often the foreground `dev` syncs the app again. Zero means devResyncEvery.
+	ResyncEvery time.Duration
+	// FreePort finds a port for the app. Nil means a free port of this machine.
+	FreePort func() (int, error)
 }
 
 func (d devEnv) projectDir() (string, error) {

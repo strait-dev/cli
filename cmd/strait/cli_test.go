@@ -422,11 +422,11 @@ func TestOutputHasNoSecret(t *testing.T) {
 		respondJSON(t, w, 201, map[string]any{"id": "key_1", "key": newKey})
 	}))
 	env := map[string]string{"STRAIT_API_KEY": testKey, "STRAIT_SERVER": srv.URL}
-	hidden := runCLIEnv(t, env, "api", "call", "create-api-key", "-f", "name=ci")
+	hidden := runCLIEnv(t, env, "api", "call", "create-api-key", "-f", "name=ci", "-f", `scopes=["runs:read"]`)
 	if strings.Contains(hidden.stdout+hidden.stderr, newKey) || !strings.Contains(hidden.stdout, "[redacted]") {
 		t.Errorf("the new key was printed: %s", hidden.stdout)
 	}
-	shown := runCLIEnv(t, env, "api", "call", "create-api-key", "-f", "name=ci", "--reveal")
+	shown := runCLIEnv(t, env, "api", "call", "create-api-key", "-f", "name=ci", "-f", `scopes=["runs:read"]`, "--reveal")
 	if !strings.Contains(shown.stdout, newKey) {
 		t.Errorf("--reveal did not print the key: %s", shown.stdout)
 	}

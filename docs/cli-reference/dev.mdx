@@ -6,7 +6,8 @@ description: "Run the local stack and your app"
 Needs Docker. See [Local development](/guides/local-development).
 
 ```bash
-strait dev [--detach] [--no-app] [--image ref] [--api-port n] [--worker-port n]
+strait dev [--detach] [--no-app] [--image ref] [--api-port n] [--worker-port n] [--app-url url]
+strait dev sync [--app-url url]
 strait dev status
 strait dev logs [--app] [--server] [--follow]
 strait dev stop
@@ -20,9 +21,15 @@ strait dev exec -- <command> [args...]
 | `--image` | server image (default `$STRAIT_DEV_IMAGE`, else `ghcr.io/strait-dev/strait:v2`) |
 | `--api-port` | host port of the local API (default: a free port) |
 | `--worker-port` | host port of the worker gateway (default: a free port) |
+| `--app-url` | where the app's `serve()` answers (default: `http://localhost:$PORT/api/strait`) |
 
 The app's environment has `STRAIT_API_URL`, `STRAIT_API_KEY`, `STRAIT_WORKER_ADDR` and `STRAIT_SIGNING_SECRET`. The key and signing secret are never printed and never written to `dev.json`.
 
+Once the app answers, `dev` registers it with the local server: a sync of its serve URL to the `development` environment, as CI does in production. The app gets a free `PORT` unless `PORT` is set; a wrangler project answers on 8787 and a Netlify one on 8888. The JSON of `--detach` holds the outcome under `sync`. The foreground `dev` syncs again every few seconds.
+
+While the stack runs, a command with no key and no server set uses the stack's server and local key, so `strait trigger <workflow> --wait` works with no key. A key or a server set anywhere wins.
+
+- `sync` registers the app again, after you add or rename a workflow. It uses the URL `dev --detach` used, or `--app-url`.
 - `status` shows the stack and the app: URLs, project, containers, the app's pid and exit code.
 - `logs` prints the app and the server logs (lines prefixed `[app]` and `[server]`) with secrets removed. `--app` or `--server` narrows; `-f, --follow` keeps streaming.
 - `stop` stops the app, then stops and removes the stack.

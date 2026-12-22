@@ -22,6 +22,7 @@ import (
 	"github.com/strait-dev/cli/internal/app"
 	"github.com/strait-dev/cli/internal/credentials"
 	"github.com/strait-dev/cli/internal/localstack"
+	straitsync "github.com/strait-dev/cli/internal/sync"
 )
 
 const (
@@ -124,7 +125,41 @@ type devRig struct {
 	secrets localstack.SecretStore
 	// appSettle is how long dev --detach waits to see the app end at once.
 	appSettle time.Duration
+	// registrar stands in for the sync of the app to the local server.
+	registrar *fakeRegistrar
 }
+
+// fakeRegistrar records each registration of the app and answers with report, or err when set.
+type fakeRegistrar struct {
+	mu     sync.Mutex
+	urls   []devAppURL
+	report straitsync.Report
+	// repeat answers every call after the first, as a server answers a sync of the same code.
+	repeat *straitsync.Report
+	err    error
+}
+
+func (f *fakeRegistrar) register(_ context.Context, _ *localstack.Stack, u devAppURL, _ time.Duration) (straitsync.Report, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.urls = append(f.urls, u)
+	if f.err != nil {
+		return straitsync.Report{}, f.err
+	}
+	if f.repeat != nil && len(f.urls) > 1 {
+		return *f.repeat, nil
+	}
+	return f.report, nil
+}
+
+func (f *fakeRegistrar) calls() []devAppURL {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.urls)
+}
+
+// fakeAppPort is the free port the rig gives the app.
+const fakeAppPort = 4321
 
 func newDevRig(t *testing.T, packageJSON string) *devRig {
 	t.Helper()
@@ -134,7 +169,16 @@ func newDevRig(t *testing.T, packageJSON string) *devRig {
 			t.Fatal(err)
 		}
 	}
-	return &devRig{docker: &fakeDocker{}, stateDir: filepath.Join(t.TempDir(), "state"), dir: dir}
+	return &devRig{
+		docker: &fakeDocker{}, stateDir: filepath.Join(t.TempDir(), "state"), dir: dir,
+		registrar: &fakeRegistrar{report: straitsync.Report{
+			Environment: devSyncEnvironment, CodeVersion: "sha256:abc", Status: straitsync.StatusCreated,
+			Workflows: []straitsync.Change{{Slug: "hello", Status: straitsync.StatusCreated}},
+		}, repeat: &straitsync.Report{
+			Environment: devSyncEnvironment, CodeVersion: "sha256:abc", Status: straitsync.StatusUnchanged,
+			Workflows: []straitsync.Change{{Slug: "hello", Status: straitsync.StatusUnchanged}},
+		}},
+	}
 }
 
 func (r *devRig) env() devEnv {
@@ -144,9 +188,12 @@ func (r *devRig) env() devEnv {
 			HTTPClient:   &http.Client{Transport: okTransport{}},
 			PollInterval: time.Millisecond, ReadyTimeout: 5 * time.Second, Secrets: r.secrets,
 		},
-		Dir:       r.dir,
-		RunScript: r.script,
-		AppSettle: r.appSettle,
+		Dir:         r.dir,
+		RunScript:   r.script,
+		AppSettle:   r.appSettle,
+		RegisterApp: r.registrar.register,
+		ResyncEvery: time.Millisecond,
+		FreePort:    func() (int, error) { return fakeAppPort, nil },
 	}
 }
 
