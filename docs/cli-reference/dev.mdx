@@ -27,3 +27,5 @@ The app's environment has `STRAIT_API_URL`, `STRAIT_API_KEY`, `STRAIT_WORKER_ADD
 - `logs` prints the app and the server logs (lines prefixed `[app]` and `[server]`) with secrets removed. `--app` or `--server` narrows; `-f, --follow` keeps streaming.
 - `stop` stops the app, then stops and removes the stack.
 - `exec` runs any command with those four settings added, passes its output through with secrets removed and exits with its code. Exit 5 with `dev_not_running` when there is no stack.
+
+On Linux, the ufw firewall blocks the server in Docker from reaching your app on this machine: runs never start, and `strait sync` to a local URL fails with `endpoint_unreachable`. Allow Docker's networks with `sudo ufw allow in from 172.16.0.0/12`. See [Troubleshooting](/guides/troubleshooting).

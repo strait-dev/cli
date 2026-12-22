@@ -423,9 +423,17 @@ The server is v1. CLI 0.2.0 needs a v2 server. Install CLI 0.1.x for v1.
 ### Exit 3, code upgrade_required
 The server asks for a newer CLI. Upgrade it. `strait version --check-server` shows the minimum.
 ### sync says sync_not_supported
-The server has no sync route yet. The route is a proposal in `docs/proposals/sync-route.md`. Until it ships, register code with `strait api call`.
+The server is older than the sync route. Upgrade the server, or register code with `strait api call` until you do.
 ### dev cannot start
 Check the code: `docker_missing` (install Docker), `docker_not_running` (start it), `port_in_use` (pass `--api-port` and `--worker-port`), `image_not_found` (pass `--image <ref>` or set `STRAIT_DEV_IMAGE`).
+### dev on Linux: the server cannot reach your app (ufw)
+The local server runs in Docker and calls your app on this machine through `host.docker.internal`. On Linux, the ufw firewall drops that traffic by default, so runs never reach the app and `strait sync` to a local URL fails with `endpoint_unreachable`. Allow Docker's networks, which use 172.16.0.0/12 by default:
+
+```bash
+sudo ufw allow in from 172.16.0.0/12
+```
+
+If Docker is set to other address ranges, allow those instead: `docker network inspect strait-dev --format '{{range .IPAM.Config}}{{.Subnet}}{{end}}'` shows the one in use. macOS and Windows with Docker Desktop are not affected.
 ### trigger says the slug matches a workflow and a job
 That is a usage error (exit 3) that lists both. Trigger by id (`wf_...` or `job_...`), or narrow with `--env`.
 ### The credentials file is refused
@@ -929,6 +937,8 @@ The app's environment has `STRAIT_API_URL`, `STRAIT_API_KEY`, `STRAIT_WORKER_ADD
 - `stop` stops the app, then stops and removes the stack.
 - `exec` runs any command with those four settings added, passes its output through with secrets removed and exits with its code. Exit 5 with `dev_not_running` when there is no stack.
 
+On Linux, the ufw firewall blocks the server in Docker from reaching your app on this machine: runs never start, and `strait sync` to a local URL fails with `endpoint_unreachable`. Allow Docker's networks with `sudo ufw allow in from 172.16.0.0/12`. See [Troubleshooting](/guides/troubleshooting).
+
 ## test
 
 Page: cli-reference/test
@@ -1068,6 +1078,9 @@ CI and in agents, or `strait login` for a person at a browser.
 - A person at a terminal runs plain `strait dev`: stack and app in the foreground, and Ctrl-C drains and
   removes both. An agent uses `--detach`, since it cannot hold a foreground process.
 - Until the server publishes an image, pass `--image <ref>` or set `STRAIT_DEV_IMAGE`.
+- On Linux with the ufw firewall, the server in Docker cannot reach the app on this machine: runs never
+  start and a sync to a local URL fails with `endpoint_unreachable`. Tell the person to run
+  `sudo ufw allow in from 172.16.0.0/12` (Docker's default networks); do not change a firewall yourself.
 - `strait test` runs the `test` script with `STRAIT_TEST=1` and with no key or server address, so tests run
   offline against the SDK's in-memory engine. It exits with the script's code; a project without a `test`
   script exits 3.
@@ -1168,13 +1181,3 @@ that means a retry now will fail the same way.
 - Exit 3 with code `upgrade_required` means this CLI is too old for the server: upgrade it.
   `strait version --check-server` checks ahead of time. A 404 on `/v2/me` means a v1 server, which needs
   CLI 0.1.x.
-cmd/strait/sync_cmd.go:6:1: File is not properly formatted (gci)
-	"github.com/strait-dev/cli/internal/api"
-^
-cmd/strait/sync_cmd.go:35:1: Function name: newSyncCommand, Cyclomatic Complexity: 7, Halstead Volume: 1533.04, Maintainability Index: 36 (maintidx)
-func newSyncCommand(state *appState) *cobra.Command {
-^
-2 issues:
-* gci: 1
-* maintidx: 1
-RC=1
