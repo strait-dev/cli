@@ -19,14 +19,17 @@ it names.
 
 1. **Scaffold.** `strait init --host <vercel|cloudflare|express|lambda|netlify>`, then install the packages
    (`npm install`). Done when the answer lists the files and `npm run typecheck` exits 0.
-2. **Start.** `strait dev --detach` starts the local stack and the project's `dev` script in the background
-   (see Local stack). Done when its JSON shows `app.running: true`. When `app.running` is false, read
-   `app.exit_code` and `strait dev logs --app`, fix the cause, run `strait dev stop`, and start again.
+2. **Start.** `strait dev --detach` starts the local stack and the project's `dev` script in the background,
+   and registers the app with the local server (see Local stack). Done when its JSON shows
+   `app.running: true` and a `sync` with a `code_version`. When `app.running` is false, read `app.exit_code`
+   and `strait dev logs --app`, fix the cause, run `strait dev stop`, and start again. When `sync` has
+   `failed: true`, read `strait dev logs --app`, fix the app, and run `strait dev sync`.
 3. **Run.** `strait trigger <workflow> --input '{...}' --wait`. Done when it exits 0: the run is `completed`
    and stdout is the final run with its `result`. Exit 9: the run failed, go to step 4. Exit 10: the run is
    still going, run `strait runs watch <run-id> --until-done`.
 4. **Inspect.** `strait runs steps <run-id>` names the failed step and its error; `strait dev logs --app`
-   shows the app's side. Fix the code and repeat step 3. Done when step 3 exits 0.
+   shows the app's side. Fix the code and repeat step 3. After you add or rename a workflow, run
+   `strait dev sync` first. Done when step 3 exits 0.
 5. **Test.** `strait test` and `npm run typecheck`. Done when both exit 0.
 6. **Stop.** `strait dev stop` ends the app, then the stack. Done when `strait dev status` exits 5 with code
    `dev_not_running`.
@@ -43,9 +46,18 @@ CI and in agents, or `strait login` for a person at a browser.
   The app gets four settings in its environment: `STRAIT_API_URL`, `STRAIT_API_KEY`, `STRAIT_WORKER_ADDR`
   and `STRAIT_SIGNING_SECRET`. The JSON answer holds the stack (`api_url`, `worker_addr`, `project_id`) and
   the app (`app.running`, `app.pid`, `app.exit_code` once it ended).
+- Once the app answers, `dev` registers it with the local server: a sync of
+  `http://localhost:$PORT/api/strait` to the `development` environment, as CI does in production. The app
+  gets a free `PORT` unless `PORT` is set; a wrangler project answers on 8787 and a Netlify one on 8888.
+  `--app-url` names another URL. After `--detach`, `strait dev sync` registers the app again: run it after
+  you add or rename a workflow. The foreground `strait dev` syncs again every few seconds on its own.
+- While the stack runs, a command with no key and no server set (no `STRAIT_API_KEY`, `STRAIT_SERVER`,
+  `--server`, config or stored key) uses the stack's server and local key, so the local loop needs no key.
+  A key or a server set anywhere wins.
 - To run the app yourself or a one-off script, start the stack alone with `strait dev --detach --no-app`,
-  then `strait dev exec -- npm run dev` (or `-- node script.js`). `exec` adds the four settings to that one
-  command, passes its output through, and exits with its code.
+  then `strait dev exec -- npm run dev` (or `-- node script.js`), and register it with
+  `strait dev sync --app-url <its serve URL>`. `exec` adds the four settings to that one command, passes
+  its output through, and exits with its code.
 - `strait dev status` shows the stack and the app. `strait dev logs [--app|--server] [--follow]` shows both
   logs by default, with lines prefixed `[app]` and `[server]`.
 - The local key and signing secret live in the OS keychain (else a 0600 file) and reach only the app's

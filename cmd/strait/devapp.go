@@ -46,6 +46,8 @@ type devAppRecord struct {
 	Command   string    `json:"command"`
 	Dir       string    `json:"dir"`
 	StartedAt time.Time `json:"started_at"`
+	// AppURL is where the app's serve() answers, for `strait dev sync`.
+	AppURL *devAppURL `json:"app_url,omitempty"`
 }
 
 // devAppStatus is the app as `dev --detach` and `dev status` report it.

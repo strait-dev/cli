@@ -31,6 +31,7 @@ type devFlags struct {
 	image      string
 	apiPort    int
 	workerPort int
+	appURL     string
 }
 
 func newDevCommand(state *appState) *cobra.Command {
@@ -48,12 +49,20 @@ read, sent to docker or passed to the app. The stack's key and signing secret ar
 Ctrl-C stops the app, then the stack drains the runs in flight and is removed, and the exit code is 0. If
 the app exits on its own, the stack is stopped and the exit code is the app's.
 
+Once the app answers, dev registers it with the local server: a sync of its serve URL
+(http://localhost:$PORT/api/strait) to the development environment, as CI does in production. The app gets a
+free PORT unless PORT is set; a wrangler project answers on 8787 and a Netlify one on 8888. --app-url names
+another URL. The foreground dev syncs again every few seconds, so a workflow the app adds while it reloads is
+registered too; after --detach, run "strait dev sync" when you add or rename one.
+
 --detach is for an agent, which cannot hold a foreground process. It starts the stack AND the app's "dev"
 script in the background (the app in its own process group, its output appended to a log file in the state
-folder), prints the status as JSON, and returns. Then:
+folder), registers the app, prints the status as JSON, and returns. While the stack is up, a command with no
+key and no server set uses it, so the loop needs no key. Then:
 
   strait trigger <workflow> --wait     run a workflow on the local stack
   strait runs steps <run-id>           read what happened
+  strait dev sync                      register the app again after you add or rename a workflow
   strait dev status                    the stack and the app (running, pid, exit code if it ended)
   strait dev logs [--follow] [--app|--server]    the app and the server, redacted
   strait dev stop                      end the app, then the stack
@@ -77,11 +86,13 @@ Needs Docker. Errors have a code: docker_missing, docker_not_running, port_in_us
 	cmd.Flags().StringVar(&f.image, "image", "", "server image (default: $"+envDevImage+", else "+localstack.DefaultImage+")")
 	cmd.Flags().IntVar(&f.apiPort, "api-port", 0, "host port of the local API (default: a free port)")
 	cmd.Flags().IntVar(&f.workerPort, "worker-port", 0, "host port of the worker gateway (default: a free port)")
+	cmd.Flags().StringVar(&f.appURL, "app-url", "", "where the app's serve() answers (default: http://localhost:$PORT"+devServePath+")")
 
 	cmd.AddCommand(newDevStatusCommand(state))
 	cmd.AddCommand(newDevLogsCommand(state))
 	cmd.AddCommand(newDevStopCommand(state))
 	cmd.AddCommand(newDevExecCommand(state))
+	cmd.AddCommand(newDevSyncCommand(state))
 	return cmd
 }
 
@@ -117,16 +128,25 @@ func (s *appState) runDev(ctx context.Context, f devFlags) error {
 			return err
 		}
 	}
+	var (
+		u      devAppURL
+		appEnv []string
+	)
+	if !f.noApp {
+		if u, appEnv, err = s.resolveAppURL(project.Dir, f.appURL); err != nil {
+			return err
+		}
+	}
 	if f.detach {
-		return s.runDevDetached(ctx, opts, project, f.noApp)
+		return s.runDevDetached(ctx, opts, project, f.noApp, devAppPlan{url: u, env: appEnv})
 	}
 
-	return s.runDevForeground(ctx, opts, project, f.noApp)
+	return s.runDevForeground(ctx, opts, project, f.noApp, devAppPlan{url: u, env: appEnv})
 }
 
 // runDevForeground starts the stack and, unless noApp, runs the dev script of the project until it
 // ends or Ctrl-C, then stops the stack.
-func (s *appState) runDevForeground(ctx context.Context, opts localstack.Options, project app.App, noApp bool) error {
+func (s *appState) runDevForeground(ctx context.Context, opts localstack.Options, project app.App, noApp bool, plan devAppPlan) error {
 	stack, err := localstack.Start(ctx, opts)
 	if err != nil {
 		return devError(err)
@@ -145,8 +165,17 @@ func (s *appState) runDevForeground(ctx context.Context, opts localstack.Options
 	styles.Fprintln(out, styles.Muted("running `"+string(project.PackageManager)+" run "+devScript+"`; Ctrl-C stops the app and the stack"))
 
 	project.DropEnv = connectionEnv
-	appOut := newRedactWriter(out, stack.Key.Reveal(), stack.SigningSecret.Reveal())
-	runErr := s.dev.run(ctx, project, devScript, stack.AppEnv(), appOut, appOut)
+	shared := &sharedWriter{w: out}
+	appOut := newRedactWriter(shared, stack.Key.Reveal(), stack.SigningSecret.Reveal())
+	syncCtx, stopSync := context.WithCancel(ctx)
+	synced := make(chan struct{})
+	go func() {
+		defer close(synced)
+		s.keepAppRegistered(syncCtx, stack, plan.url, shared)
+	}()
+	runErr := s.dev.run(ctx, project, devScript, append(stack.AppEnv(), plan.env...), appOut, appOut)
+	stopSync()
+	<-synced
 	appOut.Flush()
 	interrupted := ctx.Err() != nil
 
@@ -227,7 +256,7 @@ func appResult(runErr error, interrupted bool) (int, error) {
 }
 
 // runDevDetached starts the stack and, unless noApp, the app's dev script in the background.
-func (s *appState) runDevDetached(ctx context.Context, opts localstack.Options, project app.App, noApp bool) error {
+func (s *appState) runDevDetached(ctx context.Context, opts localstack.Options, project app.App, noApp bool, plan devAppPlan) error {
 	stack, err := localstack.Start(ctx, opts)
 	if err != nil {
 		return devError(err)
@@ -242,13 +271,13 @@ func (s *appState) runDevDetached(ctx context.Context, opts localstack.Options, 
 	}
 	if noApp {
 		data["next"] = "run your app against it with `strait dev exec -- <command>` (for example `strait dev exec -- npm run dev`), " +
-			"then `strait trigger <name> --wait`; remove the stack with `strait dev stop`"
+			"register it with `strait dev sync --app-url <its serve URL>`, then `strait trigger <name> --wait`; remove the stack with `strait dev stop`"
 		return printData(s, data)
 	}
 
 	project.DropEnv = connectionEnv
 	files := devAppFiles{dir: stack.StateDir()}
-	rec, err := files.start(ctx, project, devScript, stack.AppEnv(), cmp.Or(s.dev.AppSettle, defaultAppSettle))
+	rec, err := files.start(ctx, project, devScript, append(stack.AppEnv(), plan.env...), cmp.Or(s.dev.AppSettle, defaultAppSettle))
 	if err != nil {
 		appErr := &api.Error{
 			Code:    "dev_app_failed",
@@ -257,18 +286,20 @@ func (s *appState) runDevDetached(ctx context.Context, opts localstack.Options, 
 		}
 		return errors.Join(appErr, s.abandon(ctx, stack))
 	}
+	rec.AppURL = &plan.url
+	if err := files.write(rec); err != nil {
+		return errors.Join(err, s.abandon(ctx, stack))
+	}
 	status := files.status(ctx, rec)
 	data["app"], err = asMap(status)
 	if err != nil {
 		return err
 	}
-	if status.Running {
-		data["next"] = "trigger a workflow with `strait trigger <name> --wait`, read its steps with `strait runs steps <run-id>`, " +
-			"read the app with `strait dev logs --app`, and stop the app and the stack with `strait dev stop`"
-	} else {
+	if !status.Running {
 		data["next"] = "the app ended at once: read why with `strait dev logs --app`, fix it, then `strait dev stop` and `strait dev --detach` again"
+		return printData(s, data)
 	}
-	return printData(s, data)
+	return s.printRegisteredApp(ctx, data, stack, plan.url)
 }
 
 // abandon removes a stack whose start was not finished, so a failed `dev --detach` leaves nothing behind.

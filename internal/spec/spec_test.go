@@ -75,7 +75,7 @@ func TestEmbeddedFileListsEveryOperation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Operations: %v", err)
 	}
-	const want = 334
+	const want = 335 // 334, and sync-endpoint since strait v2 81a7f7b31
 	if len(ops) != want {
 		t.Errorf("Operations() = %d operations, want %d", len(ops), want)
 	}

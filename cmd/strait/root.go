@@ -181,6 +181,7 @@ func (s *appState) resolve(ctx context.Context, cmd *cobra.Command) error {
 		ContextOverride: opts.contextName,
 	})
 	s.loadKey(ctx, &resolved)
+	s.useDevStack(ctx, &resolved)
 	timeout, err := time.ParseDuration(resolved.Timeout)
 	if err != nil {
 		return &api.UsageError{Message: fmt.Sprintf("invalid timeout %q: %v", resolved.Timeout, err), Hint: "use a duration such as 30s or 2m"}
@@ -229,6 +230,44 @@ func (s *appState) loadKey(ctx context.Context, resolved *cliconfig.Resolved) {
 	case !errors.Is(err, credentials.ErrNoKey):
 		s.keyErr = err
 	}
+}
+
+// useDevStack points a command at the running `strait dev` stack, with its server, local key and project,
+// when nothing names a key or a server: no flag, no environment, no config and no stored key. A key or a
+// server set anywhere wins, so a remote server is never sent the local key, and the local server never gets
+// the key you signed in with.
+func (s *appState) useDevStack(ctx context.Context, resolved *cliconfig.Resolved) {
+	if resolved.Credential != "" || s.keyErr != nil || resolved.ServerURL != cliconfig.DefaultServer || !s.canFindDevStack() {
+		return
+	}
+	stack, err := s.loadStack(ctx)
+	if err != nil || stack.Key.Reveal() == "" {
+		return
+	}
+	resolved.ServerURL = stack.APIURL
+	resolved.Credential = stack.Key.Reveal()
+	if resolved.ProjectID == "" {
+		resolved.ProjectID = stack.ProjectID
+	}
+	s.keySource = credentialSourceDev
+}
+
+// canFindDevStack reports whether the state folder of `strait dev` can be found from the injected
+// environment: a set folder, XDG_STATE_HOME, or a home folder. Without one the lookup would read the real
+// home folder, which a test must never see.
+func (s *appState) canFindDevStack() bool {
+	if s.dev.Stack.StateDir != "" {
+		return true
+	}
+	if s.env.Getenv == nil {
+		return false
+	}
+	for _, name := range []string{"XDG_STATE_HOME", "HOME", "USERPROFILE"} {
+		if s.env.Getenv(name) != "" {
+			return true
+		}
+	}
+	return false
 }
 
 func registerRootCompletions(cmd *cobra.Command) {

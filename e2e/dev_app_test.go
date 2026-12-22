@@ -5,12 +5,10 @@ package e2e
 import (
 	"context"
 	"encoding/json"
-	"net"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -21,17 +19,6 @@ import (
 
 // appReadyWait bounds the wait for the scaffolded app to answer after `dev --detach` started it.
 const appReadyWait = 3 * time.Minute
-
-// freePort is a TCP port free on this machine right now.
-func freePort(t *testing.T) int {
-	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("find a free port: %v", err)
-	}
-	defer func() { _ = ln.Close() }()
-	return ln.Addr().(*net.TCPAddr).Port
-}
 
 // waitForApp polls url until it answers 200 or the wait runs out.
 func waitForApp(ctx context.Context, t *testing.T, url string) {
@@ -75,9 +62,10 @@ type finalRun struct {
 	Result json.RawMessage `json:"result"`
 }
 
-// TestE2EDevAppRunsAWorkflow follows the loop of `strait guide` with a real app: `strait init --host express`
-// with the published @strait/ts, `strait dev --detach`, a sync of the app's serve URL, `strait trigger hello
-// --wait`, `strait test`, and `strait dev stop`. It needs STRAIT_TS_PACKAGE (a version such as 0.7.0, or a
+// TestE2EDevAppRunsAWorkflow follows the loop of `strait guide` with a real app and no key:
+// `strait init --host express` with the published @strait/ts, `strait dev --detach` (which registers the
+// app), `strait trigger hello --wait`, a workflow added while a run is in flight and registered with
+// `strait dev sync`, `strait test`, and `strait dev stop`. It needs STRAIT_TS_PACKAGE (a version such as 0.7.0, or a
 // tarball) and npm, and a firewall that lets containers reach this machine (see TestE2ESyncAgainstTheLocalStack).
 func TestE2EDevAppRunsAWorkflow(t *testing.T) {
 	pkg := os.Getenv(straitTSPackageEnv)
@@ -106,12 +94,10 @@ func TestE2EDevAppRunsAWorkflow(t *testing.T) {
 	runStep(t, dir, nil, "npm", "install", "--no-audit", "--no-fund")
 	runStep(t, dir, nil, "npm", "run", "typecheck")
 
-	// 2. Start.
-	port := freePort(t)
-	appEnv := []string{"PORT=" + strconv.Itoa(port)}
+	// 2. Start: the stack, the app, and the app's registration with the local server.
 	upCtx, upCancel := context.WithTimeout(ctx, devReadyWait)
 	defer upCancel()
-	out, errOut, code := r.strait(upCtx, dir, appEnv, "dev", "--detach", "--image", r.image)
+	out, errOut, code := r.strait(upCtx, dir, nil, "dev", "--detach", "--image", r.image)
 	if code != 0 {
 		t.Fatalf("dev --detach exit %d\nstdout: %s\nstderr: %s", code, out, errOut)
 	}
@@ -121,14 +107,22 @@ func TestE2EDevAppRunsAWorkflow(t *testing.T) {
 		App struct {
 			Running bool `json:"running"`
 		} `json:"app"`
+		AppURL struct {
+			Local  string `json:"local_url"`
+			Server string `json:"server_url"`
+		} `json:"app_url"`
+		Sync syncAnswer `json:"sync"`
 	}
 	if err := json.Unmarshal([]byte(out), &started); err != nil || !started.App.Running {
 		t.Fatalf("dev --detach did not start the app: %v\n%s", err, out)
 	}
-	waitForApp(ctx, t, "http://127.0.0.1:"+strconv.Itoa(port)+"/healthz")
+	if started.Sync.CodeVersion == "" || started.Sync.workflowStatus("hello") == "" {
+		t.Fatalf("dev --detach did not register the app: %s", out)
+	}
+	t.Logf("the SDK reported code version %q at %s", started.Sync.CodeVersion, started.AppURL.Server)
+	appBase := strings.TrimSuffix(started.AppURL.Local, "/api/strait")
 	key := r.stackKey(t)
 	secret := r.stackSigningSecret(t)
-	stackEnv := []string{"STRAIT_SERVER=" + started.APIURL, "STRAIT_API_KEY=" + key, "STRAIT_PROJECT=" + started.ProjectID}
 	logs := func() string {
 		out, errOut, _ := r.strait(ctx, dir, nil, "dev", "logs")
 		return out + errOut
@@ -139,31 +133,17 @@ func TestE2EDevAppRunsAWorkflow(t *testing.T) {
 			t.Fatalf("the output holds a stack secret:\n%s", text)
 		}
 	}
-
-	// The local server learns the app's workflows from a sync of its serve URL; the code version comes from
-	// the SDK. Nothing registers them on its own yet, and trigger needs the stack's key passed in.
-	t.Run("sync of the app registers the code version the SDK reports", func(t *testing.T) {
-		url := "http://host.docker.internal:" + strconv.Itoa(port) + "/api/strait"
-		env := append(append([]string{}, stackEnv...), "STRAIT_SIGNING_SECRET="+secret)
-		out, errOut, code := r.strait(ctx, dir, env, "sync", "--url", url, "--env", "development", "--with-signing-secret", "--format", "json")
+	trigger := func(t *testing.T, args ...string) (string, string, int) {
+		t.Helper()
+		// No key and no server: the CLI uses the running stack, as the guide says.
+		out, errOut, code := r.strait(ctx, dir, nil, append([]string{"trigger"}, args...)...)
 		noSecrets(t, out+errOut)
-		if code != 0 {
-			t.Fatalf("sync exit %d\nstdout: %s\nstderr: %s", code, out, errOut)
-		}
-		var ans syncAnswer
-		if err := json.Unmarshal([]byte(out), &ans); err != nil {
-			t.Fatalf("sync answer is not JSON: %v\n%s", err, out)
-		}
-		if ans.CodeVersion == "" || ans.workflowStatus("hello") == "" {
-			t.Fatalf("answer = %+v, want a code version and the hello workflow", ans)
-		}
-		t.Logf("the SDK reported code version %q, status %s", ans.CodeVersion, ans.Status)
-	})
+		return out, errOut, code
+	}
 
-	// 3. Run.
-	t.Run("a workflow run through the app completes", func(t *testing.T) {
-		out, errOut, code := r.strait(ctx, dir, stackEnv, "trigger", "hello", "--input", `{"name":"Ada"}`, "--wait", "--timeout", "2m")
-		noSecrets(t, out+errOut)
+	// 3. Run, with no key.
+	t.Run("a workflow run through the app completes with no key", func(t *testing.T) {
+		out, errOut, code := trigger(t, "hello", "--input", `{"name":"Ada"}`, "--wait", "--timeout", "2m")
 		if code != 0 {
 			t.Fatalf("trigger --wait exit %d\nstdout: %s\nstderr: %s\nlogs:\n%s", code, out, errOut, logs())
 		}
@@ -173,6 +153,41 @@ func TestE2EDevAppRunsAWorkflow(t *testing.T) {
 		}
 		if run.Status != "completed" || !strings.Contains(string(run.Result), "Hello, Ada! Welcome to Strait.") {
 			t.Fatalf("run = %+v (result %s)", run, run.Result)
+		}
+	})
+
+	// 4. Change the code while a run is in flight: the app's watcher reloads, `strait dev sync` registers the
+	// new workflow, and the run in flight still ends.
+	t.Run("a workflow added while the app reloads runs, and the run in flight ends", func(t *testing.T) {
+		out, errOut, code := trigger(t, "hello", "--input", `{"name":"Grace"}`)
+		if code != 0 {
+			t.Fatalf("trigger exit %d: %s%s", code, out, errOut)
+		}
+		var inFlight finalRun
+		if err := json.Unmarshal([]byte(out), &inFlight); err != nil || inFlight.ID == "" {
+			t.Fatalf("trigger printed no run id: %v\n%s", err, out)
+		}
+		addWorkflow(t, dir)
+		waitForApp(ctx, t, appBase+"/healthz")
+		var synced syncAnswer
+		for range 10 {
+			out, errOut, code = r.strait(ctx, dir, nil, "dev", "sync", "--format", "json")
+			noSecrets(t, out+errOut)
+			if code == 0 && json.Unmarshal([]byte(out), &synced) == nil && synced.workflowStatus("bye") != "" {
+				break
+			}
+			time.Sleep(2 * time.Second)
+		}
+		if synced.workflowStatus("bye") == "" {
+			t.Fatalf("dev sync never registered the new workflow: exit %d\n%s%s\nlogs:\n%s", code, out, errOut, logs())
+		}
+		out, errOut, code = trigger(t, "bye", "--input", `{"name":"Ada"}`, "--wait", "--timeout", "2m")
+		if code != 0 || !strings.Contains(out, "Bye, Ada.") {
+			t.Fatalf("trigger bye exit %d\nstdout: %s\nstderr: %s\nlogs:\n%s", code, out, errOut, logs())
+		}
+		out, errOut, code = r.strait(ctx, dir, nil, "runs", "watch", inFlight.ID, "--until-done", "--timeout", "2m")
+		if code != 0 {
+			t.Errorf("the run in flight did not complete: exit %d\nstdout: %s\nstderr: %s\nlogs:\n%s", code, out, errOut, logs())
 		}
 	})
 
@@ -189,5 +204,41 @@ func TestE2EDevAppRunsAWorkflow(t *testing.T) {
 	}
 	if _, _, code := r.strait(ctx, "", nil, "dev", "status"); code != 5 {
 		t.Errorf("dev status after stop exit %d, want 5", code)
+	}
+}
+
+// addWorkflow adds the workflow bye to the express app and mounts it, which makes the app's watcher reload.
+func addWorkflow(t *testing.T, dir string) {
+	t.Helper()
+	bye := `import { defineWorkflow } from "@strait/ts";
+import { Schema } from "effect";
+
+export const bye = defineWorkflow(
+  {
+    name: "bye",
+    input: Schema.Struct({ name: Schema.String }),
+    output: Schema.Struct({ farewell: Schema.String }),
+  },
+  async ({ name }, step) => {
+    const farewell = await step.run("say", () => ` + "`Bye, ${name}.`" + `);
+    return { farewell };
+  },
+);
+`
+	if err := os.WriteFile(filepath.Join(dir, "src", "workflows", "bye.ts"), []byte(bye), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "src", "server.ts")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := strings.Replace(string(raw), "workflows: [hello]", "workflows: [hello, bye]", 1)
+	src = `import { bye } from "./workflows/bye.js";` + "\n" + src
+	if src == string(raw) {
+		t.Fatal("server.ts has no `workflows: [hello]` to extend")
+	}
+	if err := os.WriteFile(path, []byte(src), 0o600); err != nil {
+		t.Fatal(err)
 	}
 }

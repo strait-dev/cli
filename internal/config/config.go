@@ -12,12 +12,15 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+// DefaultServer is the server when nothing names one.
+const DefaultServer = "http://localhost:8080"
+
 const (
 	localConfigName = ".strait.yaml"
 	serviceDirName  = "strait"
 	configFileName  = "config.yaml"
 
-	defaultServer  = "http://localhost:8080"
+	defaultServer  = DefaultServer
 	defaultTimeout = "30s"
 
 	dirMode  = 0o700
