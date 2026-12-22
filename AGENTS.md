@@ -63,6 +63,11 @@ make e2e       # e2e/ against Docker and a v2 server built from source (minutes)
 make release-smoke VERSION=x.y.z   # after a release: checksums, and each binary this machine can run
 ```
 
+The one CI job that runs is `.github/workflows/windows-credentials.yml`: on real Windows it checks that the
+saved login file is readable only by its owner. It runs for pull requests that touch `internal/credentials/`,
+and `release.yml` runs it before GoReleaser. A `[skip ci]` commit skips the pull request run, so start it by
+hand with `gh workflow run windows-credentials.yml --ref <branch>` and merge only when it passes.
+
 A change is done when `make check` passes, `make e2e` passes if the change touches `dev`, `login` or
 `internal/localstack`, and the summary names the commands run and their results.
 
