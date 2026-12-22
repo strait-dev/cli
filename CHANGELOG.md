@@ -6,6 +6,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Fixed
+
+- `strait init` templates work with the published `@strait/ts` 0.7.0: Express, Lambda and Cloudflare use its `toExpressHandler`, `toLambdaHandler` and `toCloudflareHandler` adapters, Vercel and Netlify mount `serve` from `@strait/ts/serve`, and the sample test matches the run outcome with `toMatchObject`. Before, every template failed `npm run typecheck`.
+
 ## [0.2.2] - 2026-12-22
 
 ### Added

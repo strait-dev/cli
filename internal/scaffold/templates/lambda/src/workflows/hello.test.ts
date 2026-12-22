@@ -9,7 +9,7 @@ test("hello greets by name after its sleep", async () => {
   await run.advance("5s");
   await run.drive();
 
-  expect(run.outcome()).toEqual({
+  expect(run.outcome()).toMatchObject({
     status: "completed",
     output: { greeting: "Hello, Ada! Welcome to Strait." },
   });

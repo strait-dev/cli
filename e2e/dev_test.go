@@ -134,8 +134,8 @@ func stackLeftovers(t *testing.T) string {
 }
 
 // TestE2EDevRunCompletes starts the stack with `strait dev --detach` from the built binary,
-// reaches the server with the stack's key through `strait api call`, and stops it. The part
-// that runs a workflow through an app needs @strait/ts 0.7.0 and skips without it.
+// reaches the server with the stack's key through `strait api call`, and stops it. A workflow run
+// through a real app is TestE2EDevAppRunsAWorkflow.
 func TestE2EDevRunCompletes(t *testing.T) {
 	r := newDevRig(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Minute)
@@ -186,14 +186,6 @@ func TestE2EDevRunCompletes(t *testing.T) {
 		if strings.Contains(out+errOut, key) {
 			t.Error("dev exec printed the key")
 		}
-	})
-
-	t.Run("workflow run through the app", func(t *testing.T) {
-		if os.Getenv(straitTSPackageEnv) == "" {
-			t.Skipf("%s is not set: running a workflow through an app needs @strait/ts 0.7.0, "+
-				"which is not published yet; pass a tarball path or a version to run this part", straitTSPackageEnv)
-		}
-		t.Skip("running a workflow needs `strait trigger`, which this build does not have yet")
 	})
 
 	_, errOut, code = r.strait(ctx, "", nil, "dev", "stop")
