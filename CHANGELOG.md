@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [0.2.3] - 2026-12-22
+
 ### Added
 
 - `strait dev` registers the app with the local server once it answers, by a sync of its serve URL, so `strait trigger` works right after `strait dev`. The app gets a free `PORT` unless one is set, and `--app-url` names another URL. The foreground `dev` syncs again every few seconds; `strait dev sync` does it by hand after `--detach`.
