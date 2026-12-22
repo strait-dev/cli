@@ -10,8 +10,15 @@ env:
   GOPRIVATE: github.com/strait-dev/*
 
 jobs:
+  windows-credentials:
+    name: Windows credentials
+    permissions:
+      contents: read
+    uses: ./.github/workflows/windows-credentials.yml
+
   goreleaser:
     name: GoReleaser
+    needs: windows-credentials
     runs-on: ubuntu-latest
     permissions:
       contents: write
