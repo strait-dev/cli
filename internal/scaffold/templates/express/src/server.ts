@@ -1,4 +1,4 @@
-import { serve } from "@strait/ts/serve/express";
+import { toExpressHandler } from "@strait/ts/serve/express";
 import express from "express";
 import { hello } from "./workflows/hello.js";
 
@@ -10,7 +10,7 @@ const app = express();
 app.post(
   "/api/strait",
   express.raw({ type: "*/*", limit: "10mb" }),
-  serve({ workflows: [hello] }),
+  toExpressHandler({ workflows: [hello] }),
 );
 
 app.get("/healthz", (_req, res) => {

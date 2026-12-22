@@ -1,4 +1,4 @@
-import { serve } from "@strait/ts/serve/netlify";
+import { serve } from "@strait/ts/serve";
 import { hello } from "../../src/workflows/hello";
 
 // The Strait entry point. Strait calls it with signed requests; the signing
