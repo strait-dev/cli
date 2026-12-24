@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [0.3.0] - 2026-12-24
+
 ### Changed
 
 - `strait init` writes apps for `@strait/ts` 0.8: the dependency is `^0.8.0`, a workflow is named by `slug`, the test calls `testWorkflow(hello, input)`, and the Cloudflare entry passes `signingSecret`. Apps made by an earlier `strait init` keep working with 0.7; to move them, follow the migration guide of `@strait/ts` 0.8.
