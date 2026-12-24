@@ -18,7 +18,7 @@ import (
 
 const (
 	// straitTSPackageEnv names the @strait/ts to install: the path of a packed
-	// tarball (npm pack, bun pm pack) or a version or range such as 0.7.0.
+	// tarball (npm pack, bun pm pack) or a version or range such as 0.8.0.
 	straitTSPackageEnv = "STRAIT_TS_PACKAGE"
 	straitTSDependency = "@strait/ts"
 	stepTimeout        = 10 * time.Minute
@@ -26,12 +26,12 @@ const (
 
 // TestE2EInitTemplatesTypecheck writes each host template, installs its
 // dependencies, and runs its typecheck and test scripts. It needs @strait/ts
-// 0.7.0, which is not published yet, so it skips unless STRAIT_TS_PACKAGE is set.
+// 0.8.0 or later, so it skips unless STRAIT_TS_PACKAGE is set.
 func TestE2EInitTemplatesTypecheck(t *testing.T) {
 	pkg := os.Getenv(straitTSPackageEnv)
 	if pkg == "" {
-		t.Skipf("%s is not set: pass a tarball path or a version of @strait/ts 0.7.0 "+
-			"(for example %s=/path/to/strait-ts-0.7.0.tgz) to run this test", straitTSPackageEnv, straitTSPackageEnv)
+		t.Skipf("%s is not set: pass a tarball path or a version of @strait/ts 0.8.0 "+
+			"(for example %s=/path/to/strait-ts-0.8.0.tgz) to run this test", straitTSPackageEnv, straitTSPackageEnv)
 	}
 	if _, err := exec.LookPath("npm"); err != nil {
 		t.Skipf("npm is not on PATH: %v", err)

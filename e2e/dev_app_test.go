@@ -65,12 +65,12 @@ type finalRun struct {
 // TestE2EDevAppRunsAWorkflow follows the loop of `strait guide` with a real app and no key:
 // `strait init --host express` with the published @strait/ts, `strait dev --detach` (which registers the
 // app), `strait trigger hello --wait`, a workflow added while a run is in flight and registered with
-// `strait dev sync`, `strait test`, and `strait dev stop`. It needs STRAIT_TS_PACKAGE (a version such as 0.7.0, or a
+// `strait dev sync`, `strait test`, and `strait dev stop`. It needs STRAIT_TS_PACKAGE (a version such as 0.8.0, or a
 // tarball) and npm, and a firewall that lets containers reach this machine (see TestE2ESyncAgainstTheLocalStack).
 func TestE2EDevAppRunsAWorkflow(t *testing.T) {
 	pkg := os.Getenv(straitTSPackageEnv)
 	if pkg == "" {
-		t.Skipf("%s is not set: pass a version of @strait/ts such as 0.7.0, or a tarball path", straitTSPackageEnv)
+		t.Skipf("%s is not set: pass a version of @strait/ts such as 0.8.0, or a tarball path", straitTSPackageEnv)
 	}
 	if _, err := exec.LookPath("npm"); err != nil {
 		t.Skipf("npm is not on PATH: %v", err)
@@ -215,7 +215,7 @@ import { Schema } from "effect";
 
 export const bye = defineWorkflow(
   {
-    name: "bye",
+    slug: "bye",
     input: Schema.Struct({ name: Schema.String }),
     output: Schema.Struct({ farewell: Schema.String }),
   },
