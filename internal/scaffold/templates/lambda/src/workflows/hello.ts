@@ -7,7 +7,7 @@ import { Schema } from "effect";
  */
 export const hello = defineWorkflow(
   {
-    name: "hello",
+    slug: "hello",
     input: Schema.Struct({ name: Schema.String }),
     output: Schema.Struct({ greeting: Schema.String }),
   },

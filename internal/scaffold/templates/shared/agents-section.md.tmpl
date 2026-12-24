@@ -7,8 +7,8 @@
 
 ### Layout
 
-- `src/workflows/hello.ts` is the example workflow. To add one, copy it, give it a new `name`, and add its export to the `workflows` list of the serve entry.
-- The serve entry is the one file that imports `serve` from `@strait/ts/serve/<host>`: `grep -rl "@strait/ts/serve" . --include=*.ts --exclude-dir=node_modules` finds it.
+- `src/workflows/hello.ts` is the example workflow. To add one, copy it, give it a new `slug`, and add its export to the `workflows` list of the serve entry.
+- The serve entry is the one file that imports from `@strait/ts/serve`: `grep -rl "@strait/ts/serve" . --include=*.ts --exclude-dir=node_modules` finds it.
 - `src/workflows/hello.test.ts` tests the workflow with the in-memory engine of `@strait/ts/testing`, offline.
 - Strait appears only in these three kinds of file (workflow, serve entry, test). An SDK change touches only them.
 

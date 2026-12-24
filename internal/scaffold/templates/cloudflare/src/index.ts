@@ -7,5 +7,5 @@ type Env = { readonly STRAIT_SIGNING_SECRET: string };
 
 export default toCloudflareHandler((env: Env) => ({
   workflows: [hello],
-  secret: env.STRAIT_SIGNING_SECRET,
+  signingSecret: env.STRAIT_SIGNING_SECRET,
 }));

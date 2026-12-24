@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { hello } from "./hello";
 
 test("hello greets by name after its sleep", async () => {
-  const run = testWorkflow(hello, { input: { name: "Ada" } });
+  const run = testWorkflow(hello, { name: "Ada" });
 
   await run.drive();
   await run.advance("5s");
