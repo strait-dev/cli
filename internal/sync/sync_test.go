@@ -2,6 +2,7 @@ package sync_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"slices"
@@ -91,6 +92,74 @@ func TestReportChangedWhenOneWorkflowUpdates(t *testing.T) {
 	}
 }
 
+// TestReportShowsWhatChanged proves the report names the fields that changed and each schedule the code
+// declares, keeps the missing workflows on the last line, and counts a deleted schedule as a change.
+func TestReportShowsWhatChanged(t *testing.T) {
+	t.Parallel()
+	resp := created()
+	resp.Status = sync.StatusUnchanged
+	resp.Workflows[0].Status = sync.StatusUnchanged
+	resp.Jobs[0] = sync.Change{Slug: "resize", Status: sync.StatusUpdated, ChangedFields: []string{"timeout", "retry"}}
+	resp.Schedules = []sync.ScheduleChange{
+		{Name: "code:nightly", TargetKind: "workflow", TargetSlug: "send-invoice", Status: sync.StatusUpdated, ChangedFields: []string{"cron"}},
+		{Name: "code:hourly", TargetKind: "job", TargetSlug: "resize", Status: sync.StatusDeleted},
+	}
+	resp.MissingWorkflows = []string{"old-onboarding"}
+	rep, err := sync.Sync(context.Background(), &fakeServer{steps: []step{{resp: resp}}}, target)
+	if err != nil {
+		t.Fatalf("Sync: %v", err)
+	}
+	lines := strings.Join(rep.Lines(), "\n")
+	for _, want := range []string{
+		"job resize: updated (timeout, retry)",
+		"schedule code:nightly of workflow send-invoice: updated (cron)",
+		"schedule code:hourly of job resize: deleted",
+	} {
+		if !strings.Contains(lines, want) {
+			t.Errorf("report lacks %q:\n%s", want, lines)
+		}
+	}
+	if last := rep.Lines()[len(rep.Lines())-1]; !strings.Contains(last, "old-onboarding") {
+		t.Errorf("the last line is %q, want the missing workflows", last)
+	}
+
+	tests := []struct {
+		name      string
+		schedules []sync.ScheduleChange
+		want      bool
+	}{
+		{"no schedules", nil, false},
+		{"unchanged schedule", []sync.ScheduleChange{{Name: "code:a", Status: sync.StatusUnchanged}}, false},
+		{"deleted schedule", []sync.ScheduleChange{{Name: "code:a", Status: sync.StatusDeleted}}, true},
+		{"created schedule", []sync.ScheduleChange{{Name: "code:a", Status: sync.StatusCreated}}, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			r := sync.Report{Status: sync.StatusUnchanged, Schedules: tt.schedules}
+			if r.Changed() != tt.want {
+				t.Fatalf("Changed() = %v, want %v", r.Changed(), tt.want)
+			}
+		})
+	}
+}
+
+// TestReportAlwaysHasSchedules proves the JSON report has a schedules list, empty when the server sent none.
+func TestReportAlwaysHasSchedules(t *testing.T) {
+	t.Parallel()
+	rep, err := sync.Sync(context.Background(), &fakeServer{steps: []step{{resp: created()}}}, target)
+	if err != nil {
+		t.Fatalf("Sync: %v", err)
+	}
+	raw, err := json.Marshal(rep)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), `"schedules":[]`) {
+		t.Fatalf("report JSON lacks an empty schedules list: %s", raw)
+	}
+}
+
 func TestE2ESyncListsMissingWorkflows(t *testing.T) {
 	t.Parallel()
 	resp := created()
@@ -123,6 +192,8 @@ func TestE2ESyncRefused(t *testing.T) {
 		{"unknown environment", &api.Error{Status: http.StatusNotFound, Code: sync.CodeEnvironmentNotFound, Message: "no environment qa"}, sync.CodeEnvironmentNotFound, api.ExitNotFound, "--env"},
 		{"describe failed", &api.Error{Status: http.StatusBadGateway, Code: sync.CodeEndpointUnreachable, Message: "endpoint answered 500"}, sync.CodeEndpointUnreachable, api.ExitServerError, "--wait-ready"},
 		{"bad signature", &api.Error{Status: http.StatusBadGateway, Code: sync.CodeDescribeSignatureInvalid, Message: "signature mismatch"}, sync.CodeDescribeSignatureInvalid, api.ExitServerError, "signing secret"},
+		{"bad schedule", &api.Error{Status: http.StatusUnprocessableEntity, Code: sync.CodeDescribeInvalid, Message: "cron is invalid", Field: "jobs[0].schedules[1]"}, sync.CodeDescribeInvalid, api.ExitValidation, "at jobs[0].schedules[1]"},
+		{"no schedule permission", &api.Error{Status: http.StatusForbidden, Code: sync.CodeForbidden, Message: "the key lacks schedules:write"}, sync.CodeForbidden, api.ExitAuthError, "schedules:write"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

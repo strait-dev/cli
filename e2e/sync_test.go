@@ -12,6 +12,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -29,8 +30,10 @@ type describeApp struct {
 	secret      string
 	codeVersion string
 	workflows   []string
-	calls       int
-	refused     int
+	// cron, when set, is the cron of the schedule code:nightly, which the first workflow declares.
+	cron    string
+	calls   int
+	refused int
 }
 
 func (a *describeApp) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -43,15 +46,26 @@ func (a *describeApp) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad signature", http.StatusUnauthorized)
 		return
 	}
-	workflows := make([]map[string]string, 0, len(a.workflows))
-	for _, slug := range a.workflows {
-		workflows = append(workflows, map[string]string{"slug": slug})
+	workflows := make([]map[string]any, 0, len(a.workflows))
+	for i, slug := range a.workflows {
+		wf := map[string]any{"slug": slug}
+		if i == 0 && a.cron != "" {
+			wf["schedules"] = []map[string]string{{"name": "code:nightly", "cron": a.cron, "timezone": "UTC"}}
+		}
+		workflows = append(workflows, wf)
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"protocol": "1.0", "sdk": "e2e-describe@0.0.0", "code_version": a.codeVersion, "url": nil,
 		"workflows": workflows, "jobs": []any{},
 	})
+}
+
+// setCron sets the cron of the schedule code:nightly; empty declares no schedule.
+func (a *describeApp) setCron(codeVersion, cron string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.codeVersion, a.cron = codeVersion, cron
 }
 
 func (a *describeApp) set(secret, codeVersion string, workflows ...string) {
@@ -116,6 +130,13 @@ type syncAnswer struct {
 		Slug   string `json:"slug"`
 		Status string `json:"status"`
 	} `json:"workflows"`
+	Schedules []struct {
+		Name          string   `json:"name"`
+		TargetKind    string   `json:"target_kind"`
+		TargetSlug    string   `json:"target_slug"`
+		Status        string   `json:"status"`
+		ChangedFields []string `json:"changed_fields"`
+	} `json:"schedules"`
 	Missing []string `json:"missing_workflows"`
 }
 
@@ -130,8 +151,8 @@ func (s syncAnswer) workflowStatus(slug string) string {
 
 // TestE2ESyncAgainstTheLocalStack runs `strait sync` from the built binary against a real server in the
 // local stack, which makes a signed describe call to an endpoint on this machine. It covers the first sync
-// and its secret, a repeat, a new code version, a rollback, a secret that no longer matches, and an
-// environment the project does not have.
+// and its secret, a repeat, a new code version, a rollback, a secret that no longer matches, a schedule the
+// code declares, changes and drops, and an environment the project does not have.
 //
 // The machine's firewall must let containers reach it: ufw's default INPUT policy drops that traffic, and
 // every sync then fails with endpoint_unreachable (`sudo ufw allow in from 172.16.0.0/12` opens it).
@@ -235,6 +256,44 @@ func TestE2ESyncAgainstTheLocalStack(t *testing.T) {
 		}
 		if _, text, code := syncCmd(t, "development", withSecret(otherSecret), "--with-signing-secret"); code != 0 {
 			t.Fatalf("sync with the new secret exit %d\n%s", code, text)
+		}
+	})
+
+	t.Run("a schedule of the code is created, updated with its changed fields, and deleted", func(t *testing.T) {
+		steps := []struct {
+			build, cron, want string
+			field             string
+		}{
+			{"build-3", "0 3 * * *", "created", ""},
+			{"build-4", "0 4 * * *", "updated", "cron"},
+			{"build-5", "", "deleted", ""},
+		}
+		for _, st := range steps {
+			app.setCron(st.build, st.cron)
+			ans, text, code := syncCmd(t, "development", nil)
+			if code != 0 || !ans.Changed || len(ans.Schedules) != 1 {
+				t.Fatalf("%s: exit %d, answer = %+v\n%s", st.build, code, ans, text)
+			}
+			got := ans.Schedules[0]
+			if got.Name != "code:nightly" || got.TargetKind != "workflow" || got.TargetSlug != "order-placed" || got.Status != st.want {
+				t.Fatalf("%s: schedule = %+v, want %s", st.build, got, st.want)
+			}
+			if st.field != "" && !slices.Contains(got.ChangedFields, st.field) {
+				t.Errorf("%s: changed_fields = %v, want %s", st.build, got.ChangedFields, st.field)
+			}
+		}
+	})
+
+	t.Run("a schedule the server cannot read is refused and changes nothing", func(t *testing.T) {
+		app.setCron("build-6", "not a cron")
+		_, text, code := syncCmd(t, "development", nil)
+		wantRefusal(t, text, code, 7, "describe_invalid")
+		if !strings.Contains(text, "schedules[0]") {
+			t.Errorf("the refusal does not name the schedule:\n%s", text)
+		}
+		app.setCron("build-5", "")
+		if ans, text, code := syncCmd(t, "development", nil); code != 0 || ans.CodeVersion != "build-5" || len(ans.Schedules) != 0 {
+			t.Fatalf("after the refusal: exit %d, answer = %+v\n%s", code, ans, text)
 		}
 	})
 

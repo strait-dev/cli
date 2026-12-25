@@ -2183,6 +2183,21 @@
         ],
         "type": "object"
       },
+      "ChildRun": {
+        "additionalProperties": false,
+        "properties": {
+          "run_id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id"
+        ],
+        "type": "object"
+      },
       "CloneJobRequest": {
         "additionalProperties": false,
         "properties": {
@@ -3645,7 +3660,7 @@
             "type": "string"
           },
           "name": {
-            "description": "Unique among the schedules of the target.",
+            "description": "Unique among the schedules of the target. The start code: is for the schedules that your code declares: a sync deletes one that the code does not have.",
             "maxLength": 255,
             "type": "string"
           },
@@ -6633,6 +6648,92 @@
           "max_attempts",
           "timeout_secs",
           "created_at"
+        ],
+        "type": "object"
+      },
+      "JournalStep": {
+        "additionalProperties": false,
+        "properties": {
+          "attempt": {
+            "description": "The tries that were saved",
+            "format": "int64",
+            "type": "integer"
+          },
+          "branch": {
+            "description": "The parallel branch the step is in",
+            "type": "string"
+          },
+          "child": {
+            "$ref": "#/components/schemas/ChildRun",
+            "description": "The run that an invoke started"
+          },
+          "counter": {
+            "description": "Tells the steps of one name apart. Absent for the first",
+            "format": "int64",
+            "type": "integer"
+          },
+          "decided_by": {
+            "description": "The branch or wait that decided a race or a select",
+            "type": "string"
+          },
+          "error": {
+            "$ref": "#/components/schemas/StepError"
+          },
+          "name": {
+            "type": "string"
+          },
+          "order": {
+            "description": "The place of a defer among the defers of the run",
+            "format": "int64",
+            "type": "integer"
+          },
+          "result": {
+            "description": "What the step returned. Absent together with result_ref when it returned nothing, which is not null"
+          },
+          "result_ref": {
+            "$ref": "#/components/schemas/ValueRef",
+            "description": "In place of result for a value that is kept in object storage"
+          },
+          "retry_in_ms": {
+            "description": "For a running step: how long until its next try, counted from this answer",
+            "format": "int64",
+            "type": "integer"
+          },
+          "state": {
+            "description": "running is a failed step with tries left. waiting is an open wait",
+            "enum": [
+              "running",
+              "waiting",
+              "completed",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "timed_out": {
+            "type": "boolean"
+          },
+          "type": {
+            "description": "What the step is",
+            "enum": [
+              "run",
+              "sleep",
+              "sleep_until",
+              "wait_for_event",
+              "invoke",
+              "select",
+              "race",
+              "all",
+              "patched",
+              "defer",
+              "cleanup"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "type",
+          "state"
         ],
         "type": "object"
       },
@@ -13391,6 +13492,38 @@
         ],
         "type": "object"
       },
+      "RunJournal": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "http://localhost:8080/schemas/RunJournal.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "next": {
+            "description": "The key after which the next page starts. Absent on the last page",
+            "type": "string"
+          },
+          "steps": {
+            "description": "The saved steps, in the order of their keys, which is not the order they ran in",
+            "items": {
+              "$ref": "#/components/schemas/JournalStep"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "steps"
+        ],
+        "type": "object"
+      },
       "RunOutput": {
         "additionalProperties": false,
         "properties": {
@@ -13609,7 +13742,7 @@
             "type": "integer"
           },
           "created_at": {
-            "description": "The steps of a workflow run have no times yet.",
+            "description": "Absent for a step of a workflow run, which is saved once it has started.",
             "format": "date-time",
             "type": "string"
           },
@@ -13617,6 +13750,7 @@
             "type": "string"
           },
           "finished_at": {
+            "description": "When the step completed or failed for good. Absent for a step that has not ended, and for one that waited for parallel branches.",
             "format": "date-time",
             "type": "string"
           },
@@ -13637,6 +13771,7 @@
             "type": "string"
           },
           "started_at": {
+            "description": "When the first try of the step began, or when its wait opened.",
             "format": "date-time",
             "type": "string"
           },
@@ -13689,6 +13824,10 @@
             "format": "double",
             "type": "number"
           },
+          "p99_duration_ms": {
+            "format": "double",
+            "type": "number"
+          },
           "success_rate": {
             "format": "double",
             "type": "number"
@@ -13709,7 +13848,8 @@
           "timed_out",
           "success_rate",
           "avg_duration_ms",
-          "p95_duration_ms"
+          "p95_duration_ms",
+          "p99_duration_ms"
         ],
         "type": "object"
       },
@@ -13871,8 +14011,18 @@
             "description": "What the step is, such as run, sleep or wait.",
             "type": "string"
           },
+          "next_try_at": {
+            "description": "When a failed step with tries left runs again.",
+            "format": "date-time",
+            "type": "string"
+          },
           "timed_out": {
             "type": "boolean"
+          },
+          "wait_until": {
+            "description": "When an open sleep ends, or an open wait times out.",
+            "format": "date-time",
+            "type": "string"
           }
         },
         "required": [
@@ -14535,6 +14685,10 @@
           "cron": {
             "type": "string"
           },
+          "declared_in_code": {
+            "description": "True for a schedule that your code declares: its name starts with code:. A deploy that registers the code sets its cron, time zone, overlap policy and payload again. It leaves a pause as it is.",
+            "type": "boolean"
+          },
           "environment_id": {
             "description": "The environment of the target. Absent for a target of the whole project.",
             "type": "string"
@@ -14624,6 +14778,7 @@
           "project_id",
           "target",
           "name",
+          "declared_in_code",
           "cron",
           "timezone",
           "overlap_policy",
@@ -15286,6 +15441,35 @@
         ],
         "type": "object"
       },
+      "StepError": {
+        "additionalProperties": false,
+        "properties": {
+          "cut": {
+            "type": "boolean"
+          },
+          "data": {},
+          "message": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "retry": {
+            "type": "boolean"
+          },
+          "retry_after_ms": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "type": "object"
+      },
       "StepOverride": {
         "additionalProperties": false,
         "properties": {
@@ -15490,6 +15674,16 @@
             "description": "The address of this one build, which the code version and the jobs are registered at. Absent when the host of the endpoint gives none.",
             "type": "string"
           },
+          "schedules": {
+            "description": "One entry for each schedule the code declares for its jobs and workflows, and one for each that left the code.",
+            "items": {
+              "$ref": "#/components/schemas/SyncedSchedule"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "status": {
             "description": "created when a code version is new for the environment, updated when the sync changed something else, unchanged when it changed nothing.",
             "enum": [
@@ -15520,6 +15714,7 @@
           "status",
           "workflows",
           "jobs",
+          "schedules",
           "missing_workflows"
         ],
         "type": "object"
@@ -15527,11 +15722,21 @@
       "SyncedItem": {
         "additionalProperties": false,
         "properties": {
+          "changed_fields": {
+            "description": "The fields of an updated job that changed.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "slug": {
             "type": "string"
           },
           "status": {
-            "description": "created: a new code version or job. updated: a known code version made current again or moved, or a job whose address, schemas or secret changed. unchanged: nothing.",
+            "description": "created: a new code version or job. updated: a known code version made current again or moved, or a job whose address, schemas, settings or secret changed. unchanged: nothing.",
             "enum": [
               "created",
               "updated",
@@ -15542,6 +15747,52 @@
         },
         "required": [
           "slug",
+          "status"
+        ],
+        "type": "object"
+      },
+      "SyncedSchedule": {
+        "additionalProperties": false,
+        "properties": {
+          "changed_fields": {
+            "description": "The fields of an updated schedule that changed.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "The name of the schedule in Strait. It starts with code:.",
+            "type": "string"
+          },
+          "status": {
+            "description": "deleted: the code has the schedule no more.",
+            "enum": [
+              "created",
+              "updated",
+              "unchanged",
+              "deleted"
+            ],
+            "type": "string"
+          },
+          "target_kind": {
+            "enum": [
+              "job",
+              "workflow"
+            ],
+            "type": "string"
+          },
+          "target_slug": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "target_kind",
+          "target_slug",
           "status"
         ],
         "type": "object"
@@ -16615,12 +16866,7 @@
           "name": {
             "type": "string"
           },
-          "schema": {
-            "type": [
-              "",
-              "null"
-            ]
-          },
+          "schema": {},
           "signature_algorithm": {
             "type": [
               "string",
@@ -16658,11 +16904,7 @@
             "type": "boolean"
           },
           "filter": {
-            "description": "Replaces the filter. Null removes it, and then every event of the source starts the target.",
-            "type": [
-              "",
-              "null"
-            ]
+            "description": "Replaces the filter. Null removes it, and then every event of the source starts the target."
           },
           "target": {
             "$ref": "#/components/schemas/Target"
@@ -16814,12 +17056,7 @@
           "name": {
             "type": "string"
           },
-          "payload_schema": {
-            "type": [
-              "",
-              "null"
-            ]
-          },
+          "payload_schema": {},
           "poison_pill_threshold": {
             "description": "Consecutive identical errors before a run goes to the dead letters. null or 0 turns this off.",
             "format": "int64",
@@ -16848,12 +17085,7 @@
               "null"
             ]
           },
-          "result_schema": {
-            "type": [
-              "",
-              "null"
-            ]
-          },
+          "result_schema": {},
           "retry_delays_secs": {
             "items": {
               "format": "int64",
@@ -17462,11 +17694,7 @@
             "type": "string"
           },
           "payload": {
-            "description": "Replaces the payload. Null removes it.",
-            "type": [
-              "",
-              "null"
-            ]
+            "description": "Replaces the payload. Null removes it."
           },
           "timezone": {
             "description": "Empty or null follows the time zone of the project.",
@@ -24442,10 +24670,17 @@
             }
           },
           {
+            "description": "json when it is not given",
             "explode": false,
             "in": "query",
             "name": "format",
             "schema": {
+              "description": "json when it is not given",
+              "enum": [
+                "json",
+                "ndjson",
+                "csv"
+              ],
               "type": "string"
             }
           },
@@ -24481,6 +24716,16 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/x-ndjson": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "description": "OK"
@@ -27364,7 +27609,7 @@
     },
     "/v2/endpoints/sync": {
       "post": {
-        "description": "Makes the signed describe call to the address where serve() answers and registers what it answers with: its code version, its per-build URL, its workflows and its jobs, all or none. The code version becomes current, also a known one, so a sync of an older build rolls back; running runs keep their version. The same code version with the same definitions changes nothing. Workflows the endpoint no longer has are listed in missing_workflows and stay. A new endpoint needs signing_secret, and setting it needs secrets:write, as does moving a workflow or a job with secrets to another address. Errors: 404 environment_not_found, 422 ssrf_blocked, signing_secret_required or describe_invalid, 502 endpoint_unreachable or describe_signature_invalid.\n\nPermission: `deployments:write`.",
+        "description": "Makes the signed describe call to the address where serve() answers and registers what it answers with: its code version, its per-build URL, its workflows and its jobs, all or none. The code version becomes current, also a known one, so a sync of an older build rolls back; running runs keep their version. The same code version with the same definitions changes nothing. A setting of a job that the code sets is applied, and one it does not set stays. The schedules the code declares, whose names start with code:, are created, updated or deleted to match it, which needs schedules:write and the permission to trigger each job or workflow whose schedules change. Workflows the endpoint no longer has are listed in missing_workflows and stay. A new endpoint needs signing_secret, and setting it needs secrets:write, as does moving a workflow or a job with secrets to another address. Errors: 404 environment_not_found, 422 ssrf_blocked, signing_secret_required or describe_invalid, 502 endpoint_unreachable or describe_signature_invalid.\n\nPermission: `deployments:write`.",
         "operationId": "sync-endpoint",
         "requestBody": {
           "content": {
@@ -31206,10 +31451,16 @@
         "operationId": "export-jobs",
         "parameters": [
           {
+            "description": "json when it is not given",
             "explode": false,
             "in": "query",
             "name": "format",
             "schema": {
+              "description": "json when it is not given",
+              "enum": [
+                "json",
+                "ndjson"
+              ],
               "type": "string"
             }
           }
@@ -31219,6 +31470,11 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/x-ndjson": {
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "description": "OK"
@@ -31587,7 +31843,7 @@
     },
     "/v2/jobs/{job_id}/bulk-trigger": {
       "post": {
-        "description": "Triggers multiple executions of a job with different payloads. With object storage, each payload over 256 KB is stored as a large value. The whole request keeps the size limit of every request, 1 MB by default.\n\nPermission: `jobs:trigger`.",
+        "description": "Triggers multiple executions of a job with different payloads, at most 500 in one request unless the server sets another limit with MAX_BULK_TRIGGER_ITEMS; more answer 400. With object storage, each payload over 256 KB is stored as a large value. The whole request keeps the size limit of every request, 1 MB by default.\n\nPermission: `jobs:trigger`.",
         "operationId": "bulk-trigger-job",
         "parameters": [
           {
@@ -37142,10 +37398,15 @@
             }
           },
           {
+            "description": "csv when it is not given",
             "explode": false,
             "in": "query",
             "name": "format",
             "schema": {
+              "description": "csv when it is not given",
+              "enum": [
+                "csv"
+              ],
               "type": "string"
             }
           }
@@ -37153,8 +37414,10 @@
         "responses": {
           "200": {
             "content": {
-              "application/json": {
-                "schema": {}
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "description": "OK"
@@ -38060,10 +38323,16 @@
         "operationId": "export-pipelines",
         "parameters": [
           {
+            "description": "json when it is not given",
             "explode": false,
             "in": "query",
             "name": "format",
             "schema": {
+              "description": "json when it is not given",
+              "enum": [
+                "json",
+                "ndjson"
+              ],
               "type": "string"
             }
           }
@@ -38073,6 +38342,11 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/x-ndjson": {
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "description": "OK"
@@ -42407,10 +42681,12 @@
             }
           },
           {
+            "description": "Lists the runs in any of these states, with commas between them, such as failed,timed_out.",
             "explode": false,
             "in": "query",
             "name": "statuses",
             "schema": {
+              "description": "Lists the runs in any of these states, with commas between them, such as failed,timed_out.",
               "items": {
                 "type": "string"
               },
@@ -42857,10 +43133,17 @@
         "operationId": "export-runs",
         "parameters": [
           {
+            "description": "json when it is not given",
             "explode": false,
             "in": "query",
             "name": "format",
             "schema": {
+              "description": "json when it is not given",
+              "enum": [
+                "json",
+                "ndjson",
+                "csv"
+              ],
               "type": "string"
             }
           },
@@ -42886,6 +43169,16 @@
             "content": {
               "application/json": {
                 "schema": {}
+              },
+              "application/x-ndjson": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "description": "OK"
@@ -44268,6 +44561,118 @@
         }
       }
     },
+    "/v2/runs/{run_id}/journal": {
+      "get": {
+        "description": "Returns a page of the steps that the code of a workflow run saved, in the form a call of the run carries them, so that a tool can replay the run on other code. A page ends at about 1 MiB of results; read the next one with after. A run of another kind gets 422. To show steps to a person, list the steps of the run.\n\nPermission: `runs:read`.",
+        "operationId": "get-run-journal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The next key of the page before",
+            "explode": false,
+            "in": "query",
+            "name": "after",
+            "schema": {
+              "description": "The next key of the page before",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunJournal"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Read the journal of a workflow run",
+        "tags": [
+          "Runs"
+        ],
+        "x-strait-permission": {
+          "all": [
+            "runs:read"
+          ]
+        }
+      }
+    },
     "/v2/runs/{run_id}/lineage": {
       "get": {
         "description": "Lists the runs of the lineage of a run: those that each went on from the one before. A pipeline run answers 422 not_supported_for_kind.\n\nPermission: `runs:read`.",
@@ -44738,9 +45143,10 @@
         "responses": {
           "200": {
             "content": {
-              "application/json": {
+              "application/octet-stream": {
                 "schema": {
-                  "contentEncoding": "base64",
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
                   "type": "string"
                 }
               }
@@ -44870,7 +45276,7 @@
     },
     "/v2/runs/{run_id}/replay": {
       "post": {
-        "description": "Makes a new run of what an ended run executed, with the same input, and links it in replay_of_run_id. A run that has not ended answers 409 invalid_run_status. A dead letter is replayed once: the second time answers 409 with the id of the first replay in replay_run_id. It needs runs:write, or the permission to trigger what the run executes; dead-letters:replay is enough for a dead letter. A start that the kind does not have answers 422 not_supported_for_kind. The new run counts against the quotas of the project as a trigger does.\n\nPermission: `runs:write` or `dead-letters:replay` or `jobs:trigger` or `pipelines:trigger` or `workflows:trigger`.",
+        "description": "Makes a new run of what an ended run executed, with the same input, and links it in replay_of_run_id. A run that has not ended answers 409 invalid_run_status. A dead letter is replayed once: the second time answers 409 with the id of the first replay in replay_run_id. It needs runs:write, or the permission to trigger what the run executes; dead-letters:replay is enough for a dead letter. A start that the kind does not have answers 422 not_supported_for_kind. The new run counts against the quotas of the project as a trigger does. A repeated request with the same Idempotency-Key returns the first answer and starts no second run.\n\nPermission: `runs:write` or `dead-letters:replay` or `jobs:trigger` or `pipelines:trigger` or `workflows:trigger`.",
         "operationId": "replay-run",
         "parameters": [
           {
@@ -45264,9 +45670,10 @@
         "responses": {
           "200": {
             "content": {
-              "application/json": {
+              "application/octet-stream": {
                 "schema": {
-                  "contentEncoding": "base64",
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
                   "type": "string"
                 }
               }
@@ -46203,6 +46610,16 @@
             },
             "description": "Not Found"
           },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gone"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -46556,6 +46973,166 @@
           }
         ],
         "summary": "Get the undo plan of a pipeline run",
+        "tags": [
+          "Runs"
+        ],
+        "x-strait-permission": {
+          "all": [
+            "runs:read"
+          ]
+        }
+      }
+    },
+    "/v2/runs/{run_id}/values/{value_id}": {
+      "get": {
+        "description": "Streams a value that the journal of a workflow run names in result_ref. The id is the last part of the key of the reference. It needs runs:read, as the run does. A response shorter than its Content-Length failed the check of its hash.\n\nPermission: `runs:read`.",
+        "operationId": "download-run-value",
+        "parameters": [
+          {
+            "description": "Run ID",
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "description": "Run ID",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The last part of the key of the reference",
+            "in": "path",
+            "name": "value_id",
+            "required": true,
+            "schema": {
+              "description": "The last part of the key of the reference",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Content-Disposition": {
+                "schema": {
+                  "description": "attachment, with a file name",
+                  "type": "string"
+                }
+              },
+              "Strait-Value-Sha256": {
+                "schema": {
+                  "description": "Lowercase hex SHA-256 of a value kept in object storage",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Download a large value of a workflow run",
         "tags": [
           "Runs"
         ],
@@ -47056,7 +47633,7 @@
         }
       },
       "patch": {
-        "description": "Changes the fields that are sent. The target stays: make another schedule for another target. A new expression or time zone counts from now. It also needs the permission to trigger the target.\n\nPermission: `schedules:write`.",
+        "description": "Changes the fields that are sent. The target stays: make another schedule for another target. A new expression or time zone counts from now. A schedule that your code declares takes the values of the code again at the next deploy. It also needs the permission to trigger the target.\n\nPermission: `schedules:write`.",
         "operationId": "update-schedule",
         "parameters": [
           {
@@ -47752,7 +48329,7 @@
     },
     "/v2/sdk/runs/{run_id}/continue": {
       "post": {
-        "description": "Signals that the run should continue with a new execution step. The new run passes the same limits as a trigger, a disabled or paused job refuses it, and it counts toward max_child_runs and max_lineage_depth of the project settings.\n\nPermission: none. The token of the run is enough.",
+        "description": "Starts the next run of a chain. The calling run does not end: it goes on until its code returns. The new run passes the same limits as a trigger, a disabled or paused job refuses it, and it counts toward max_child_runs and max_lineage_depth of the project settings.\n\nPermission: none. The token of the run is enough.",
         "operationId": "sdk-continue",
         "parameters": [
           {
@@ -49542,6 +50119,19 @@
             }
           },
           {
+            "description": "Read the journal of the run whose cleanups this run carries out. Only for the token of a cleanup call",
+            "explode": false,
+            "in": "query",
+            "name": "of",
+            "schema": {
+              "description": "Read the journal of the run whose cleanups this run carries out. Only for the token of a cleanup call",
+              "enum": [
+                "parent"
+              ],
+              "type": "string"
+            }
+          },
+          {
             "description": "Read the waits that resolved after this number instead of a page",
             "explode": false,
             "in": "query",
@@ -50021,9 +50611,10 @@
         "responses": {
           "200": {
             "content": {
-              "application/json": {
+              "application/octet-stream": {
                 "schema": {
-                  "contentEncoding": "base64",
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
                   "type": "string"
                 }
               }
