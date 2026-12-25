@@ -1,7 +1,8 @@
 // Package sync tells Strait which code is live at an HTTP endpoint, after the
 // customer's host deployed it. Strait makes a signed describe call to the
 // endpoint and registers what the endpoint answers with: its code version, its
-// per-build URL, and its workflows and jobs. The CLI never builds or ships code.
+// per-build URL, its workflows and jobs, and the schedules its code declares. The CLI never builds or ships
+// code.
 //
 // The one entry point is Sync. It hides the idempotency key, the retry of a
 // dropped connection, the meaning of the server's answer, and the way an old
@@ -24,11 +25,13 @@ import (
 	"github.com/strait-dev/cli/internal/api"
 )
 
-// Statuses of a code version, a workflow or a job in an answer.
+// Statuses of a code version, a workflow, a job or a schedule in an answer.
 const (
 	StatusCreated   = "created"
 	StatusUpdated   = "updated"
 	StatusUnchanged = "unchanged"
+	// StatusDeleted is a schedule the code no longer declares.
+	StatusDeleted = "deleted"
 )
 
 // Codes the sync route sends, and the one the CLI gives an old server.
@@ -44,6 +47,10 @@ const (
 	CodeSigningSecretRequired = "signing_secret_required"
 	// CodeEnvironmentNotFound is an environment the project does not have.
 	CodeEnvironmentNotFound = "environment_not_found"
+	// CodeDescribeInvalid is a describe answer the server refused, such as a schedule it cannot read.
+	CodeDescribeInvalid = "describe_invalid"
+	// CodeForbidden is a key that lacks a permission the sync needs.
+	CodeForbidden = "forbidden"
 )
 
 const (
@@ -90,17 +97,31 @@ type Request struct {
 type Change struct {
 	Slug   string `json:"slug"`
 	Status string `json:"status"`
+	// ChangedFields are the fields of an updated job that changed, such as timeout.
+	ChangedFields []string `json:"changed_fields,omitempty"`
+}
+
+// ScheduleChange is what the sync did to one schedule the code declares. Its name starts with code:.
+type ScheduleChange struct {
+	Name       string `json:"name"`
+	TargetKind string `json:"target_kind"`
+	TargetSlug string `json:"target_slug"`
+	// Status is created, updated, unchanged, or deleted for a schedule the code no longer has.
+	Status string `json:"status"`
+	// ChangedFields are the fields of an updated schedule that changed, such as cron.
+	ChangedFields []string `json:"changed_fields,omitempty"`
 }
 
 // Response is the answer of the sync route.
 type Response struct {
-	CodeVersion      string   `json:"code_version"`
-	URL              string   `json:"url"`
-	PerBuildURL      string   `json:"per_build_url,omitempty"`
-	Status           string   `json:"status"`
-	Workflows        []Change `json:"workflows"`
-	Jobs             []Change `json:"jobs"`
-	MissingWorkflows []string `json:"missing_workflows"`
+	CodeVersion      string           `json:"code_version"`
+	URL              string           `json:"url"`
+	PerBuildURL      string           `json:"per_build_url,omitempty"`
+	Status           string           `json:"status"`
+	Workflows        []Change         `json:"workflows"`
+	Jobs             []Change         `json:"jobs"`
+	Schedules        []ScheduleChange `json:"schedules"`
+	MissingWorkflows []string         `json:"missing_workflows"`
 }
 
 // Server is the seam to the sync route of the Strait server.
@@ -118,19 +139,27 @@ type Report struct {
 	Status      string   `json:"status"`
 	Workflows   []Change `json:"workflows"`
 	Jobs        []Change `json:"jobs"`
+	// Schedules are the schedules the code declares, and those it no longer declares, which the sync deleted.
+	Schedules []ScheduleChange `json:"schedules"`
 	// Missing are the workflows the server has for this environment that the
 	// endpoint no longer answers with. Sync removes nothing: they stay.
 	Missing []string `json:"missing_workflows"`
 }
 
-// Changed reports whether the sync registered anything new: a new code version, or a
-// workflow or job that is created or updated. A repeat of the same code is not a change.
+// Changed reports whether the sync registered anything new: a new code version, a workflow or job that
+// is created or updated, or a schedule that is created, updated or deleted. A repeat of the same code is
+// not a change.
 func (r Report) Changed() bool {
 	if r.Status != "" && r.Status != StatusUnchanged {
 		return true
 	}
 	for _, c := range append(append([]Change{}, r.Workflows...), r.Jobs...) {
 		if c.Status != StatusUnchanged {
+			return true
+		}
+	}
+	for _, s := range r.Schedules {
+		if s.Status != StatusUnchanged {
 			return true
 		}
 	}
@@ -149,16 +178,28 @@ func (r Report) Lines() []string {
 		lines = append(lines, "per-build URL: "+r.PerBuildURL)
 	}
 	for _, c := range r.Workflows {
-		lines = append(lines, "workflow "+c.Slug+": "+c.Status)
+		lines = append(lines, "workflow "+c.Slug+": "+withFields(c.Status, c.ChangedFields))
 	}
 	for _, c := range r.Jobs {
-		lines = append(lines, "job "+c.Slug+": "+c.Status)
+		lines = append(lines, "job "+c.Slug+": "+withFields(c.Status, c.ChangedFields))
 	}
+	for _, s := range r.Schedules {
+		lines = append(lines, fmt.Sprintf("schedule %s of %s %s: %s", s.Name, s.TargetKind, s.TargetSlug, withFields(s.Status, s.ChangedFields)))
+	}
+	// The missing workflows stay the last line: printSync warns with it.
 	if len(r.Missing) > 0 {
 		lines = append(lines, fmt.Sprintf("%d workflow(s) are on the server but the endpoint no longer has them: %s; they stay on the server",
 			len(r.Missing), strings.Join(r.Missing, ", ")))
 	}
 	return lines
+}
+
+// withFields adds the changed fields to a status, as "updated (cron, timezone)".
+func withFields(status string, fields []string) string {
+	if len(fields) == 0 {
+		return status
+	}
+	return status + " (" + strings.Join(fields, ", ") + ")"
 }
 
 // Sync asks the server to call the endpoint of t and register what it runs.
@@ -265,9 +306,7 @@ func explain(err error, t Target) error {
 	if !ok {
 		return fmt.Errorf("sync %s: %w", t.URL, err)
 	}
-	out := *apiErr
-	switch {
-	case (apiErr.Status == http.StatusNotFound || apiErr.Status == http.StatusMethodNotAllowed) && !knownRefusal(apiErr.Code):
+	if (apiErr.Status == http.StatusNotFound || apiErr.Status == http.StatusMethodNotAllowed) && !knownRefusal(apiErr.Code) {
 		// A server with no route answers 404 or 405 with no sync code. 501 marks "this server cannot do it".
 		return &api.Error{
 			Status: http.StatusNotImplemented, Code: CodeNotSupported,
@@ -275,18 +314,39 @@ func explain(err error, t Target) error {
 			Hint:      "the server needs the sync route: upgrade the server, or register the code meanwhile with `strait api call register-workflows --input workflows.json`",
 			RequestID: apiErr.RequestID,
 		}
-	case apiErr.Code == CodeEnvironmentNotFound:
-		out.Hint = "list the environments with `strait api call list-environments`, then pass one with --env"
-	case apiErr.Code == CodeEndpointUnreachable:
-		out.Hint = "check that " + t.URL + " answers from the internet (the host may still be deploying: add `--wait-ready 2m`), and that it is the serve() URL"
-	case apiErr.Code == CodeDescribeSignatureInvalid:
-		out.Hint = "the endpoint refused Strait's signature, so Strait and the app hold different signing secrets: " +
-			"if you changed the app's secret, set STRAIT_SIGNING_SECRET to it and run sync again with --with-signing-secret"
-	case apiErr.Code == CodeSigningSecretRequired:
-		out.Hint = "this endpoint is new to Strait: set STRAIT_SIGNING_SECRET to the app's signing secret and run sync again " +
-			"with --with-signing-secret (the key needs secrets:write)"
+	}
+	out := *apiErr
+	if hint := refusalHint(apiErr, t); hint != "" {
+		out.Hint = hint
 	}
 	return &out
+}
+
+// refusalHint is the next step for a refusal of the sync route, or "" to keep the hint the client gave.
+func refusalHint(apiErr *api.Error, t Target) string {
+	switch {
+	case apiErr.Code == CodeEnvironmentNotFound:
+		return "list the environments with `strait api call list-environments`, then pass one with --env"
+	case apiErr.Code == CodeEndpointUnreachable:
+		return "check that " + t.URL + " answers from the internet (the host may still be deploying: add `--wait-ready 2m`), and that it is the serve() URL"
+	case apiErr.Code == CodeDescribeSignatureInvalid:
+		return "the endpoint refused Strait's signature, so Strait and the app hold different signing secrets: " +
+			"if you changed the app's secret, set STRAIT_SIGNING_SECRET to it and run sync again with --with-signing-secret"
+	case apiErr.Code == CodeDescribeInvalid:
+		where := "the app's describe answer"
+		if apiErr.Field != "" {
+			where += " at " + apiErr.Field
+		}
+		return "nothing was changed: fix " + where + " in the code (such as a schedule's cron), deploy it, and run sync again"
+	case apiErr.Status == http.StatusForbidden && apiErr.Code == CodeForbidden:
+		return "nothing was changed: the key lacks the permission the message names. A sync needs deployments:write; " +
+			"when it changes schedules the code declares, also schedules:write and jobs:trigger or workflows:trigger " +
+			"for each job or workflow whose schedules change. `strait whoami` shows what the key may do"
+	case apiErr.Code == CodeSigningSecretRequired:
+		return "this endpoint is new to Strait: set STRAIT_SIGNING_SECRET to the app's signing secret and run sync again " +
+			"with --with-signing-secret (the key needs secrets:write)"
+	}
+	return ""
 }
 
 func knownRefusal(code string) bool {
@@ -300,7 +360,7 @@ func knownRefusal(code string) bool {
 func report(t Target, r Response) Report {
 	rep := Report{
 		Environment: t.Environment, CodeVersion: r.CodeVersion, URL: r.URL, PerBuildURL: r.PerBuildURL, Status: r.Status,
-		Workflows: r.Workflows, Jobs: r.Jobs, Missing: r.MissingWorkflows,
+		Workflows: r.Workflows, Jobs: r.Jobs, Schedules: r.Schedules, Missing: r.MissingWorkflows,
 	}
 	if rep.URL == "" {
 		rep.URL = t.URL
@@ -310,6 +370,9 @@ func report(t Target, r Response) Report {
 	}
 	if rep.Jobs == nil {
 		rep.Jobs = []Change{}
+	}
+	if rep.Schedules == nil {
+		rep.Schedules = []ScheduleChange{}
 	}
 	if rep.Missing == nil {
 		rep.Missing = []string{}

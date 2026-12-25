@@ -6,6 +6,15 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Added
+
+- `strait sync` shows what a sync changed: the `changed_fields` of each updated job or workflow, and `schedules`, each schedule the code declares (named `code:...`) as created, updated, unchanged or deleted. A sync that changes only schedules counts as `changed`. Needs a server with strait v2 #341.
+- `strait sync` explains two new refusals: `forbidden` (exit 4) names the schedule permissions a key needs (`schedules:write`, and `jobs:trigger` or `workflows:trigger`), and `describe_invalid` (exit 7) names the definition at fault. Neither changes anything.
+
+### Changed
+
+- The API file is the strait v2 one at 8effdd6d2 (337 operations): `strait api` knows `get-run-journal`, `download-run-value`, the `declared_in_code` field of a schedule and the comma form of `statuses` on `GET /v2/runs`.
+
 ## [0.3.0] - 2026-12-24
 
 ### Changed

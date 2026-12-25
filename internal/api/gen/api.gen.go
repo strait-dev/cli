@@ -751,6 +751,75 @@ func (e JobRunStatus) Valid() bool {
 	}
 }
 
+// Defines values for JournalStepState.
+const (
+	JournalStepStateCompleted JournalStepState = "completed"
+	JournalStepStateFailed    JournalStepState = "failed"
+	JournalStepStateRunning   JournalStepState = "running"
+	JournalStepStateWaiting   JournalStepState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the JournalStepState enum.
+func (e JournalStepState) Valid() bool {
+	switch e {
+	case JournalStepStateCompleted:
+		return true
+	case JournalStepStateFailed:
+		return true
+	case JournalStepStateRunning:
+		return true
+	case JournalStepStateWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for JournalStepType.
+const (
+	JournalStepTypeAll          JournalStepType = "all"
+	JournalStepTypeCleanup      JournalStepType = "cleanup"
+	JournalStepTypeDefer        JournalStepType = "defer"
+	JournalStepTypeInvoke       JournalStepType = "invoke"
+	JournalStepTypePatched      JournalStepType = "patched"
+	JournalStepTypeRace         JournalStepType = "race"
+	JournalStepTypeRun          JournalStepType = "run"
+	JournalStepTypeSelect       JournalStepType = "select"
+	JournalStepTypeSleep        JournalStepType = "sleep"
+	JournalStepTypeSleepUntil   JournalStepType = "sleep_until"
+	JournalStepTypeWaitForEvent JournalStepType = "wait_for_event"
+)
+
+// Valid indicates whether the value is a known member of the JournalStepType enum.
+func (e JournalStepType) Valid() bool {
+	switch e {
+	case JournalStepTypeAll:
+		return true
+	case JournalStepTypeCleanup:
+		return true
+	case JournalStepTypeDefer:
+		return true
+	case JournalStepTypeInvoke:
+		return true
+	case JournalStepTypePatched:
+		return true
+	case JournalStepTypeRace:
+		return true
+	case JournalStepTypeRun:
+		return true
+	case JournalStepTypeSelect:
+		return true
+	case JournalStepTypeSleep:
+		return true
+	case JournalStepTypeSleepUntil:
+		return true
+	case JournalStepTypeWaitForEvent:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LogDrainStatus.
 const (
 	Active   LogDrainStatus = "active"
@@ -1561,6 +1630,48 @@ func (e SyncedItemStatus) Valid() bool {
 	}
 }
 
+// Defines values for SyncedScheduleStatus.
+const (
+	SyncedScheduleStatusCreated   SyncedScheduleStatus = "created"
+	SyncedScheduleStatusDeleted   SyncedScheduleStatus = "deleted"
+	SyncedScheduleStatusUnchanged SyncedScheduleStatus = "unchanged"
+	SyncedScheduleStatusUpdated   SyncedScheduleStatus = "updated"
+)
+
+// Valid indicates whether the value is a known member of the SyncedScheduleStatus enum.
+func (e SyncedScheduleStatus) Valid() bool {
+	switch e {
+	case SyncedScheduleStatusCreated:
+		return true
+	case SyncedScheduleStatusDeleted:
+		return true
+	case SyncedScheduleStatusUnchanged:
+		return true
+	case SyncedScheduleStatusUpdated:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SyncedScheduleTargetKind.
+const (
+	SyncedScheduleTargetKindJob      SyncedScheduleTargetKind = "job"
+	SyncedScheduleTargetKindWorkflow SyncedScheduleTargetKind = "workflow"
+)
+
+// Valid indicates whether the value is a known member of the SyncedScheduleTargetKind enum.
+func (e SyncedScheduleTargetKind) Valid() bool {
+	switch e {
+	case SyncedScheduleTargetKindJob:
+		return true
+	case SyncedScheduleTargetKindWorkflow:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TargetKind.
 const (
 	TargetKindJob      TargetKind = "job"
@@ -1789,6 +1900,27 @@ func (e ListApprovalsParamsStatus) Valid() bool {
 	}
 }
 
+// Defines values for ExportAuditEventsParamsFormat.
+const (
+	ExportAuditEventsParamsFormatCsv    ExportAuditEventsParamsFormat = "csv"
+	ExportAuditEventsParamsFormatJson   ExportAuditEventsParamsFormat = "json"
+	ExportAuditEventsParamsFormatNdjson ExportAuditEventsParamsFormat = "ndjson"
+)
+
+// Valid indicates whether the value is a known member of the ExportAuditEventsParamsFormat enum.
+func (e ExportAuditEventsParamsFormat) Valid() bool {
+	switch e {
+	case ExportAuditEventsParamsFormatCsv:
+		return true
+	case ExportAuditEventsParamsFormatJson:
+		return true
+	case ExportAuditEventsParamsFormatNdjson:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListDeadLettersParamsKind.
 const (
 	ListDeadLettersParamsKindJob      ListDeadLettersParamsKind = "job"
@@ -1828,6 +1960,39 @@ func (e ListEventTriggersParamsKind) Valid() bool {
 	}
 }
 
+// Defines values for ExportJobsParamsFormat.
+const (
+	ExportJobsParamsFormatJson   ExportJobsParamsFormat = "json"
+	ExportJobsParamsFormatNdjson ExportJobsParamsFormat = "ndjson"
+)
+
+// Valid indicates whether the value is a known member of the ExportJobsParamsFormat enum.
+func (e ExportJobsParamsFormat) Valid() bool {
+	switch e {
+	case ExportJobsParamsFormatJson:
+		return true
+	case ExportJobsParamsFormatNdjson:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExportUsageParamsFormat.
+const (
+	ExportUsageParamsFormatCsv ExportUsageParamsFormat = "csv"
+)
+
+// Valid indicates whether the value is a known member of the ExportUsageParamsFormat enum.
+func (e ExportUsageParamsFormat) Valid() bool {
+	switch e {
+	case ExportUsageParamsFormatCsv:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RunPipelineTestSuiteParamsFormat.
 const (
 	RunPipelineTestSuiteParamsFormatJson  RunPipelineTestSuiteParamsFormat = "json"
@@ -1840,6 +2005,24 @@ func (e RunPipelineTestSuiteParamsFormat) Valid() bool {
 	case RunPipelineTestSuiteParamsFormatJson:
 		return true
 	case RunPipelineTestSuiteParamsFormatJunit:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExportPipelinesParamsFormat.
+const (
+	ExportPipelinesParamsFormatJson   ExportPipelinesParamsFormat = "json"
+	ExportPipelinesParamsFormatNdjson ExportPipelinesParamsFormat = "ndjson"
+)
+
+// Valid indicates whether the value is a known member of the ExportPipelinesParamsFormat enum.
+func (e ExportPipelinesParamsFormat) Valid() bool {
+	switch e {
+	case ExportPipelinesParamsFormatJson:
+		return true
+	case ExportPipelinesParamsFormatNdjson:
 		return true
 	default:
 		return false
@@ -1867,6 +2050,27 @@ func (e ListRunsParamsKind) Valid() bool {
 	}
 }
 
+// Defines values for ExportRunsParamsFormat.
+const (
+	ExportRunsParamsFormatCsv    ExportRunsParamsFormat = "csv"
+	ExportRunsParamsFormatJson   ExportRunsParamsFormat = "json"
+	ExportRunsParamsFormatNdjson ExportRunsParamsFormat = "ndjson"
+)
+
+// Valid indicates whether the value is a known member of the ExportRunsParamsFormat enum.
+func (e ExportRunsParamsFormat) Valid() bool {
+	switch e {
+	case ExportRunsParamsFormatCsv:
+		return true
+	case ExportRunsParamsFormatJson:
+		return true
+	case ExportRunsParamsFormatNdjson:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListSchedulesParamsKind.
 const (
 	ListSchedulesParamsKindJob      ListSchedulesParamsKind = "job"
@@ -1882,6 +2086,21 @@ func (e ListSchedulesParamsKind) Valid() bool {
 	case ListSchedulesParamsKindPipeline:
 		return true
 	case ListSchedulesParamsKindWorkflow:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SdkReadWorkflowStepsParamsOf.
+const (
+	Parent SdkReadWorkflowStepsParamsOf = "parent"
+)
+
+// Valid indicates whether the value is a known member of the SdkReadWorkflowStepsParamsOf enum.
+func (e SdkReadWorkflowStepsParamsOf) Valid() bool {
+	switch e {
+	case Parent:
 		return true
 	default:
 		return false
@@ -2589,6 +2808,12 @@ type CheckedPipeline struct {
 	Valid     bool  `json:"valid"`
 }
 
+// ChildRun defines model for ChildRun.
+type ChildRun struct {
+	RunId string  `json:"run_id"`
+	State *string `json:"state,omitempty"`
+}
+
 // CloneJobRequest defines model for CloneJobRequest.
 type CloneJobRequest struct {
 	Name string `json:"name"`
@@ -3044,7 +3269,7 @@ type CreateScheduleRequest struct {
 	// Cron Five fields, or a word such as @hourly.
 	Cron string `json:"cron"`
 
-	// Name Unique among the schedules of the target.
+	// Name Unique among the schedules of the target. The start code: is for the schedules that your code declares: a sync deletes one that the code does not have.
 	Name string `json:"name"`
 
 	// OverlapPolicy allow when it is left out.
@@ -3911,6 +4136,47 @@ type JobVersion struct {
 	VersionId           *string            `json:"version_id,omitempty"`
 	WebhookUrl          *string            `json:"webhook_url,omitempty"`
 }
+
+// JournalStep defines model for JournalStep.
+type JournalStep struct {
+	// Attempt The tries that were saved
+	Attempt *int64 `json:"attempt,omitempty"`
+
+	// Branch The parallel branch the step is in
+	Branch *string   `json:"branch,omitempty"`
+	Child  *ChildRun `json:"child,omitempty"`
+
+	// Counter Tells the steps of one name apart. Absent for the first
+	Counter *int64 `json:"counter,omitempty"`
+
+	// DecidedBy The branch or wait that decided a race or a select
+	DecidedBy *string    `json:"decided_by,omitempty"`
+	Error     *StepError `json:"error,omitempty"`
+	Name      string     `json:"name"`
+
+	// Order The place of a defer among the defers of the run
+	Order *int64 `json:"order,omitempty"`
+
+	// Result What the step returned. Absent together with result_ref when it returned nothing, which is not null
+	Result    any       `json:"result,omitempty"`
+	ResultRef *ValueRef `json:"result_ref,omitempty"`
+
+	// RetryInMs For a running step: how long until its next try, counted from this answer
+	RetryInMs *int64 `json:"retry_in_ms,omitempty"`
+
+	// State running is a failed step with tries left. waiting is an open wait
+	State    JournalStepState `json:"state"`
+	TimedOut *bool            `json:"timed_out,omitempty"`
+
+	// Type What the step is
+	Type JournalStepType `json:"type"`
+}
+
+// JournalStepState running is a failed step with tries left. waiting is an open wait
+type JournalStepState string
+
+// JournalStepType What the step is
+type JournalStepType string
 
 // LogDrain defines model for LogDrain.
 type LogDrain struct {
@@ -5675,6 +5941,15 @@ type RunJobBlock struct {
 	PipelineStepRunId *string `json:"pipeline_step_run_id"`
 }
 
+// RunJournal defines model for RunJournal.
+type RunJournal struct {
+	// Next The key after which the next page starts. Absent on the last page
+	Next *string `json:"next,omitempty"`
+
+	// Steps The saved steps, in the order of their keys, which is not the order they ran in
+	Steps *[]JournalStep `json:"steps"`
+}
+
 // RunOutput defines model for RunOutput.
 type RunOutput struct {
 	CreatedAt time.Time `json:"created_at"`
@@ -5739,9 +6014,11 @@ type RunState struct {
 type RunStep struct {
 	Attempt int64 `json:"attempt"`
 
-	// CreatedAt The steps of a workflow run have no times yet.
-	CreatedAt  *time.Time `json:"created_at,omitempty"`
-	Error      *string    `json:"error,omitempty"`
+	// CreatedAt Absent for a step of a workflow run, which is saved once it has started.
+	CreatedAt *time.Time `json:"created_at,omitempty"`
+	Error     *string    `json:"error,omitempty"`
+
+	// FinishedAt When the step completed or failed for good. Absent for a step that has not ended, and for one that waited for parallel branches.
 	FinishedAt *time.Time `json:"finished_at,omitempty"`
 
 	// Id The id of the step of a pipeline run, or the key of the step of a workflow run.
@@ -5750,8 +6027,10 @@ type RunStep struct {
 	OutputRef *ValueRef        `json:"output_ref,omitempty"`
 	Pipeline  *RunPipelineStep `json:"pipeline,omitempty"`
 	RunId     string           `json:"run_id"`
-	StartedAt *time.Time       `json:"started_at,omitempty"`
-	Status    string           `json:"status"`
+
+	// StartedAt When the first try of the step began, or when its wait opened.
+	StartedAt *time.Time `json:"started_at,omitempty"`
+	Status    string     `json:"status"`
 
 	// StepRef The name of the step.
 	StepRef  string           `json:"step_ref"`
@@ -5764,6 +6043,7 @@ type RunSummary struct {
 	Completed     int64   `json:"completed"`
 	Failed        int64   `json:"failed"`
 	P95DurationMs float64 `json:"p95_duration_ms"`
+	P99DurationMs float64 `json:"p99_duration_ms"`
 	SuccessRate   float64 `json:"success_rate"`
 	TimedOut      int64   `json:"timed_out"`
 	Total         int64   `json:"total"`
@@ -5829,8 +6109,14 @@ type RunWorkflowStep struct {
 	Error any `json:"error,omitempty"`
 
 	// Kind What the step is, such as run, sleep or wait.
-	Kind     string `json:"kind"`
-	TimedOut bool   `json:"timed_out"`
+	Kind string `json:"kind"`
+
+	// NextTryAt When a failed step with tries left runs again.
+	NextTryAt *time.Time `json:"next_try_at,omitempty"`
+	TimedOut  bool       `json:"timed_out"`
+
+	// WaitUntil When an open sleep ends, or an open wait times out.
+	WaitUntil *time.Time `json:"wait_until,omitempty"`
 }
 
 // RunsByTrigger defines model for RunsByTrigger.
@@ -6017,6 +6303,9 @@ type ScheduleResponse struct {
 	CreatedAt time.Time `json:"created_at"`
 	CreatedBy *string   `json:"created_by,omitempty"`
 	Cron      string    `json:"cron"`
+
+	// DeclaredInCode True for a schedule that your code declares: its name starts with code:. A deploy that registers the code sets its cron, time zone, overlap policy and payload again. It leaves a pause as it is.
+	DeclaredInCode bool `json:"declared_in_code"`
 
 	// EnvironmentId The environment of the target. Absent for a target of the whole project.
 	EnvironmentId *string `json:"environment_id,omitempty"`
@@ -6257,6 +6546,17 @@ type StepDuration struct {
 	StepRef     string  `json:"step_ref"`
 }
 
+// StepError defines model for StepError.
+type StepError struct {
+	Cut          *bool   `json:"cut,omitempty"`
+	Data         any     `json:"data,omitempty"`
+	Message      string  `json:"message"`
+	Reason       *string `json:"reason,omitempty"`
+	Retry        *bool   `json:"retry,omitempty"`
+	RetryAfterMs *int64  `json:"retry_after_ms,omitempty"`
+	Type         *string `json:"type,omitempty"`
+}
+
 // StepOverride defines model for StepOverride.
 type StepOverride struct {
 	Enabled bool   `json:"enabled"`
@@ -6320,6 +6620,9 @@ type SyncEndpointResponse struct {
 	// PerBuildUrl The address of this one build, which the code version and the jobs are registered at. Absent when the host of the endpoint gives none.
 	PerBuildUrl *string `json:"per_build_url,omitempty"`
 
+	// Schedules One entry for each schedule the code declares for its jobs and workflows, and one for each that left the code.
+	Schedules *[]SyncedSchedule `json:"schedules"`
+
 	// Status created when a code version is new for the environment, updated when the sync changed something else, unchanged when it changed nothing.
 	Status SyncEndpointResponseStatus `json:"status"`
 
@@ -6335,14 +6638,36 @@ type SyncEndpointResponseStatus string
 
 // SyncedItem defines model for SyncedItem.
 type SyncedItem struct {
-	Slug string `json:"slug"`
+	// ChangedFields The fields of an updated job that changed.
+	ChangedFields *[]string `json:"changed_fields"`
+	Slug          string    `json:"slug"`
 
-	// Status created: a new code version or job. updated: a known code version made current again or moved, or a job whose address, schemas or secret changed. unchanged: nothing.
+	// Status created: a new code version or job. updated: a known code version made current again or moved, or a job whose address, schemas, settings or secret changed. unchanged: nothing.
 	Status SyncedItemStatus `json:"status"`
 }
 
-// SyncedItemStatus created: a new code version or job. updated: a known code version made current again or moved, or a job whose address, schemas or secret changed. unchanged: nothing.
+// SyncedItemStatus created: a new code version or job. updated: a known code version made current again or moved, or a job whose address, schemas, settings or secret changed. unchanged: nothing.
 type SyncedItemStatus string
+
+// SyncedSchedule defines model for SyncedSchedule.
+type SyncedSchedule struct {
+	// ChangedFields The fields of an updated schedule that changed.
+	ChangedFields *[]string `json:"changed_fields"`
+
+	// Name The name of the schedule in Strait. It starts with code:.
+	Name string `json:"name"`
+
+	// Status deleted: the code has the schedule no more.
+	Status     SyncedScheduleStatus     `json:"status"`
+	TargetKind SyncedScheduleTargetKind `json:"target_kind"`
+	TargetSlug string                   `json:"target_slug"`
+}
+
+// SyncedScheduleStatus deleted: the code has the schedule no more.
+type SyncedScheduleStatus string
+
+// SyncedScheduleTargetKind defines model for SyncedSchedule.TargetKind.
+type SyncedScheduleTargetKind string
 
 // TagCost defines model for TagCost.
 type TagCost struct {
@@ -6656,7 +6981,7 @@ type UpdateEventSourceRequest struct {
 	Description        *string `json:"description"`
 	Enabled            *bool   `json:"enabled,omitempty"`
 	Name               *string `json:"name,omitempty"`
-	Schema             any     `json:"schema"`
+	Schema             any     `json:"schema,omitempty"`
 	SignatureAlgorithm *string `json:"signature_algorithm"`
 	SignatureHeader    *string `json:"signature_header"`
 	SignatureSecret    *string `json:"signature_secret"`
@@ -6667,7 +6992,7 @@ type UpdateEventTriggerRequest struct {
 	Enabled *bool `json:"enabled,omitempty"`
 
 	// Filter Replaces the filter. Null removes it, and then every event of the source starts the target.
-	Filter any     `json:"filter"`
+	Filter any     `json:"filter,omitempty"`
 	Target *Target `json:"target,omitempty"`
 }
 
@@ -6702,14 +7027,14 @@ type UpdateJobRequest struct {
 	MaxConcurrency        *int64             `json:"max_concurrency"`
 	MaxConcurrencyPerKey  *int64             `json:"max_concurrency_per_key"`
 	Name                  *string            `json:"name,omitempty"`
-	PayloadSchema         any                `json:"payload_schema"`
+	PayloadSchema         any                `json:"payload_schema,omitempty"`
 
 	// PoisonPillThreshold Consecutive identical errors before a run goes to the dead letters. null or 0 turns this off.
 	PoisonPillThreshold *int64             `json:"poison_pill_threshold"`
 	QueueName           *string            `json:"queue_name"`
 	RateLimitMax        *int64             `json:"rate_limit_max"`
 	RateLimitWindowSecs *int64             `json:"rate_limit_window_secs"`
-	ResultSchema        any                `json:"result_schema"`
+	ResultSchema        any                `json:"result_schema,omitempty"`
 	RetryDelaysSecs     *[]int64           `json:"retry_delays_secs"`
 	RetryPolicy         *RetryPolicy       `json:"retry_policy"`
 	RetryPriorityBoost  *int64             `json:"retry_priority_boost"`
@@ -6864,7 +7189,7 @@ type UpdateScheduleRequest struct {
 	OverlapPolicy *UpdateScheduleRequestOverlapPolicy `json:"overlap_policy,omitempty"`
 
 	// Payload Replaces the payload. Null removes it.
-	Payload any `json:"payload"`
+	Payload any `json:"payload,omitempty"`
 
 	// Timezone Empty or null follows the time zone of the project.
 	Timezone *string `json:"timezone"`
@@ -7495,15 +7820,20 @@ type ListAuditEventsParams struct {
 
 // ExportAuditEventsParams defines parameters for ExportAuditEvents.
 type ExportAuditEventsParams struct {
-	From         *string `form:"from,omitempty" json:"from,omitempty"`
-	To           *string `form:"to,omitempty" json:"to,omitempty"`
-	Format       *string `form:"format,omitempty" json:"format,omitempty"`
-	ActorId      *string `form:"actor_id,omitempty" json:"actor_id,omitempty"`
-	ResourceType *string `form:"resource_type,omitempty" json:"resource_type,omitempty"`
+	From *string `form:"from,omitempty" json:"from,omitempty"`
+	To   *string `form:"to,omitempty" json:"to,omitempty"`
+
+	// Format json when it is not given
+	Format       *ExportAuditEventsParamsFormat `form:"format,omitempty" json:"format,omitempty"`
+	ActorId      *string                        `form:"actor_id,omitempty" json:"actor_id,omitempty"`
+	ResourceType *string                        `form:"resource_type,omitempty" json:"resource_type,omitempty"`
 
 	// Cursor The next value of a capped export, to continue it
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
+
+// ExportAuditEventsParamsFormat defines parameters for ExportAuditEvents.
+type ExportAuditEventsParamsFormat string
 
 // VerifyAuditEventsParams defines parameters for VerifyAuditEvents.
 type VerifyAuditEventsParams struct {
@@ -7623,8 +7953,12 @@ type ListJobsParams struct {
 
 // ExportJobsParams defines parameters for ExportJobs.
 type ExportJobsParams struct {
-	Format *string `form:"format,omitempty" json:"format,omitempty"`
+	// Format json when it is not given
+	Format *ExportJobsParamsFormat `form:"format,omitempty" json:"format,omitempty"`
 }
+
+// ExportJobsParamsFormat defines parameters for ExportJobs.
+type ExportJobsParamsFormat string
 
 // BulkTriggerJobParams defines parameters for BulkTriggerJob.
 type BulkTriggerJobParams struct {
@@ -7701,10 +8035,15 @@ type GetUsageByProjectParams struct {
 
 // ExportUsageParams defines parameters for ExportUsage.
 type ExportUsageParams struct {
-	From   *string `form:"from,omitempty" json:"from,omitempty"`
-	To     *string `form:"to,omitempty" json:"to,omitempty"`
-	Format *string `form:"format,omitempty" json:"format,omitempty"`
+	From *string `form:"from,omitempty" json:"from,omitempty"`
+	To   *string `form:"to,omitempty" json:"to,omitempty"`
+
+	// Format csv when it is not given
+	Format *ExportUsageParamsFormat `form:"format,omitempty" json:"format,omitempty"`
 }
+
+// ExportUsageParamsFormat defines parameters for ExportUsage.
+type ExportUsageParamsFormat string
 
 // GetUsageHistoryParams defines parameters for GetUsageHistory.
 type GetUsageHistoryParams struct {
@@ -7740,8 +8079,12 @@ type ListPipelinesParams struct {
 
 // ExportPipelinesParams defines parameters for ExportPipelines.
 type ExportPipelinesParams struct {
-	Format *string `form:"format,omitempty" json:"format,omitempty"`
+	// Format json when it is not given
+	Format *ExportPipelinesParamsFormat `form:"format,omitempty" json:"format,omitempty"`
 }
+
+// ExportPipelinesParamsFormat defines parameters for ExportPipelines.
+type ExportPipelinesParamsFormat string
 
 // DiffPipelineVersionsParams defines parameters for DiffPipelineVersions.
 type DiffPipelineVersionsParams struct {
@@ -7798,8 +8141,10 @@ type ListRunsParams struct {
 	ScheduleId *string `form:"schedule_id,omitempty" json:"schedule_id,omitempty"`
 
 	// TopLevel Lists only the runs that no other run started.
-	TopLevel        *bool     `form:"top_level,omitempty" json:"top_level,omitempty"`
-	Status          *string   `form:"status,omitempty" json:"status,omitempty"`
+	TopLevel *bool   `form:"top_level,omitempty" json:"top_level,omitempty"`
+	Status   *string `form:"status,omitempty" json:"status,omitempty"`
+
+	// Statuses Lists the runs in any of these states, with commas between them, such as failed,timed_out.
 	Statuses        *[]string `form:"statuses,omitempty" json:"statuses,omitempty"`
 	TagKey          *string   `form:"tag_key,omitempty" json:"tag_key,omitempty"`
 	TagValue        *string   `form:"tag_value,omitempty" json:"tag_value,omitempty"`
@@ -7819,10 +8164,14 @@ type ListRunsParamsKind string
 
 // ExportRunsParams defines parameters for ExportRuns.
 type ExportRunsParams struct {
-	Format *string `form:"format,omitempty" json:"format,omitempty"`
-	From   *string `form:"from,omitempty" json:"from,omitempty"`
-	To     *string `form:"to,omitempty" json:"to,omitempty"`
+	// Format json when it is not given
+	Format *ExportRunsParamsFormat `form:"format,omitempty" json:"format,omitempty"`
+	From   *string                 `form:"from,omitempty" json:"from,omitempty"`
+	To     *string                 `form:"to,omitempty" json:"to,omitempty"`
 }
+
+// ExportRunsParamsFormat defines parameters for ExportRuns.
+type ExportRunsParamsFormat string
 
 // ListRunCheckpointsParams defines parameters for ListRunCheckpoints.
 type ListRunCheckpointsParams struct {
@@ -7842,6 +8191,12 @@ type ListRunEventsParams struct {
 	Type   *string `form:"type,omitempty" json:"type,omitempty"`
 	Limit  *string `form:"limit,omitempty" json:"limit,omitempty"`
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// GetRunJournalParams defines parameters for GetRunJournal.
+type GetRunJournalParams struct {
+	// After The next key of the page before
+	After *string `form:"after,omitempty" json:"after,omitempty"`
 }
 
 // ListRunLineageParams defines parameters for ListRunLineage.
@@ -7896,9 +8251,15 @@ type SdkReadWorkflowStepsParams struct {
 	// After The next key of the page before
 	After *string `form:"after,omitempty" json:"after,omitempty"`
 
+	// Of Read the journal of the run whose cleanups this run carries out. Only for the token of a cleanup call
+	Of *SdkReadWorkflowStepsParamsOf `form:"of,omitempty" json:"of,omitempty"`
+
 	// Seen Read the waits that resolved after this number instead of a page
 	Seen *int64 `form:"seen,omitempty" json:"seen,omitempty"`
 }
+
+// SdkReadWorkflowStepsParamsOf defines parameters for SdkReadWorkflowSteps.
+type SdkReadWorkflowStepsParamsOf string
 
 // SdkUploadValueParams defines parameters for SdkUploadValue.
 type SdkUploadValueParams struct {
@@ -9330,7 +9691,7 @@ type ClientInterface interface {
 
 	// SyncEndpointWithBody Sync an endpoint
 	//
-	// Makes the signed describe call to the address where serve() answers and registers what it answers with: its code version, its per-build URL, its workflows and its jobs, all or none. The code version becomes current, also a known one, so a sync of an older build rolls back; running runs keep their version. The same code version with the same definitions changes nothing. Workflows the endpoint no longer has are listed in missing_workflows and stay. A new endpoint needs signing_secret, and setting it needs secrets:write, as does moving a workflow or a job with secrets to another address. Errors: 404 environment_not_found, 422 ssrf_blocked, signing_secret_required or describe_invalid, 502 endpoint_unreachable or describe_signature_invalid.
+	// Makes the signed describe call to the address where serve() answers and registers what it answers with: its code version, its per-build URL, its workflows and its jobs, all or none. The code version becomes current, also a known one, so a sync of an older build rolls back; running runs keep their version. The same code version with the same definitions changes nothing. A setting of a job that the code sets is applied, and one it does not set stays. The schedules the code declares, whose names start with code:, are created, updated or deleted to match it, which needs schedules:write and the permission to trigger each job or workflow whose schedules change. Workflows the endpoint no longer has are listed in missing_workflows and stay. A new endpoint needs signing_secret, and setting it needs secrets:write, as does moving a workflow or a job with secrets to another address. Errors: 404 environment_not_found, 422 ssrf_blocked, signing_secret_required or describe_invalid, 502 endpoint_unreachable or describe_signature_invalid.
 	//
 	// Permission: `deployments:write`.
 	//
@@ -9341,7 +9702,7 @@ type ClientInterface interface {
 
 	// SyncEndpoint Sync an endpoint
 	//
-	// Makes the signed describe call to the address where serve() answers and registers what it answers with: its code version, its per-build URL, its workflows and its jobs, all or none. The code version becomes current, also a known one, so a sync of an older build rolls back; running runs keep their version. The same code version with the same definitions changes nothing. Workflows the endpoint no longer has are listed in missing_workflows and stay. A new endpoint needs signing_secret, and setting it needs secrets:write, as does moving a workflow or a job with secrets to another address. Errors: 404 environment_not_found, 422 ssrf_blocked, signing_secret_required or describe_invalid, 502 endpoint_unreachable or describe_signature_invalid.
+	// Makes the signed describe call to the address where serve() answers and registers what it answers with: its code version, its per-build URL, its workflows and its jobs, all or none. The code version becomes current, also a known one, so a sync of an older build rolls back; running runs keep their version. The same code version with the same definitions changes nothing. A setting of a job that the code sets is applied, and one it does not set stays. The schedules the code declares, whose names start with code:, are created, updated or deleted to match it, which needs schedules:write and the permission to trigger each job or workflow whose schedules change. Workflows the endpoint no longer has are listed in missing_workflows and stay. A new endpoint needs signing_secret, and setting it needs secrets:write, as does moving a workflow or a job with secrets to another address. Errors: 404 environment_not_found, 422 ssrf_blocked, signing_secret_required or describe_invalid, 502 endpoint_unreachable or describe_signature_invalid.
 	//
 	// Permission: `deployments:write`.
 	//
@@ -9885,7 +10246,7 @@ type ClientInterface interface {
 
 	// BulkTriggerJobWithBody Bulk trigger a job
 	//
-	// Triggers multiple executions of a job with different payloads. With object storage, each payload over 256 KB is stored as a large value. The whole request keeps the size limit of every request, 1 MB by default.
+	// Triggers multiple executions of a job with different payloads, at most 500 in one request unless the server sets another limit with MAX_BULK_TRIGGER_ITEMS; more answer 400. With object storage, each payload over 256 KB is stored as a large value. The whole request keeps the size limit of every request, 1 MB by default.
 	//
 	// Permission: `jobs:trigger`.
 	//
@@ -9896,7 +10257,7 @@ type ClientInterface interface {
 
 	// BulkTriggerJob Bulk trigger a job
 	//
-	// Triggers multiple executions of a job with different payloads. With object storage, each payload over 256 KB is stored as a large value. The whole request keeps the size limit of every request, 1 MB by default.
+	// Triggers multiple executions of a job with different payloads, at most 500 in one request unless the server sets another limit with MAX_BULK_TRIGGER_ITEMS; more answer 400. With object storage, each payload over 256 KB is stored as a large value. The whole request keeps the size limit of every request, 1 MB by default.
 	//
 	// Permission: `jobs:trigger`.
 	//
@@ -11477,6 +11838,15 @@ type ClientInterface interface {
 	// Corresponds with DELETE /v2/runs/{run_id}/idempotency-key (the `DeleteRunIdempotencyKey` operationId).
 	DeleteRunIdempotencyKey(ctx context.Context, runId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetRunJournal Read the journal of a workflow run
+	//
+	// Returns a page of the steps that the code of a workflow run saved, in the form a call of the run carries them, so that a tool can replay the run on other code. A page ends at about 1 MiB of results; read the next one with after. A run of another kind gets 422. To show steps to a person, list the steps of the run.
+	//
+	// Permission: `runs:read`.
+	//
+	// Corresponds with GET /v2/runs/{run_id}/journal (the `GetRunJournal` operationId).
+	GetRunJournal(ctx context.Context, runId string, params *GetRunJournalParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListRunLineage List run lineage
 	//
 	// Lists the runs of the lineage of a run: those that each went on from the one before. A pipeline run answers 422 not_supported_for_kind.
@@ -11524,7 +11894,7 @@ type ClientInterface interface {
 
 	// ReplayRunWithBody Replay a run
 	//
-	// Makes a new run of what an ended run executed, with the same input, and links it in replay_of_run_id. A run that has not ended answers 409 invalid_run_status. A dead letter is replayed once: the second time answers 409 with the id of the first replay in replay_run_id. It needs runs:write, or the permission to trigger what the run executes; dead-letters:replay is enough for a dead letter. A start that the kind does not have answers 422 not_supported_for_kind. The new run counts against the quotas of the project as a trigger does.
+	// Makes a new run of what an ended run executed, with the same input, and links it in replay_of_run_id. A run that has not ended answers 409 invalid_run_status. A dead letter is replayed once: the second time answers 409 with the id of the first replay in replay_run_id. It needs runs:write, or the permission to trigger what the run executes; dead-letters:replay is enough for a dead letter. A start that the kind does not have answers 422 not_supported_for_kind. The new run counts against the quotas of the project as a trigger does. A repeated request with the same Idempotency-Key returns the first answer and starts no second run.
 	//
 	// Permission: `runs:write` or `dead-letters:replay` or `jobs:trigger` or `pipelines:trigger` or `workflows:trigger`.
 	//
@@ -11535,7 +11905,7 @@ type ClientInterface interface {
 
 	// ReplayRun Replay a run
 	//
-	// Makes a new run of what an ended run executed, with the same input, and links it in replay_of_run_id. A run that has not ended answers 409 invalid_run_status. A dead letter is replayed once: the second time answers 409 with the id of the first replay in replay_run_id. It needs runs:write, or the permission to trigger what the run executes; dead-letters:replay is enough for a dead letter. A start that the kind does not have answers 422 not_supported_for_kind. The new run counts against the quotas of the project as a trigger does.
+	// Makes a new run of what an ended run executed, with the same input, and links it in replay_of_run_id. A run that has not ended answers 409 invalid_run_status. A dead letter is replayed once: the second time answers 409 with the id of the first replay in replay_run_id. It needs runs:write, or the permission to trigger what the run executes; dead-letters:replay is enough for a dead letter. A start that the kind does not have answers 422 not_supported_for_kind. The new run counts against the quotas of the project as a trigger does. A repeated request with the same Idempotency-Key returns the first answer and starts no second run.
 	//
 	// Permission: `runs:write` or `dead-letters:replay` or `jobs:trigger` or `pipelines:trigger` or `workflows:trigger`.
 	//
@@ -11700,6 +12070,15 @@ type ClientInterface interface {
 	// Corresponds with GET /v2/runs/{run_id}/undo-plan (the `GetRunUndoPlan` operationId).
 	GetRunUndoPlan(ctx context.Context, runId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// DownloadRunValue Download a large value of a workflow run
+	//
+	// Streams a value that the journal of a workflow run names in result_ref. The id is the last part of the key of the reference. It needs runs:read, as the run does. A response shorter than its Content-Length failed the check of its hash.
+	//
+	// Permission: `runs:read`.
+	//
+	// Corresponds with GET /v2/runs/{run_id}/values/{value_id} (the `DownloadRunValue` operationId).
+	DownloadRunValue(ctx context.Context, runId string, valueId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListSchedules List schedules
 	//
 	// Returns the schedules of the project, newest first, with when each fires next and what came of its last times. An API key bound to one environment sees the schedules of that environment.
@@ -11751,7 +12130,7 @@ type ClientInterface interface {
 
 	// UpdateScheduleWithBody Change a schedule
 	//
-	// Changes the fields that are sent. The target stays: make another schedule for another target. A new expression or time zone counts from now. It also needs the permission to trigger the target.
+	// Changes the fields that are sent. The target stays: make another schedule for another target. A new expression or time zone counts from now. A schedule that your code declares takes the values of the code again at the next deploy. It also needs the permission to trigger the target.
 	//
 	// Permission: `schedules:write`.
 	//
@@ -11762,7 +12141,7 @@ type ClientInterface interface {
 
 	// UpdateSchedule Change a schedule
 	//
-	// Changes the fields that are sent. The target stays: make another schedule for another target. A new expression or time zone counts from now. It also needs the permission to trigger the target.
+	// Changes the fields that are sent. The target stays: make another schedule for another target. A new expression or time zone counts from now. A schedule that your code declares takes the values of the code again at the next deploy. It also needs the permission to trigger the target.
 	//
 	// Permission: `schedules:write`.
 	//
@@ -11870,7 +12249,7 @@ type ClientInterface interface {
 
 	// SdkContinueWithBody Continue execution
 	//
-	// Signals that the run should continue with a new execution step. The new run passes the same limits as a trigger, a disabled or paused job refuses it, and it counts toward max_child_runs and max_lineage_depth of the project settings.
+	// Starts the next run of a chain. The calling run does not end: it goes on until its code returns. The new run passes the same limits as a trigger, a disabled or paused job refuses it, and it counts toward max_child_runs and max_lineage_depth of the project settings.
 	//
 	// Permission: none. The token of the run is enough.
 	//
@@ -11881,7 +12260,7 @@ type ClientInterface interface {
 
 	// SdkContinue Continue execution
 	//
-	// Signals that the run should continue with a new execution step. The new run passes the same limits as a trigger, a disabled or paused job refuses it, and it counts toward max_child_runs and max_lineage_depth of the project settings.
+	// Starts the next run of a chain. The calling run does not end: it goes on until its code returns. The new run passes the same limits as a trigger, a disabled or paused job refuses it, and it counts toward max_child_runs and max_lineage_depth of the project settings.
 	//
 	// Permission: none. The token of the run is enough.
 	//
@@ -14672,7 +15051,7 @@ func (c *Client) PollDeviceToken(ctx context.Context, body PollDeviceTokenJSONRe
 
 // SyncEndpointWithBody Sync an endpoint
 //
-// Makes the signed describe call to the address where serve() answers and registers what it answers with: its code version, its per-build URL, its workflows and its jobs, all or none. The code version becomes current, also a known one, so a sync of an older build rolls back; running runs keep their version. The same code version with the same definitions changes nothing. Workflows the endpoint no longer has are listed in missing_workflows and stay. A new endpoint needs signing_secret, and setting it needs secrets:write, as does moving a workflow or a job with secrets to another address. Errors: 404 environment_not_found, 422 ssrf_blocked, signing_secret_required or describe_invalid, 502 endpoint_unreachable or describe_signature_invalid.
+// Makes the signed describe call to the address where serve() answers and registers what it answers with: its code version, its per-build URL, its workflows and its jobs, all or none. The code version becomes current, also a known one, so a sync of an older build rolls back; running runs keep their version. The same code version with the same definitions changes nothing. A setting of a job that the code sets is applied, and one it does not set stays. The schedules the code declares, whose names start with code:, are created, updated or deleted to match it, which needs schedules:write and the permission to trigger each job or workflow whose schedules change. Workflows the endpoint no longer has are listed in missing_workflows and stay. A new endpoint needs signing_secret, and setting it needs secrets:write, as does moving a workflow or a job with secrets to another address. Errors: 404 environment_not_found, 422 ssrf_blocked, signing_secret_required or describe_invalid, 502 endpoint_unreachable or describe_signature_invalid.
 //
 // Permission: `deployments:write`.
 //
@@ -14693,7 +15072,7 @@ func (c *Client) SyncEndpointWithBody(ctx context.Context, contentType string, b
 
 // SyncEndpoint Sync an endpoint
 //
-// Makes the signed describe call to the address where serve() answers and registers what it answers with: its code version, its per-build URL, its workflows and its jobs, all or none. The code version becomes current, also a known one, so a sync of an older build rolls back; running runs keep their version. The same code version with the same definitions changes nothing. Workflows the endpoint no longer has are listed in missing_workflows and stay. A new endpoint needs signing_secret, and setting it needs secrets:write, as does moving a workflow or a job with secrets to another address. Errors: 404 environment_not_found, 422 ssrf_blocked, signing_secret_required or describe_invalid, 502 endpoint_unreachable or describe_signature_invalid.
+// Makes the signed describe call to the address where serve() answers and registers what it answers with: its code version, its per-build URL, its workflows and its jobs, all or none. The code version becomes current, also a known one, so a sync of an older build rolls back; running runs keep their version. The same code version with the same definitions changes nothing. A setting of a job that the code sets is applied, and one it does not set stays. The schedules the code declares, whose names start with code:, are created, updated or deleted to match it, which needs schedules:write and the permission to trigger each job or workflow whose schedules change. Workflows the endpoint no longer has are listed in missing_workflows and stay. A new endpoint needs signing_secret, and setting it needs secrets:write, as does moving a workflow or a job with secrets to another address. Errors: 404 environment_not_found, 422 ssrf_blocked, signing_secret_required or describe_invalid, 502 endpoint_unreachable or describe_signature_invalid.
 //
 // Permission: `deployments:write`.
 //
@@ -15775,7 +16154,7 @@ func (c *Client) UpdateJob(ctx context.Context, jobId string, body UpdateJobJSON
 
 // BulkTriggerJobWithBody Bulk trigger a job
 //
-// Triggers multiple executions of a job with different payloads. With object storage, each payload over 256 KB is stored as a large value. The whole request keeps the size limit of every request, 1 MB by default.
+// Triggers multiple executions of a job with different payloads, at most 500 in one request unless the server sets another limit with MAX_BULK_TRIGGER_ITEMS; more answer 400. With object storage, each payload over 256 KB is stored as a large value. The whole request keeps the size limit of every request, 1 MB by default.
 //
 // Permission: `jobs:trigger`.
 //
@@ -15796,7 +16175,7 @@ func (c *Client) BulkTriggerJobWithBody(ctx context.Context, jobId string, param
 
 // BulkTriggerJob Bulk trigger a job
 //
-// Triggers multiple executions of a job with different payloads. With object storage, each payload over 256 KB is stored as a large value. The whole request keeps the size limit of every request, 1 MB by default.
+// Triggers multiple executions of a job with different payloads, at most 500 in one request unless the server sets another limit with MAX_BULK_TRIGGER_ITEMS; more answer 400. With object storage, each payload over 256 KB is stored as a large value. The whole request keeps the size limit of every request, 1 MB by default.
 //
 // Permission: `jobs:trigger`.
 //
@@ -18947,6 +19326,25 @@ func (c *Client) DeleteRunIdempotencyKey(ctx context.Context, runId string, reqE
 	return c.Client.Do(req)
 }
 
+// GetRunJournal Read the journal of a workflow run
+//
+// Returns a page of the steps that the code of a workflow run saved, in the form a call of the run carries them, so that a tool can replay the run on other code. A page ends at about 1 MiB of results; read the next one with after. A run of another kind gets 422. To show steps to a person, list the steps of the run.
+//
+// Permission: `runs:read`.
+//
+// Corresponds with GET /v2/runs/{run_id}/journal (the `GetRunJournal` operationId).
+func (c *Client) GetRunJournal(ctx context.Context, runId string, params *GetRunJournalParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetRunJournalRequest(c.Server, runId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListRunLineage List run lineage
 //
 // Lists the runs of the lineage of a run: those that each went on from the one before. A pipeline run answers 422 not_supported_for_kind.
@@ -19044,7 +19442,7 @@ func (c *Client) DownloadRunPayload(ctx context.Context, runId string, reqEditor
 
 // ReplayRunWithBody Replay a run
 //
-// Makes a new run of what an ended run executed, with the same input, and links it in replay_of_run_id. A run that has not ended answers 409 invalid_run_status. A dead letter is replayed once: the second time answers 409 with the id of the first replay in replay_run_id. It needs runs:write, or the permission to trigger what the run executes; dead-letters:replay is enough for a dead letter. A start that the kind does not have answers 422 not_supported_for_kind. The new run counts against the quotas of the project as a trigger does.
+// Makes a new run of what an ended run executed, with the same input, and links it in replay_of_run_id. A run that has not ended answers 409 invalid_run_status. A dead letter is replayed once: the second time answers 409 with the id of the first replay in replay_run_id. It needs runs:write, or the permission to trigger what the run executes; dead-letters:replay is enough for a dead letter. A start that the kind does not have answers 422 not_supported_for_kind. The new run counts against the quotas of the project as a trigger does. A repeated request with the same Idempotency-Key returns the first answer and starts no second run.
 //
 // Permission: `runs:write` or `dead-letters:replay` or `jobs:trigger` or `pipelines:trigger` or `workflows:trigger`.
 //
@@ -19065,7 +19463,7 @@ func (c *Client) ReplayRunWithBody(ctx context.Context, runId string, contentTyp
 
 // ReplayRun Replay a run
 //
-// Makes a new run of what an ended run executed, with the same input, and links it in replay_of_run_id. A run that has not ended answers 409 invalid_run_status. A dead letter is replayed once: the second time answers 409 with the id of the first replay in replay_run_id. It needs runs:write, or the permission to trigger what the run executes; dead-letters:replay is enough for a dead letter. A start that the kind does not have answers 422 not_supported_for_kind. The new run counts against the quotas of the project as a trigger does.
+// Makes a new run of what an ended run executed, with the same input, and links it in replay_of_run_id. A run that has not ended answers 409 invalid_run_status. A dead letter is replayed once: the second time answers 409 with the id of the first replay in replay_run_id. It needs runs:write, or the permission to trigger what the run executes; dead-letters:replay is enough for a dead letter. A start that the kind does not have answers 422 not_supported_for_kind. The new run counts against the quotas of the project as a trigger does. A repeated request with the same Idempotency-Key returns the first answer and starts no second run.
 //
 // Permission: `runs:write` or `dead-letters:replay` or `jobs:trigger` or `pipelines:trigger` or `workflows:trigger`.
 //
@@ -19400,6 +19798,25 @@ func (c *Client) GetRunUndoPlan(ctx context.Context, runId string, reqEditors ..
 	return c.Client.Do(req)
 }
 
+// DownloadRunValue Download a large value of a workflow run
+//
+// Streams a value that the journal of a workflow run names in result_ref. The id is the last part of the key of the reference. It needs runs:read, as the run does. A response shorter than its Content-Length failed the check of its hash.
+//
+// Permission: `runs:read`.
+//
+// Corresponds with GET /v2/runs/{run_id}/values/{value_id} (the `DownloadRunValue` operationId).
+func (c *Client) DownloadRunValue(ctx context.Context, runId string, valueId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDownloadRunValueRequest(c.Server, runId, valueId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListSchedules List schedules
 //
 // Returns the schedules of the project, newest first, with when each fires next and what came of its last times. An API key bound to one environment sees the schedules of that environment.
@@ -19499,7 +19916,7 @@ func (c *Client) GetSchedule(ctx context.Context, scheduleId string, reqEditors 
 
 // UpdateScheduleWithBody Change a schedule
 //
-// Changes the fields that are sent. The target stays: make another schedule for another target. A new expression or time zone counts from now. It also needs the permission to trigger the target.
+// Changes the fields that are sent. The target stays: make another schedule for another target. A new expression or time zone counts from now. A schedule that your code declares takes the values of the code again at the next deploy. It also needs the permission to trigger the target.
 //
 // Permission: `schedules:write`.
 //
@@ -19520,7 +19937,7 @@ func (c *Client) UpdateScheduleWithBody(ctx context.Context, scheduleId string, 
 
 // UpdateSchedule Change a schedule
 //
-// Changes the fields that are sent. The target stays: make another schedule for another target. A new expression or time zone counts from now. It also needs the permission to trigger the target.
+// Changes the fields that are sent. The target stays: make another schedule for another target. A new expression or time zone counts from now. A schedule that your code declares takes the values of the code again at the next deploy. It also needs the permission to trigger the target.
 //
 // Permission: `schedules:write`.
 //
@@ -19728,7 +20145,7 @@ func (c *Client) SdkComplete(ctx context.Context, runId string, body SdkComplete
 
 // SdkContinueWithBody Continue execution
 //
-// Signals that the run should continue with a new execution step. The new run passes the same limits as a trigger, a disabled or paused job refuses it, and it counts toward max_child_runs and max_lineage_depth of the project settings.
+// Starts the next run of a chain. The calling run does not end: it goes on until its code returns. The new run passes the same limits as a trigger, a disabled or paused job refuses it, and it counts toward max_child_runs and max_lineage_depth of the project settings.
 //
 // Permission: none. The token of the run is enough.
 //
@@ -19749,7 +20166,7 @@ func (c *Client) SdkContinueWithBody(ctx context.Context, runId string, contentT
 
 // SdkContinue Continue execution
 //
-// Signals that the run should continue with a new execution step. The new run passes the same limits as a trigger, a disabled or paused job refuses it, and it counts toward max_child_runs and max_lineage_depth of the project settings.
+// Starts the next run of a chain. The calling run does not end: it goes on until its code returns. The new run passes the same limits as a trigger, a disabled or paused job refuses it, and it counts toward max_child_runs and max_lineage_depth of the project settings.
 //
 // Permission: none. The token of the run is enough.
 //
@@ -33643,6 +34060,67 @@ func NewDeleteRunIdempotencyKeyRequest(server string, runId string) (*http.Reque
 	return req, nil
 }
 
+// NewGetRunJournalRequest constructs an http.Request for the GetRunJournal method
+func NewGetRunJournalRequest(server string, runId string, params *GetRunJournalParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "run_id", runId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v2/runs/" + pathParam0 + "/journal"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.After != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "after", *params.After, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListRunLineageRequest constructs an http.Request for the ListRunLineage method
 func NewListRunLineageRequest(server string, runId string, params *ListRunLineageParams) (*http.Request, error) {
 	var err error
@@ -34569,6 +35047,47 @@ func NewGetRunUndoPlanRequest(server string, runId string) (*http.Request, error
 	}
 
 	operationPath := "/v2/runs/" + pathParam0 + "/undo-plan"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDownloadRunValueRequest constructs an http.Request for the DownloadRunValue method
+func NewDownloadRunValueRequest(server string, runId string, valueId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "run_id", runId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "value_id", valueId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v2/runs/" + pathParam0 + "/values/" + pathParam1
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -35868,6 +36387,18 @@ func NewSdkReadWorkflowStepsRequest(server string, runId string, params *SdkRead
 		if params.After != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "after", *params.After, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Of != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "of", *params.Of, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -39623,7 +40154,7 @@ type ClientWithResponsesInterface interface {
 
 	// SyncEndpointWithBodyWithResponse Sync an endpoint
 	//
-	// Makes the signed describe call to the address where serve() answers and registers what it answers with: its code version, its per-build URL, its workflows and its jobs, all or none. The code version becomes current, also a known one, so a sync of an older build rolls back; running runs keep their version. The same code version with the same definitions changes nothing. Workflows the endpoint no longer has are listed in missing_workflows and stay. A new endpoint needs signing_secret, and setting it needs secrets:write, as does moving a workflow or a job with secrets to another address. Errors: 404 environment_not_found, 422 ssrf_blocked, signing_secret_required or describe_invalid, 502 endpoint_unreachable or describe_signature_invalid.
+	// Makes the signed describe call to the address where serve() answers and registers what it answers with: its code version, its per-build URL, its workflows and its jobs, all or none. The code version becomes current, also a known one, so a sync of an older build rolls back; running runs keep their version. The same code version with the same definitions changes nothing. A setting of a job that the code sets is applied, and one it does not set stays. The schedules the code declares, whose names start with code:, are created, updated or deleted to match it, which needs schedules:write and the permission to trigger each job or workflow whose schedules change. Workflows the endpoint no longer has are listed in missing_workflows and stay. A new endpoint needs signing_secret, and setting it needs secrets:write, as does moving a workflow or a job with secrets to another address. Errors: 404 environment_not_found, 422 ssrf_blocked, signing_secret_required or describe_invalid, 502 endpoint_unreachable or describe_signature_invalid.
 	//
 	// Permission: `deployments:write`.
 	//
@@ -39634,7 +40165,7 @@ type ClientWithResponsesInterface interface {
 
 	// SyncEndpointWithResponse Sync an endpoint
 	//
-	// Makes the signed describe call to the address where serve() answers and registers what it answers with: its code version, its per-build URL, its workflows and its jobs, all or none. The code version becomes current, also a known one, so a sync of an older build rolls back; running runs keep their version. The same code version with the same definitions changes nothing. Workflows the endpoint no longer has are listed in missing_workflows and stay. A new endpoint needs signing_secret, and setting it needs secrets:write, as does moving a workflow or a job with secrets to another address. Errors: 404 environment_not_found, 422 ssrf_blocked, signing_secret_required or describe_invalid, 502 endpoint_unreachable or describe_signature_invalid.
+	// Makes the signed describe call to the address where serve() answers and registers what it answers with: its code version, its per-build URL, its workflows and its jobs, all or none. The code version becomes current, also a known one, so a sync of an older build rolls back; running runs keep their version. The same code version with the same definitions changes nothing. A setting of a job that the code sets is applied, and one it does not set stays. The schedules the code declares, whose names start with code:, are created, updated or deleted to match it, which needs schedules:write and the permission to trigger each job or workflow whose schedules change. Workflows the endpoint no longer has are listed in missing_workflows and stay. A new endpoint needs signing_secret, and setting it needs secrets:write, as does moving a workflow or a job with secrets to another address. Errors: 404 environment_not_found, 422 ssrf_blocked, signing_secret_required or describe_invalid, 502 endpoint_unreachable or describe_signature_invalid.
 	//
 	// Permission: `deployments:write`.
 	//
@@ -40228,7 +40759,7 @@ type ClientWithResponsesInterface interface {
 
 	// BulkTriggerJobWithBodyWithResponse Bulk trigger a job
 	//
-	// Triggers multiple executions of a job with different payloads. With object storage, each payload over 256 KB is stored as a large value. The whole request keeps the size limit of every request, 1 MB by default.
+	// Triggers multiple executions of a job with different payloads, at most 500 in one request unless the server sets another limit with MAX_BULK_TRIGGER_ITEMS; more answer 400. With object storage, each payload over 256 KB is stored as a large value. The whole request keeps the size limit of every request, 1 MB by default.
 	//
 	// Permission: `jobs:trigger`.
 	//
@@ -40239,7 +40770,7 @@ type ClientWithResponsesInterface interface {
 
 	// BulkTriggerJobWithResponse Bulk trigger a job
 	//
-	// Triggers multiple executions of a job with different payloads. With object storage, each payload over 256 KB is stored as a large value. The whole request keeps the size limit of every request, 1 MB by default.
+	// Triggers multiple executions of a job with different payloads, at most 500 in one request unless the server sets another limit with MAX_BULK_TRIGGER_ITEMS; more answer 400. With object storage, each payload over 256 KB is stored as a large value. The whole request keeps the size limit of every request, 1 MB by default.
 	//
 	// Permission: `jobs:trigger`.
 	//
@@ -41964,6 +42495,17 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /v2/runs/{run_id}/idempotency-key (the `DeleteRunIdempotencyKey` operationId).
 	DeleteRunIdempotencyKeyWithResponse(ctx context.Context, runId string, reqEditors ...RequestEditorFn) (*DeleteRunIdempotencyKeyResponse, error)
 
+	// GetRunJournalWithResponse Read the journal of a workflow run
+	//
+	// Returns a page of the steps that the code of a workflow run saved, in the form a call of the run carries them, so that a tool can replay the run on other code. A page ends at about 1 MiB of results; read the next one with after. A run of another kind gets 422. To show steps to a person, list the steps of the run.
+	//
+	// Permission: `runs:read`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v2/runs/{run_id}/journal (the `GetRunJournal` operationId).
+	GetRunJournalWithResponse(ctx context.Context, runId string, params *GetRunJournalParams, reqEditors ...RequestEditorFn) (*GetRunJournalResponse, error)
+
 	// ListRunLineageWithResponse List run lineage
 	//
 	// Lists the runs of the lineage of a run: those that each went on from the one before. A pipeline run answers 422 not_supported_for_kind.
@@ -42021,7 +42563,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReplayRunWithBodyWithResponse Replay a run
 	//
-	// Makes a new run of what an ended run executed, with the same input, and links it in replay_of_run_id. A run that has not ended answers 409 invalid_run_status. A dead letter is replayed once: the second time answers 409 with the id of the first replay in replay_run_id. It needs runs:write, or the permission to trigger what the run executes; dead-letters:replay is enough for a dead letter. A start that the kind does not have answers 422 not_supported_for_kind. The new run counts against the quotas of the project as a trigger does.
+	// Makes a new run of what an ended run executed, with the same input, and links it in replay_of_run_id. A run that has not ended answers 409 invalid_run_status. A dead letter is replayed once: the second time answers 409 with the id of the first replay in replay_run_id. It needs runs:write, or the permission to trigger what the run executes; dead-letters:replay is enough for a dead letter. A start that the kind does not have answers 422 not_supported_for_kind. The new run counts against the quotas of the project as a trigger does. A repeated request with the same Idempotency-Key returns the first answer and starts no second run.
 	//
 	// Permission: `runs:write` or `dead-letters:replay` or `jobs:trigger` or `pipelines:trigger` or `workflows:trigger`.
 	//
@@ -42032,7 +42574,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReplayRunWithResponse Replay a run
 	//
-	// Makes a new run of what an ended run executed, with the same input, and links it in replay_of_run_id. A run that has not ended answers 409 invalid_run_status. A dead letter is replayed once: the second time answers 409 with the id of the first replay in replay_run_id. It needs runs:write, or the permission to trigger what the run executes; dead-letters:replay is enough for a dead letter. A start that the kind does not have answers 422 not_supported_for_kind. The new run counts against the quotas of the project as a trigger does.
+	// Makes a new run of what an ended run executed, with the same input, and links it in replay_of_run_id. A run that has not ended answers 409 invalid_run_status. A dead letter is replayed once: the second time answers 409 with the id of the first replay in replay_run_id. It needs runs:write, or the permission to trigger what the run executes; dead-letters:replay is enough for a dead letter. A start that the kind does not have answers 422 not_supported_for_kind. The new run counts against the quotas of the project as a trigger does. A repeated request with the same Idempotency-Key returns the first answer and starts no second run.
 	//
 	// Permission: `runs:write` or `dead-letters:replay` or `jobs:trigger` or `pipelines:trigger` or `workflows:trigger`.
 	//
@@ -42217,6 +42759,17 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v2/runs/{run_id}/undo-plan (the `GetRunUndoPlan` operationId).
 	GetRunUndoPlanWithResponse(ctx context.Context, runId string, reqEditors ...RequestEditorFn) (*GetRunUndoPlanResponse, error)
 
+	// DownloadRunValueWithResponse Download a large value of a workflow run
+	//
+	// Streams a value that the journal of a workflow run names in result_ref. The id is the last part of the key of the reference. It needs runs:read, as the run does. A response shorter than its Content-Length failed the check of its hash.
+	//
+	// Permission: `runs:read`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v2/runs/{run_id}/values/{value_id} (the `DownloadRunValue` operationId).
+	DownloadRunValueWithResponse(ctx context.Context, runId string, valueId string, reqEditors ...RequestEditorFn) (*DownloadRunValueResponse, error)
+
 	// ListSchedulesWithResponse List schedules
 	//
 	// Returns the schedules of the project, newest first, with when each fires next and what came of its last times. An API key bound to one environment sees the schedules of that environment.
@@ -42274,7 +42827,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateScheduleWithBodyWithResponse Change a schedule
 	//
-	// Changes the fields that are sent. The target stays: make another schedule for another target. A new expression or time zone counts from now. It also needs the permission to trigger the target.
+	// Changes the fields that are sent. The target stays: make another schedule for another target. A new expression or time zone counts from now. A schedule that your code declares takes the values of the code again at the next deploy. It also needs the permission to trigger the target.
 	//
 	// Permission: `schedules:write`.
 	//
@@ -42285,7 +42838,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateScheduleWithResponse Change a schedule
 	//
-	// Changes the fields that are sent. The target stays: make another schedule for another target. A new expression or time zone counts from now. It also needs the permission to trigger the target.
+	// Changes the fields that are sent. The target stays: make another schedule for another target. A new expression or time zone counts from now. A schedule that your code declares takes the values of the code again at the next deploy. It also needs the permission to trigger the target.
 	//
 	// Permission: `schedules:write`.
 	//
@@ -42395,7 +42948,7 @@ type ClientWithResponsesInterface interface {
 
 	// SdkContinueWithBodyWithResponse Continue execution
 	//
-	// Signals that the run should continue with a new execution step. The new run passes the same limits as a trigger, a disabled or paused job refuses it, and it counts toward max_child_runs and max_lineage_depth of the project settings.
+	// Starts the next run of a chain. The calling run does not end: it goes on until its code returns. The new run passes the same limits as a trigger, a disabled or paused job refuses it, and it counts toward max_child_runs and max_lineage_depth of the project settings.
 	//
 	// Permission: none. The token of the run is enough.
 	//
@@ -42406,7 +42959,7 @@ type ClientWithResponsesInterface interface {
 
 	// SdkContinueWithResponse Continue execution
 	//
-	// Signals that the run should continue with a new execution step. The new run passes the same limits as a trigger, a disabled or paused job refuses it, and it counts toward max_child_runs and max_lineage_depth of the project settings.
+	// Starts the next run of a chain. The calling run does not end: it goes on until its code returns. The new run passes the same limits as a trigger, a disabled or paused job refuses it, and it counts toward max_child_runs and max_lineage_depth of the project settings.
 	//
 	// Permission: none. The token of the run is enough.
 	//
@@ -57520,8 +58073,6 @@ func (r GetUsageByProjectResponse) ContentType() string {
 type ExportUsageResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *any
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *ErrorResponse
 	// JSON401 the response for an HTTP 401 `application/json` response
@@ -57538,11 +58089,6 @@ type ExportUsageResponse struct {
 	JSON500 *ErrorResponse
 	// JSON501 the response for an HTTP 501 `application/json` response
 	JSON501 *ErrorResponse
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ExportUsageResponse) GetJSON200() *any {
-	return r.JSON200
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
@@ -62857,6 +63403,89 @@ func (r DeleteRunIdempotencyKeyResponse) ContentType() string {
 	return ""
 }
 
+type GetRunJournalResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RunJournal
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorResponse
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ErrorResponse
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *ErrorResponse
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *ErrorResponse
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetRunJournalResponse) GetJSON200() *RunJournal {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetRunJournalResponse) GetJSON400() *ErrorResponse {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetRunJournalResponse) GetJSON401() *ErrorResponse {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetRunJournalResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetRunJournalResponse) GetJSON404() *ErrorResponse {
+	return r.JSON404
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r GetRunJournalResponse) GetJSON422() *ErrorResponse {
+	return r.JSON422
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetRunJournalResponse) GetJSON500() *ErrorResponse {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetRunJournalResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetRunJournalResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetRunJournalResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetRunJournalResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListRunLineageResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -63198,8 +63827,6 @@ type DownloadRunPayloadResponse200Headers struct {
 type DownloadRunPayloadResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *[]byte
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *ErrorResponse
 	// JSON401 the response for an HTTP 401 `application/json` response
@@ -63220,11 +63847,6 @@ type DownloadRunPayloadResponse struct {
 	JSON503 *ErrorResponse
 	// Headers200 the parsed response headers for an HTTP 200 response
 	Headers200 *DownloadRunPayloadResponse200Headers
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r DownloadRunPayloadResponse) GetJSON200() *[]byte {
-	return r.JSON200
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
@@ -63573,8 +64195,6 @@ type DownloadRunResultResponse200Headers struct {
 type DownloadRunResultResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *[]byte
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *ErrorResponse
 	// JSON401 the response for an HTTP 401 `application/json` response
@@ -63595,11 +64215,6 @@ type DownloadRunResultResponse struct {
 	JSON503 *ErrorResponse
 	// Headers200 the parsed response headers for an HTTP 200 response
 	Headers200 *DownloadRunResultResponse200Headers
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r DownloadRunResultResponse) GetJSON200() *[]byte {
-	return r.JSON200
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
@@ -64225,6 +64840,8 @@ type StreamRunResponse struct {
 	JSON401 *ErrorResponse
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *ErrorResponse
+	// JSON410 the response for an HTTP 410 `application/json` response
+	JSON410 *ErrorResponse
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *ErrorResponse
 	// JSON500 the response for an HTTP 500 `application/json` response
@@ -64244,6 +64861,11 @@ func (r StreamRunResponse) GetJSON401() *ErrorResponse {
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r StreamRunResponse) GetJSON404() *ErrorResponse {
 	return r.JSON404
+}
+
+// GetJSON410 returns the response for an HTTP 410 `application/json` response
+func (r StreamRunResponse) GetJSON410() *ErrorResponse {
+	return r.JSON410
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -64542,6 +65164,111 @@ func (r GetRunUndoPlanResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetRunUndoPlanResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// DownloadRunValueResponse200Headers the declared response headers of an HTTP 200 response for DownloadRunValue
+type DownloadRunValueResponse200Headers struct {
+	ContentDisposition *string
+	StraitValueSha256  *string
+}
+
+type DownloadRunValueResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorResponse
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ErrorResponse
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *ErrorResponse
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *ErrorResponse
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *ErrorResponse
+	// JSON501 the response for an HTTP 501 `application/json` response
+	JSON501 *ErrorResponse
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ErrorResponse
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *DownloadRunValueResponse200Headers
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DownloadRunValueResponse) GetJSON400() *ErrorResponse {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DownloadRunValueResponse) GetJSON401() *ErrorResponse {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DownloadRunValueResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DownloadRunValueResponse) GetJSON404() *ErrorResponse {
+	return r.JSON404
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r DownloadRunValueResponse) GetJSON422() *ErrorResponse {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r DownloadRunValueResponse) GetJSON429() *ErrorResponse {
+	return r.JSON429
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r DownloadRunValueResponse) GetJSON500() *ErrorResponse {
+	return r.JSON500
+}
+
+// GetJSON501 returns the response for an HTTP 501 `application/json` response
+func (r DownloadRunValueResponse) GetJSON501() *ErrorResponse {
+	return r.JSON501
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r DownloadRunValueResponse) GetJSON503() *ErrorResponse {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DownloadRunValueResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DownloadRunValueResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DownloadRunValueResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DownloadRunValueResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -67157,8 +67884,6 @@ type SdkReadValueResponse200Headers struct {
 type SdkReadValueResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *[]byte
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -67179,11 +67904,6 @@ type SdkReadValueResponse struct {
 	JSON503 *ErrorResponse
 	// Headers200 the parsed response headers for an HTTP 200 response
 	Headers200 *SdkReadValueResponse200Headers
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r SdkReadValueResponse) GetJSON200() *[]byte {
-	return r.JSON200
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -73393,7 +74113,7 @@ func (c *ClientWithResponses) PollDeviceTokenWithResponse(ctx context.Context, b
 
 // SyncEndpointWithBodyWithResponse Sync an endpoint
 //
-// Makes the signed describe call to the address where serve() answers and registers what it answers with: its code version, its per-build URL, its workflows and its jobs, all or none. The code version becomes current, also a known one, so a sync of an older build rolls back; running runs keep their version. The same code version with the same definitions changes nothing. Workflows the endpoint no longer has are listed in missing_workflows and stay. A new endpoint needs signing_secret, and setting it needs secrets:write, as does moving a workflow or a job with secrets to another address. Errors: 404 environment_not_found, 422 ssrf_blocked, signing_secret_required or describe_invalid, 502 endpoint_unreachable or describe_signature_invalid.
+// Makes the signed describe call to the address where serve() answers and registers what it answers with: its code version, its per-build URL, its workflows and its jobs, all or none. The code version becomes current, also a known one, so a sync of an older build rolls back; running runs keep their version. The same code version with the same definitions changes nothing. A setting of a job that the code sets is applied, and one it does not set stays. The schedules the code declares, whose names start with code:, are created, updated or deleted to match it, which needs schedules:write and the permission to trigger each job or workflow whose schedules change. Workflows the endpoint no longer has are listed in missing_workflows and stay. A new endpoint needs signing_secret, and setting it needs secrets:write, as does moving a workflow or a job with secrets to another address. Errors: 404 environment_not_found, 422 ssrf_blocked, signing_secret_required or describe_invalid, 502 endpoint_unreachable or describe_signature_invalid.
 //
 // Permission: `deployments:write`.
 //
@@ -73410,7 +74130,7 @@ func (c *ClientWithResponses) SyncEndpointWithBodyWithResponse(ctx context.Conte
 
 // SyncEndpointWithResponse Sync an endpoint
 //
-// Makes the signed describe call to the address where serve() answers and registers what it answers with: its code version, its per-build URL, its workflows and its jobs, all or none. The code version becomes current, also a known one, so a sync of an older build rolls back; running runs keep their version. The same code version with the same definitions changes nothing. Workflows the endpoint no longer has are listed in missing_workflows and stay. A new endpoint needs signing_secret, and setting it needs secrets:write, as does moving a workflow or a job with secrets to another address. Errors: 404 environment_not_found, 422 ssrf_blocked, signing_secret_required or describe_invalid, 502 endpoint_unreachable or describe_signature_invalid.
+// Makes the signed describe call to the address where serve() answers and registers what it answers with: its code version, its per-build URL, its workflows and its jobs, all or none. The code version becomes current, also a known one, so a sync of an older build rolls back; running runs keep their version. The same code version with the same definitions changes nothing. A setting of a job that the code sets is applied, and one it does not set stays. The schedules the code declares, whose names start with code:, are created, updated or deleted to match it, which needs schedules:write and the permission to trigger each job or workflow whose schedules change. Workflows the endpoint no longer has are listed in missing_workflows and stay. A new endpoint needs signing_secret, and setting it needs secrets:write, as does moving a workflow or a job with secrets to another address. Errors: 404 environment_not_found, 422 ssrf_blocked, signing_secret_required or describe_invalid, 502 endpoint_unreachable or describe_signature_invalid.
 //
 // Permission: `deployments:write`.
 //
@@ -74326,7 +75046,7 @@ func (c *ClientWithResponses) UpdateJobWithResponse(ctx context.Context, jobId s
 
 // BulkTriggerJobWithBodyWithResponse Bulk trigger a job
 //
-// Triggers multiple executions of a job with different payloads. With object storage, each payload over 256 KB is stored as a large value. The whole request keeps the size limit of every request, 1 MB by default.
+// Triggers multiple executions of a job with different payloads, at most 500 in one request unless the server sets another limit with MAX_BULK_TRIGGER_ITEMS; more answer 400. With object storage, each payload over 256 KB is stored as a large value. The whole request keeps the size limit of every request, 1 MB by default.
 //
 // Permission: `jobs:trigger`.
 //
@@ -74343,7 +75063,7 @@ func (c *ClientWithResponses) BulkTriggerJobWithBodyWithResponse(ctx context.Con
 
 // BulkTriggerJobWithResponse Bulk trigger a job
 //
-// Triggers multiple executions of a job with different payloads. With object storage, each payload over 256 KB is stored as a large value. The whole request keeps the size limit of every request, 1 MB by default.
+// Triggers multiple executions of a job with different payloads, at most 500 in one request unless the server sets another limit with MAX_BULK_TRIGGER_ITEMS; more answer 400. With object storage, each payload over 256 KB is stored as a large value. The whole request keeps the size limit of every request, 1 MB by default.
 //
 // Permission: `jobs:trigger`.
 //
@@ -77010,6 +77730,23 @@ func (c *ClientWithResponses) DeleteRunIdempotencyKeyWithResponse(ctx context.Co
 	return ParseDeleteRunIdempotencyKeyResponse(rsp)
 }
 
+// GetRunJournalWithResponse Read the journal of a workflow run
+//
+// Returns a page of the steps that the code of a workflow run saved, in the form a call of the run carries them, so that a tool can replay the run on other code. A page ends at about 1 MiB of results; read the next one with after. A run of another kind gets 422. To show steps to a person, list the steps of the run.
+//
+// Permission: `runs:read`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v2/runs/{run_id}/journal (the `GetRunJournal` operationId).
+func (c *ClientWithResponses) GetRunJournalWithResponse(ctx context.Context, runId string, params *GetRunJournalParams, reqEditors ...RequestEditorFn) (*GetRunJournalResponse, error) {
+	rsp, err := c.GetRunJournal(ctx, runId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetRunJournalResponse(rsp)
+}
+
 // ListRunLineageWithResponse List run lineage
 //
 // Lists the runs of the lineage of a run: those that each went on from the one before. A pipeline run answers 422 not_supported_for_kind.
@@ -77097,7 +77834,7 @@ func (c *ClientWithResponses) DownloadRunPayloadWithResponse(ctx context.Context
 
 // ReplayRunWithBodyWithResponse Replay a run
 //
-// Makes a new run of what an ended run executed, with the same input, and links it in replay_of_run_id. A run that has not ended answers 409 invalid_run_status. A dead letter is replayed once: the second time answers 409 with the id of the first replay in replay_run_id. It needs runs:write, or the permission to trigger what the run executes; dead-letters:replay is enough for a dead letter. A start that the kind does not have answers 422 not_supported_for_kind. The new run counts against the quotas of the project as a trigger does.
+// Makes a new run of what an ended run executed, with the same input, and links it in replay_of_run_id. A run that has not ended answers 409 invalid_run_status. A dead letter is replayed once: the second time answers 409 with the id of the first replay in replay_run_id. It needs runs:write, or the permission to trigger what the run executes; dead-letters:replay is enough for a dead letter. A start that the kind does not have answers 422 not_supported_for_kind. The new run counts against the quotas of the project as a trigger does. A repeated request with the same Idempotency-Key returns the first answer and starts no second run.
 //
 // Permission: `runs:write` or `dead-letters:replay` or `jobs:trigger` or `pipelines:trigger` or `workflows:trigger`.
 //
@@ -77114,7 +77851,7 @@ func (c *ClientWithResponses) ReplayRunWithBodyWithResponse(ctx context.Context,
 
 // ReplayRunWithResponse Replay a run
 //
-// Makes a new run of what an ended run executed, with the same input, and links it in replay_of_run_id. A run that has not ended answers 409 invalid_run_status. A dead letter is replayed once: the second time answers 409 with the id of the first replay in replay_run_id. It needs runs:write, or the permission to trigger what the run executes; dead-letters:replay is enough for a dead letter. A start that the kind does not have answers 422 not_supported_for_kind. The new run counts against the quotas of the project as a trigger does.
+// Makes a new run of what an ended run executed, with the same input, and links it in replay_of_run_id. A run that has not ended answers 409 invalid_run_status. A dead letter is replayed once: the second time answers 409 with the id of the first replay in replay_run_id. It needs runs:write, or the permission to trigger what the run executes; dead-letters:replay is enough for a dead letter. A start that the kind does not have answers 422 not_supported_for_kind. The new run counts against the quotas of the project as a trigger does. A repeated request with the same Idempotency-Key returns the first answer and starts no second run.
 //
 // Permission: `runs:write` or `dead-letters:replay` or `jobs:trigger` or `pipelines:trigger` or `workflows:trigger`.
 //
@@ -77401,6 +78138,23 @@ func (c *ClientWithResponses) GetRunUndoPlanWithResponse(ctx context.Context, ru
 	return ParseGetRunUndoPlanResponse(rsp)
 }
 
+// DownloadRunValueWithResponse Download a large value of a workflow run
+//
+// Streams a value that the journal of a workflow run names in result_ref. The id is the last part of the key of the reference. It needs runs:read, as the run does. A response shorter than its Content-Length failed the check of its hash.
+//
+// Permission: `runs:read`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v2/runs/{run_id}/values/{value_id} (the `DownloadRunValue` operationId).
+func (c *ClientWithResponses) DownloadRunValueWithResponse(ctx context.Context, runId string, valueId string, reqEditors ...RequestEditorFn) (*DownloadRunValueResponse, error) {
+	rsp, err := c.DownloadRunValue(ctx, runId, valueId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDownloadRunValueResponse(rsp)
+}
+
 // ListSchedulesWithResponse List schedules
 //
 // Returns the schedules of the project, newest first, with when each fires next and what came of its last times. An API key bound to one environment sees the schedules of that environment.
@@ -77486,7 +78240,7 @@ func (c *ClientWithResponses) GetScheduleWithResponse(ctx context.Context, sched
 
 // UpdateScheduleWithBodyWithResponse Change a schedule
 //
-// Changes the fields that are sent. The target stays: make another schedule for another target. A new expression or time zone counts from now. It also needs the permission to trigger the target.
+// Changes the fields that are sent. The target stays: make another schedule for another target. A new expression or time zone counts from now. A schedule that your code declares takes the values of the code again at the next deploy. It also needs the permission to trigger the target.
 //
 // Permission: `schedules:write`.
 //
@@ -77503,7 +78257,7 @@ func (c *ClientWithResponses) UpdateScheduleWithBodyWithResponse(ctx context.Con
 
 // UpdateScheduleWithResponse Change a schedule
 //
-// Changes the fields that are sent. The target stays: make another schedule for another target. A new expression or time zone counts from now. It also needs the permission to trigger the target.
+// Changes the fields that are sent. The target stays: make another schedule for another target. A new expression or time zone counts from now. A schedule that your code declares takes the values of the code again at the next deploy. It also needs the permission to trigger the target.
 //
 // Permission: `schedules:write`.
 //
@@ -77673,7 +78427,7 @@ func (c *ClientWithResponses) SdkCompleteWithResponse(ctx context.Context, runId
 
 // SdkContinueWithBodyWithResponse Continue execution
 //
-// Signals that the run should continue with a new execution step. The new run passes the same limits as a trigger, a disabled or paused job refuses it, and it counts toward max_child_runs and max_lineage_depth of the project settings.
+// Starts the next run of a chain. The calling run does not end: it goes on until its code returns. The new run passes the same limits as a trigger, a disabled or paused job refuses it, and it counts toward max_child_runs and max_lineage_depth of the project settings.
 //
 // Permission: none. The token of the run is enough.
 //
@@ -77690,7 +78444,7 @@ func (c *ClientWithResponses) SdkContinueWithBodyWithResponse(ctx context.Contex
 
 // SdkContinueWithResponse Continue execution
 //
-// Signals that the run should continue with a new execution step. The new run passes the same limits as a trigger, a disabled or paused job refuses it, and it counts toward max_child_runs and max_lineage_depth of the project settings.
+// Starts the next run of a chain. The calling run does not end: it goes on until its code returns. The new run passes the same limits as a trigger, a disabled or paused job refuses it, and it counts toward max_child_runs and max_lineage_depth of the project settings.
 //
 // Permission: none. The token of the run is enough.
 //
@@ -83032,6 +83786,9 @@ func ParseExportAuditEventsResponse(rsp *http.Response) (*ExportAuditEventsRespo
 		}
 		response.JSON500 = &dest
 
+	case rsp.StatusCode == 200:
+		// Content-type (text/csv) unsupported
+
 	}
 
 	return response, nil
@@ -87354,6 +88111,9 @@ func ParseExportJobsResponse(rsp *http.Response) (*ExportJobsResponse, error) {
 		}
 		response.JSON500 = &dest
 
+	case rsp.StatusCode == 200:
+		// Content-type (application/x-ndjson) unsupported
+
 	}
 
 	return response, nil
@@ -91052,13 +91812,6 @@ func ParseExportUsageResponse(rsp *http.Response) (*ExportUsageResponse, error) 
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest any
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
 		var dest ErrorResponse
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -91651,6 +92404,9 @@ func ParseExportPipelinesResponse(rsp *http.Response) (*ExportPipelinesResponse,
 			return nil, err
 		}
 		response.JSON500 = &dest
+
+	case rsp.StatusCode == 200:
+		// Content-type (application/x-ndjson) unsupported
 
 	}
 
@@ -94605,6 +95361,9 @@ func ParseExportRunsResponse(rsp *http.Response) (*ExportRunsResponse, error) {
 		}
 		response.JSON500 = &dest
 
+	case rsp.StatusCode == 200:
+		// Content-type (text/csv) unsupported
+
 	}
 
 	return response, nil
@@ -95439,6 +96198,74 @@ func ParseDeleteRunIdempotencyKeyResponse(rsp *http.Response) (*DeleteRunIdempot
 	return response, nil
 }
 
+// ParseGetRunJournalResponse parses an HTTP response from a GetRunJournalWithResponse call
+func ParseGetRunJournalResponse(rsp *http.Response) (*GetRunJournalResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetRunJournalResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RunJournal
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListRunLineageResponse parses an HTTP response from a ListRunLineageWithResponse call
 func ParseListRunLineageResponse(rsp *http.Response) (*ListRunLineageResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -95728,13 +96555,6 @@ func ParseDownloadRunPayloadResponse(rsp *http.Response) (*DownloadRunPayloadRes
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []byte
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
 		var dest ErrorResponse
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -96055,13 +96875,6 @@ func ParseDownloadRunResultResponse(rsp *http.Response) (*DownloadRunResultRespo
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []byte
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
 		var dest ErrorResponse
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -96638,6 +97451,13 @@ func ParseStreamRunResponse(rsp *http.Response) (*StreamRunResponse, error) {
 		}
 		response.JSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 410:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON410 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest ErrorResponse
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -96870,6 +97690,108 @@ func ParseGetRunUndoPlanResponse(rsp *http.Response) (*GetRunUndoPlanResponse, e
 		}
 		response.JSON500 = &dest
 
+	}
+
+	return response, nil
+}
+
+// ParseDownloadRunValueResponse parses an HTTP response from a DownloadRunValueWithResponse call
+func ParseDownloadRunValueResponse(rsp *http.Response) (*DownloadRunValueResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DownloadRunValueResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON501 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers DownloadRunValueResponse200Headers
+		if values := rsp.Header.Values("Content-Disposition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Disposition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentDisposition = &value
+		}
+		if values := rsp.Header.Values("Strait-Value-Sha256"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Strait-Value-Sha256", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.StraitValueSha256 = &value
+		}
+		response.Headers200 = &headers
 	}
 
 	return response, nil
@@ -99034,13 +99956,6 @@ func ParseSdkReadValueResponse(rsp *http.Response) (*SdkReadValueResponse, error
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []byte
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest ErrorResponse
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {

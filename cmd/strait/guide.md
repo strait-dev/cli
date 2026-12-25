@@ -96,6 +96,14 @@ CI and in agents, or `strait login` for a person at a browser.
   its code version, its per-build URL, its workflows and jobs. Run it on every deploy: the same code answers
   `status: "unchanged"` and exits 0, and a retry after a network error registers nothing twice.
 - Workflows the endpoint no longer has are listed in `missing_workflows` and stay on the server.
+- A job or workflow that is `updated` lists its `changed_fields`. `schedules` lists each schedule the code
+  declares (its name starts with `code:`), and each one the code no longer has, which the sync deleted: a
+  status of `created`, `updated` (with `changed_fields`), `unchanged` or `deleted`. Edit such a schedule in
+  the code, not with `strait api`: the next sync sets it back to what the code says.
+- When the code changes schedules, the key also needs `schedules:write` and `jobs:trigger` or
+  `workflows:trigger`; without them the sync fails with `forbidden` (exit 4), and the message names the
+  permission. `describe_invalid` (exit 7) is a definition the server cannot read, and `field` names it, such
+  as `jobs[0].schedules[1]`. Neither refusal changes anything.
 - A sync makes the synced code version current for the environment, older or not: a rollback is a sync of the
   older build.
 - The first sync of an endpoint, and the first after its signing secret changed, must send the secret: set

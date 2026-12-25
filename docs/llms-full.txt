@@ -976,6 +976,8 @@ Run it in CI after the host deploy. Strait makes a signed describe call to your 
 - The same code version with the same definitions answers `"changed": false` and exits 0.
 - A retry after a network error registers nothing twice.
 - Workflows the endpoint no longer has are listed in `missing_workflows` and stay on the server: sync removes nothing.
+- A job or workflow that is `updated` lists its `changed_fields`, such as `timeout`.
+- `schedules` lists each schedule your code declares (its name starts with `code:`) as `created`, `updated` (with `changed_fields`) or `unchanged`, and each one your code no longer has as `deleted`. Change such a schedule in the code: the next sync sets it back to what the code says.
 - A sync makes the synced code version current for the environment, older or not. To roll back, sync the older build.
 - There is no canary mode. A job canary stays reachable through `strait api`.
 
@@ -992,9 +994,16 @@ The key then needs the `secrets:write` permission. Without `--with-signing-secre
 - `signing_secret_required` (exit 7): the endpoint is new to Strait. Run again with `--with-signing-secret`.
 - `describe_signature_invalid` (exit 8): the endpoint refused Strait's signature, so Strait and the app hold different secrets.
 
-The answer has `environment`, `code_version`, `url`, `per_build_url`, `status`, `workflows`, `jobs`, `missing_workflows` and `changed`.
+### Permissions
 
-The server route (`POST /v2/endpoints/sync`) is a proposal. Until it ships, sync fails with the error code `sync_not_supported` and exit 8. Other codes: `environment_not_found`, `endpoint_unreachable`, `describe_signature_invalid`, `signing_secret_required`.
+A sync needs `deployments:write`. When it changes the schedules your code declares, the key also needs `schedules:write`, and `jobs:trigger` or `workflows:trigger` for each job or workflow whose schedules change.
+
+- `forbidden` (exit 4): the key lacks a permission, and the message names it. Nothing was changed.
+- `describe_invalid` (exit 7): the server cannot read a definition of the app, such as a schedule's cron, and `field` names it, such as `jobs[0].schedules[1]`. Nothing was changed.
+
+The answer has `environment`, `code_version`, `url`, `per_build_url`, `status`, `workflows`, `jobs`, `schedules`, `missing_workflows` and `changed`.
+
+A server with no sync route (`POST /v2/endpoints/sync`) fails with the error code `sync_not_supported` and exit 8. Other codes: `environment_not_found`, `endpoint_unreachable`, `describe_signature_invalid`, `signing_secret_required`, `describe_invalid`, `forbidden`.
 
 ## apply
 
@@ -1127,6 +1136,14 @@ CI and in agents, or `strait login` for a person at a browser.
   its code version, its per-build URL, its workflows and jobs. Run it on every deploy: the same code answers
   `status: "unchanged"` and exits 0, and a retry after a network error registers nothing twice.
 - Workflows the endpoint no longer has are listed in `missing_workflows` and stay on the server.
+- A job or workflow that is `updated` lists its `changed_fields`. `schedules` lists each schedule the code
+  declares (its name starts with `code:`), and each one the code no longer has, which the sync deleted: a
+  status of `created`, `updated` (with `changed_fields`), `unchanged` or `deleted`. Edit such a schedule in
+  the code, not with `strait api`: the next sync sets it back to what the code says.
+- When the code changes schedules, the key also needs `schedules:write` and `jobs:trigger` or
+  `workflows:trigger`; without them the sync fails with `forbidden` (exit 4), and the message names the
+  permission. `describe_invalid` (exit 7) is a definition the server cannot read, and `field` names it, such
+  as `jobs[0].schedules[1]`. Neither refusal changes anything.
 - A sync makes the synced code version current for the environment, older or not: a rollback is a sync of the
   older build.
 - The first sync of an endpoint, and the first after its signing secret changed, must send the secret: set

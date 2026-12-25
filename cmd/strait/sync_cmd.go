@@ -43,8 +43,13 @@ func newSyncCommand(state *appState) *cobra.Command {
 		Use:   "sync",
 		Short: "Tell Strait which code is live at your serve URL (run it in CI after the host deploy)",
 		Long: `Asks Strait to make a signed describe call to your live endpoint and register what it answers
-with: its code version, its per-build URL, and its workflows and jobs. Strait never ships or runs your
-code; your host deploys it, then CI runs this.
+with: its code version, its per-build URL, its workflows and jobs, and the schedules its code declares.
+Strait never ships or runs your code; your host deploys it, then CI runs this.
+
+The report names the fields of each updated job, and each schedule of the code (its name starts with
+code:) as created, updated, unchanged, or deleted when the code no longer has it. A sync that changes
+schedules needs schedules:write and jobs:trigger or workflows:trigger besides deployments:write; a
+missing one fails with forbidden (exit 4) and changes nothing.
 
 The same code version with the same definitions answers "unchanged" and exits 0, so it is safe to run on
 every deploy. A retry after a network error does not register twice. Workflows the endpoint no longer has
