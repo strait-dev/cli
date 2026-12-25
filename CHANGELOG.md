@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [0.3.1] - 2026-12-25
+
 ### Added
 
 - `strait sync` shows what a sync changed: the `changed_fields` of each updated job or workflow, and `schedules`, each schedule the code declares (named `code:...`) as created, updated, unchanged or deleted. A sync that changes only schedules counts as `changed`. Needs a server with strait v2 #341.
