@@ -75,8 +75,8 @@ CI and in agents, or `strait login` for a person at a browser.
 - `dev` uses the key of its own local server: the key you signed in with stays out of it.
 - A person at a terminal runs plain `strait dev`: stack and app in the foreground, and Ctrl-C drains and
   removes both. An agent uses `--detach`, since it cannot hold a foreground process.
-- Until the server publishes its v2 image, pass `--image <ref>` or set `STRAIT_DEV_IMAGE`. Without one,
-  `dev` fails with `image_not_found` and names the image it could not pull.
+- `dev` pulls `ghcr.io/strait-dev/strait:v2`; `--image <ref>` or `STRAIT_DEV_IMAGE` runs another server image.
+  An image docker cannot pull fails with `image_not_found`, which names it.
 - On Linux with the ufw firewall, the server in Docker cannot reach the app on this machine: runs never
   start and a sync to a local URL fails with `endpoint_unreachable`. Tell the person to run
   `sudo ufw allow in from 172.16.0.0/12` (Docker's default networks); do not change a firewall yourself.
@@ -192,5 +192,5 @@ that means a retry now will fail the same way.
 - Order, highest first: flags, then the environment, then the active context, then the config file. A
   context that `--context` or `STRAIT_CONTEXT` names and the config does not have exits 3.
 - Exit 3 with code `upgrade_required` means this CLI is too old for the server: upgrade it.
-  `strait version --check-server` checks ahead of time. A 404 on `/v2/me` means a v1 server, which needs
+  `strait version --check-server` checks ahead of time. A 404 on `/v2/me` means Strait 1.x, which needs
   CLI 0.1.x.

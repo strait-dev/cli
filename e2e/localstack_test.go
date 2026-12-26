@@ -1,11 +1,12 @@
 //go:build e2e
 
 // Package e2e runs the CLI's modules against real Docker. It needs Docker, git and network
-// access: it clones the public strait-dev/strait repository (branch v2) and builds the server
+// access: it clones the public strait-dev/strait repository (branch master) and builds the server
 // image from apps/strait/Dockerfile.
 //
 // Set STRAIT_E2E_SERVER_DIR to a checkout of apps/strait to skip the clone, and STRAIT_E2E_IMAGE
-// to an image to skip the build.
+// to an image to skip the build. STRAIT_E2E_IMAGE=default runs the image the CLI picks by itself,
+// with no --image and no STRAIT_DEV_IMAGE.
 //
 //	go test -tags e2e -timeout 30m ./e2e/ -run TestE2ELocalStack -v
 package e2e
@@ -31,8 +32,10 @@ import (
 
 const (
 	serverRepo   = "https://github.com/strait-dev/strait"
-	serverBranch = "v2"
-	buildTimeout = 20 * time.Minute
+	serverBranch = "master"
+	// defaultImageMode is the STRAIT_E2E_IMAGE value that runs the default image of the CLI.
+	defaultImageMode = "default"
+	buildTimeout     = 20 * time.Minute
 )
 
 func run(ctx context.Context, t *testing.T, dir, name string, args ...string) string {
@@ -57,7 +60,11 @@ func tail(s string) string {
 
 func serverImage(t *testing.T) string {
 	t.Helper()
-	if img := os.Getenv("STRAIT_E2E_IMAGE"); img != "" {
+	switch img := os.Getenv("STRAIT_E2E_IMAGE"); img {
+	case defaultImageMode:
+		return localstack.DefaultImage
+	case "":
+	default:
 		return img
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), buildTimeout)

@@ -42,6 +42,9 @@ func newDevRig(t *testing.T) *devRig {
 		t.Skip("docker is not installed")
 	}
 	image := serverImage(t)
+	if os.Getenv("STRAIT_E2E_IMAGE") == defaultImageMode {
+		image = "" // the CLI picks its own default image
+	}
 
 	ctx, cancel := context.WithTimeout(t.Context(), buildTimeout)
 	defer cancel()
@@ -63,6 +66,14 @@ func newDevRig(t *testing.T) *devRig {
 		_, _, _ = r.strait(c, "", nil, "dev", "stop")
 	})
 	return r
+}
+
+// devArgs is args with --image when the rig names an image; without one the CLI uses its default.
+func (r *devRig) devArgs(args ...string) []string {
+	if r.image == "" {
+		return args
+	}
+	return append(args, "--image", r.image)
 }
 
 func (r *devRig) environ(extra []string) []string {
@@ -143,7 +154,7 @@ func TestE2EDevRunCompletes(t *testing.T) {
 
 	upCtx, upCancel := context.WithTimeout(ctx, devReadyWait)
 	defer upCancel()
-	out, errOut, code := r.strait(upCtx, "", nil, "dev", "--detach", "--no-app", "--image", r.image)
+	out, errOut, code := r.strait(upCtx, "", nil, r.devArgs("dev", "--detach", "--no-app")...)
 	if code != 0 {
 		t.Fatalf("dev --detach exit %d\nstdout: %s\nstderr: %s", code, out, errOut)
 	}
@@ -216,7 +227,7 @@ func TestE2EDevCtrlCDrains(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Minute)
 	defer cancel()
-	cmd := exec.Command(r.bin, "--config", r.cfg, "dev", "--image", r.image)
+	cmd := exec.Command(r.bin, append([]string{"--config", r.cfg}, r.devArgs("dev")...)...)
 	cmd.Dir = project
 	cmd.Env = r.environ(nil)
 	var stderr lockedBuffer

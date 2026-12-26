@@ -1,6 +1,6 @@
 # Strait CLI (full documentation)
 
-> Command-line interface for Strait v2. CLI 0.2.0 needs a Strait v2 server; v1 servers need CLI 0.1.x.
+> Command-line interface for Strait. CLI 0.2.0 and later need Strait 2.0 or later; Strait 1.x needs CLI 0.1.x.
 
 Agents: the embedded guide at the end (`strait guide`) holds the loop, the error shape and the exit codes.
 
@@ -8,11 +8,11 @@ Agents: the embedded guide at the end (`strait guide`) holds the loop, the error
 
 Page: index
 
-`strait` is the command line of Strait v2. Strait runs durable background work: workflows, jobs, schedules, events, retries and approvals. Your code stays on your own infrastructure (Vercel, Cloudflare, AWS Lambda, Netlify, Express or a worker). Strait calls it, saves the result of every step and keeps the run alive.
+`strait` is the command line of Strait. Strait runs durable background work: workflows, jobs, schedules, events, retries and approvals. Your code stays on your own infrastructure (Vercel, Cloudflare, AWS Lambda, Netlify, Express or a worker). Strait calls it, saves the result of every step and keeps the run alive.
 
 Because of that, the CLI never builds, uploads or hosts code. Your host ships the code. The CLI signs in, scaffolds a project, runs a local stack, operates runs and tells Strait which code is live.
 
-CLI 0.2.0 and later work only with a Strait v2 server. If your server is v1, use CLI 0.1.x. See [Upgrading from 0.1.x](/guides/upgrading).
+CLI 0.2.0 and later need Strait 2.0 or later. For Strait 1.x, use CLI 0.1.x. See [Upgrading from 0.1.x](/guides/upgrading).
 
 ### Install
 Homebrew, go install or a release binary
@@ -65,7 +65,7 @@ strait version --check-server
 
 `--check-server` reads the `/health` of your server and says whether this CLI is new enough for it. An exit code of 3 with the error code `upgrade_required` means you must upgrade the CLI.
 
-CLI 0.2.0 needs a Strait v2 server. If a call to `/v2/me` answers 404, the server is v1: install CLI 0.1.x instead.
+CLI 0.2.0 and later need Strait 2.0 or later. If a call to `/v2/me` answers 404, the server is Strait 1.x: install CLI 0.1.x instead.
 
 ### Shell completion
 
@@ -95,7 +95,7 @@ Hosts: `cloudflare`, `express`, `lambda`, `netlify`, `vercel`. This writes one w
 ```bash
 strait dev --detach
 ```
-This starts a local Strait server, Postgres and Redis in Docker, and the `dev` script of your project, in the background. It prints the status as JSON. Until the server publishes an image, add `--image <ref>` or set `STRAIT_DEV_IMAGE`.
+This starts a local Strait server, Postgres and Redis in Docker, and the `dev` script of your project, in the background. It prints the status as JSON.
 ### Trigger a run and wait for it
 ```bash
 strait trigger hello --input '{"name":"Ada"}' --wait
@@ -223,7 +223,7 @@ strait api describe trigger-job       # the parameters and the JSON Schema of th
 
 Page: guides/local-development
 
-`strait dev` needs Docker. It starts a local Strait stack (the v2 server in all mode, Postgres and Redis) and then runs the `dev` script of your `package.json` with the stack's settings in its environment: `STRAIT_API_URL`, `STRAIT_API_KEY`, `STRAIT_WORKER_ADDR` and `STRAIT_SIGNING_SECRET`.
+`strait dev` needs Docker. It starts a local Strait stack (the Strait server in all mode, Postgres and Redis) and then runs the `dev` script of your `package.json` with the stack's settings in its environment: `STRAIT_API_URL`, `STRAIT_API_KEY`, `STRAIT_WORKER_ADDR` and `STRAIT_SIGNING_SECRET`.
 
 `dev` needs no key from you. It uses the key of its own local server and never reads or sends the one you signed in with. The stack's key and signing secret are kept in the OS keychain (else a 0600 file), never in `dev.json`.
 
@@ -258,7 +258,7 @@ strait dev exec -- node scripts/seed.js
 
 ### The image
 
-Until the server publishes a v2 image, pass `--image <ref>` or set `STRAIT_DEV_IMAGE`. The default is `ghcr.io/strait-dev/strait:v2`.
+The server image is `ghcr.io/strait-dev/strait:v2`. To run another one, pass `--image <ref>` or set `STRAIT_DEV_IMAGE`.
 
 ### Offline tests
 
@@ -419,7 +419,7 @@ No key was found. Run `strait login` at a terminal, or set `STRAIT_API_KEY`. `st
 ### login exits 4 in CI
 `login` needs a terminal. In CI set `STRAIT_API_KEY`, or store a key with `printf '%s' "$KEY" | strait login --with-token`.
 ### A call to /v2/me answers 404
-The server is v1. CLI 0.2.0 needs a v2 server. Install CLI 0.1.x for v1.
+The server is Strait 1.x. CLI 0.2.0 and later need Strait 2.0 or later. Install CLI 0.1.x for Strait 1.x.
 ### Exit 3, code upgrade_required
 The server asks for a newer CLI. Upgrade it. `strait version --check-server` shows the minimum.
 ### sync says sync_not_supported
@@ -445,7 +445,7 @@ The server failed or is unreachable. Check `--server` and your network, or run `
 
 Page: guides/upgrading
 
-CLI 0.2.0 and later work only with a Strait v2 server. A v1 server needs CLI 0.1.x.
+CLI 0.2.0 and later need Strait 2.0 or later. Strait 1.x needs CLI 0.1.x.
 
 ### What changed
 
@@ -457,7 +457,7 @@ CLI 0.2.0 and later work only with a Strait v2 server. A v1 server needs CLI 0.1
 
 ### Most used commands
 
-| v1 | v2 |
+| CLI 0.1.x | CLI 0.2.0 and later |
 |---|---|
 | `strait auth login` | `strait login` |
 | `strait auth whoami` | `strait whoami` |
@@ -1132,8 +1132,8 @@ CI and in agents, or `strait login` for a person at a browser.
 - `dev` uses the key of its own local server: the key you signed in with stays out of it.
 - A person at a terminal runs plain `strait dev`: stack and app in the foreground, and Ctrl-C drains and
   removes both. An agent uses `--detach`, since it cannot hold a foreground process.
-- Until the server publishes its v2 image, pass `--image <ref>` or set `STRAIT_DEV_IMAGE`. Without one,
-  `dev` fails with `image_not_found` and names the image it could not pull.
+- `dev` pulls `ghcr.io/strait-dev/strait:v2`; `--image <ref>` or `STRAIT_DEV_IMAGE` runs another server image.
+  An image docker cannot pull fails with `image_not_found`, which names it.
 - On Linux with the ufw firewall, the server in Docker cannot reach the app on this machine: runs never
   start and a sync to a local URL fails with `endpoint_unreachable`. Tell the person to run
   `sudo ufw allow in from 172.16.0.0/12` (Docker's default networks); do not change a firewall yourself.
@@ -1249,5 +1249,5 @@ that means a retry now will fail the same way.
 - Order, highest first: flags, then the environment, then the active context, then the config file. A
   context that `--context` or `STRAIT_CONTEXT` names and the config does not have exits 3.
 - Exit 3 with code `upgrade_required` means this CLI is too old for the server: upgrade it.
-  `strait version --check-server` checks ahead of time. A 404 on `/v2/me` means a v1 server, which needs
+  `strait version --check-server` checks ahead of time. A 404 on `/v2/me` means Strait 1.x, which needs
   CLI 0.1.x.

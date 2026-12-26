@@ -97,7 +97,7 @@ func TestE2EDevAppRunsAWorkflow(t *testing.T) {
 	// 2. Start: the stack, the app, and the app's registration with the local server.
 	upCtx, upCancel := context.WithTimeout(ctx, devReadyWait)
 	defer upCancel()
-	out, errOut, code := r.strait(upCtx, dir, nil, "dev", "--detach", "--image", r.image)
+	out, errOut, code := r.strait(upCtx, dir, nil, r.devArgs("dev", "--detach")...)
 	if code != 0 {
 		t.Fatalf("dev --detach exit %d\nstdout: %s\nstderr: %s", code, out, errOut)
 	}

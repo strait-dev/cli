@@ -3,7 +3,7 @@ title: "Local development"
 description: "Run the stack and your app on your machine, and test offline"
 ---
 
-`strait dev` needs Docker. It starts a local Strait stack (the v2 server in all mode, Postgres and Redis) and then runs the `dev` script of your `package.json` with the stack's settings in its environment: `STRAIT_API_URL`, `STRAIT_API_KEY`, `STRAIT_WORKER_ADDR` and `STRAIT_SIGNING_SECRET`.
+`strait dev` needs Docker. It starts a local Strait stack (the Strait server in all mode, Postgres and Redis) and then runs the `dev` script of your `package.json` with the stack's settings in its environment: `STRAIT_API_URL`, `STRAIT_API_KEY`, `STRAIT_WORKER_ADDR` and `STRAIT_SIGNING_SECRET`.
 
 `dev` needs no key from you. It uses the key of its own local server and never reads or sends the one you signed in with. The stack's key and signing secret are kept in the OS keychain (else a 0600 file), never in `dev.json`.
 
@@ -38,7 +38,7 @@ strait dev exec -- node scripts/seed.js
 
 ## The image
 
-Until the server publishes a v2 image, pass `--image <ref>` or set `STRAIT_DEV_IMAGE`. The default is `ghcr.io/strait-dev/strait:v2`.
+The server image is `ghcr.io/strait-dev/strait:v2`. To run another one, pass `--image <ref>` or set `STRAIT_DEV_IMAGE`.
 
 ## Offline tests
 

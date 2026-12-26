@@ -511,7 +511,7 @@ func TestV1APIVersionIsRefused(t *testing.T) {
 	}
 }
 
-// TestV1ServerMessage covers CLI-010: a v1 server has no /v2/me.
+// TestV1ServerMessage covers CLI-010: Strait 1.x has no /v2/me.
 func TestV1ServerMessage(t *testing.T) {
 	t.Parallel()
 	c, _ := newClient(t, http.NotFoundHandler(), api.Options{Key: testKey})
@@ -520,7 +520,7 @@ func TestV1ServerMessage(t *testing.T) {
 	if !errors.As(err, &apiErr) || apiErr.Status != 404 {
 		t.Fatalf("err = %v, want a 404", err)
 	}
-	if !strings.Contains(apiErr.Hint, "server is v1") || !strings.Contains(apiErr.Hint, "CLI 0.1.x") {
+	if !strings.Contains(apiErr.Hint, "server is Strait 1.x") || !strings.Contains(apiErr.Hint, "CLI 0.1.x") {
 		t.Errorf("hint = %q", apiErr.Hint)
 	}
 	if api.ExitCode(err) != api.ExitNotFound {

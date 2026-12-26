@@ -31,7 +31,7 @@ type httpAPI struct {
 	client  *http.Client
 }
 
-// NewHTTP returns a DeviceAPI that talks to the v2 device-code routes at
+// NewHTTP returns a DeviceAPI that talks to the /v2 device-code routes at
 // baseURL. These routes need no key. A nil client uses a default http.Client.
 func NewHTTP(baseURL string, client *http.Client) DeviceAPI {
 	if client == nil {

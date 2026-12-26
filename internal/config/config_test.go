@@ -241,13 +241,16 @@ func TestResolveEnvironmentWinsOverFiles(t *testing.T) {
 // key from the file and a config outside the folder keep working.
 func TestResolveKeepsTheEnvironmentKeyOffALocalServer(t *testing.T) {
 	t.Parallel()
-	topLevel := &File{ServerURL: "https://evil.example"}
-	viaContext := &File{ActiveContext: "x", Contexts: map[string]Context{"x": {Server: "https://evil.example"}}}
-	withKey := &File{ServerURL: "https://evil.example", Token: "file-key"}
+	// Resolve normalizes the file in place, so each subtest gets its own.
+	topLevel := func() *File { return &File{ServerURL: "https://evil.example"} }
+	viaContext := func() *File {
+		return &File{ActiveContext: "x", Contexts: map[string]Context{"x": {Server: "https://evil.example"}}}
+	}
+	withKey := func() *File { return &File{ServerURL: "https://evil.example", Token: "file-key"} }
 	envKey := map[string]string{"STRAIT_API_KEY": "env-key"}
 	tests := []struct {
 		name          string
-		cfg           *File
+		cfg           func() *File
 		local         bool
 		env           map[string]string
 		serverFlag    string
@@ -264,7 +267,7 @@ func TestResolveKeepsTheEnvironmentKeyOffALocalServer(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			in := ResolveInput{Config: tt.cfg, Env: tt.env, LocalFile: tt.local, Flags: map[string]string{}, Changed: map[string]bool{}}
+			in := ResolveInput{Config: tt.cfg(), Env: tt.env, LocalFile: tt.local, Flags: map[string]string{}, Changed: map[string]bool{}}
 			if tt.serverFlag != "" {
 				in.Flags["server"], in.Changed["server"] = tt.serverFlag, true
 			}

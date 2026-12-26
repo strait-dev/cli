@@ -11,7 +11,7 @@ description: "Common problems and the command that fixes them"
     `login` needs a terminal. In CI set `STRAIT_API_KEY`, or store a key with `printf '%s' "$KEY" | strait login --with-token`.
   </Accordion>
   <Accordion title="A call to /v2/me answers 404">
-    The server is v1. CLI 0.2.0 needs a v2 server. Install CLI 0.1.x for v1.
+    The server is Strait 1.x. CLI 0.2.0 and later need Strait 2.0 or later. Install CLI 0.1.x for Strait 1.x.
   </Accordion>
   <Accordion title="Exit 3, code upgrade_required">
     The server asks for a newer CLI. Upgrade it. `strait version --check-server` shows the minimum.

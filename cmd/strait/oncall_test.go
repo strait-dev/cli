@@ -22,7 +22,7 @@ type call struct {
 	body         string
 }
 
-// v2Fake is a fake Strait v2 server: handlers by "METHOD /v2/path/{param}", and a log of every request.
+// v2Fake is a fake Strait server: handlers by "METHOD /v2/path/{param}", and a log of every request.
 type v2Fake struct {
 	mu    sync.Mutex
 	calls []call
@@ -87,7 +87,7 @@ func (f *v2Fake) cli(t *testing.T, args ...string) result {
 	return runCLIEnv(t, map[string]string{"STRAIT_SERVER": f.url, "STRAIT_API_KEY": oncallKey}, args...)
 }
 
-// runDoc is a run as the v2 server answers it.
+// runDoc is a run as the server answers it.
 func runDoc(id, status string, extra map[string]any) map[string]any {
 	doc := map[string]any{
 		"id": id, "kind": "workflow", "target": map[string]any{"kind": "workflow", "id": "wf_01HX"},
