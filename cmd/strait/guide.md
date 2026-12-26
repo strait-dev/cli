@@ -21,9 +21,10 @@ it names.
    (`npm install`). Done when the answer lists the files and `npm run typecheck` exits 0.
 2. **Start.** `strait dev --detach` starts the local stack and the project's `dev` script in the background,
    and registers the app with the local server (see Local stack). Done when its JSON shows
-   `app.running: true` and a `sync` with a `code_version`. When `app.running` is false, read `app.exit_code`
-   and `strait dev logs --app`, fix the cause, run `strait dev stop`, and start again. When `sync` has
-   `failed: true`, read `strait dev logs --app`, fix the app, and run `strait dev sync`.
+   `app.running: true` and a `sync` with a `code_version` (a worker app shows `worker.connected: true`
+   instead: see Local stack). When `app.running` is false, read `app.exit_code` and `strait dev logs --app`, fix the
+   cause, run `strait dev stop`, and start again. When `sync` has `failed: true`, read
+   `strait dev logs --app`, fix the app, and run `strait dev sync`.
 3. **Run.** `strait trigger <workflow> --input '{...}' --wait`. Done when it exits 0: the run is `completed`
    and stdout is the final run with its `result`. Exit 9: the run failed, go to step 4. Exit 10: the run is
    still going, run `strait runs watch <run-id> --until-done`.
@@ -51,6 +52,15 @@ CI and in agents, or `strait login` for a person at a browser.
   gets a free `PORT` unless `PORT` is set; a wrangler project answers on 8787 and a Netlify one on 8888.
   `--app-url` names another URL. After `--detach`, `strait dev sync` registers the app again: run it after
   you add or rename a workflow. The foreground `strait dev` syncs again every few seconds on its own.
+- A worker app (one that imports `@strait/ts/worker` and no `@strait/ts/serve` entry) opens no URL: its
+  worker connects to the stack itself, so `dev` syncs nothing (`sync.skipped: true`) and waits for the
+  worker instead: `worker.connected: true` with its `id`, or `false` with a `message` (read
+  `strait dev logs --app`). The worker registers its workflows when it connects. Register its jobs before `createWorker(...).run()` with
+  `register(createClient(), app, { worker: true, signingSecret: process.env.STRAIT_SIGNING_SECRET })`: without
+  `signingSecret`, Strait signs the job calls with a secret the worker does not know, and each call fails
+  with `strait.bad_signature`. A job registered that way keeps the wrong secret: delete the job and
+  register again. The worker needs `@bufbuild/protobuf`, `@connectrpc/connect` and
+  `@connectrpc/connect-node` installed.
 - While the stack runs, a command with no key and no server set (no `STRAIT_API_KEY`, `STRAIT_SERVER`,
   `--server`, config or stored key) uses the stack's server and local key, so the local loop needs no key.
   A key or a server set anywhere wins.
@@ -65,7 +75,8 @@ CI and in agents, or `strait login` for a person at a browser.
 - `dev` uses the key of its own local server: the key you signed in with stays out of it.
 - A person at a terminal runs plain `strait dev`: stack and app in the foreground, and Ctrl-C drains and
   removes both. An agent uses `--detach`, since it cannot hold a foreground process.
-- Until the server publishes an image, pass `--image <ref>` or set `STRAIT_DEV_IMAGE`.
+- Until the server publishes its v2 image, pass `--image <ref>` or set `STRAIT_DEV_IMAGE`. Without one,
+  `dev` fails with `image_not_found` and names the image it could not pull.
 - On Linux with the ufw firewall, the server in Docker cannot reach the app on this machine: runs never
   start and a sync to a local URL fails with `endpoint_unreachable`. Tell the person to run
   `sudo ufw allow in from 172.16.0.0/12` (Docker's default networks); do not change a firewall yourself.

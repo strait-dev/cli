@@ -510,17 +510,45 @@ func TestFailedStartRemovesWhatItMade(t *testing.T) {
 	}
 }
 
+// TestImageNotFound proves a pull that fails names the image, and the hint names --image and STRAIT_DEV_IMAGE.
 func TestImageNotFound(t *testing.T) {
 	t.Parallel()
-	r := &fakeRunner{answer: func(c localstack.Command) ([]byte, error) {
-		if c.Args[0] == "run" && strings.Contains(strings.Join(c.Args, " "), "--name t1-server") {
-			return nil, &localstack.CommandError{Subcommand: "run", ExitCode: 125, Stderr: "Unable to find image 'strait:test' locally\ndocker: Error response from daemon: pull access denied"}
-		}
-		return defaultAnswer(c)
-	}}
-	_, err := localstack.Start(t.Context(), baseOptions(t, r))
-	if localstack.CodeOf(err) != localstack.CodeImageNotFound {
-		t.Fatalf("code = %q (err %v)", localstack.CodeOf(err), err)
+	tests := []struct {
+		name, stderr, image string
+	}{
+		{"pull access denied", "Unable to find image 'strait:test' locally\ndocker: Error response from daemon: pull access denied", "strait:test"},
+		{
+			"tag not on the registry",
+			"docker: Error response from daemon: failed to resolve reference \"ghcr.io/strait-dev/strait:v2\": ghcr.io/strait-dev/strait:v2: not found",
+			"ghcr.io/strait-dev/strait:v2",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			r := &fakeRunner{answer: func(c localstack.Command) ([]byte, error) {
+				if c.Args[0] == "run" && strings.Contains(strings.Join(c.Args, " "), "--name t1-server") {
+					return nil, &localstack.CommandError{Subcommand: "run", ExitCode: 125, Stderr: tt.stderr}
+				}
+				return defaultAnswer(c)
+			}}
+			_, err := localstack.Start(t.Context(), baseOptions(t, r))
+			if localstack.CodeOf(err) != localstack.CodeImageNotFound {
+				t.Fatalf("code = %q (err %v)", localstack.CodeOf(err), err)
+			}
+			lsErr, ok := errors.AsType[*localstack.Error](err)
+			if !ok {
+				t.Fatalf("err %T is not a *localstack.Error", err)
+			}
+			if !strings.Contains(lsErr.Message, "the image "+tt.image) {
+				t.Errorf("message %q does not name %s", lsErr.Message, tt.image)
+			}
+			for _, want := range []string{"--image", "STRAIT_DEV_IMAGE"} {
+				if !strings.Contains(lsErr.Hint, want) {
+					t.Errorf("hint %q lacks %s", lsErr.Hint, want)
+				}
+			}
+		})
 	}
 }
 

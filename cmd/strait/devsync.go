@@ -16,6 +16,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/strait-dev/cli/internal/api"
+	"github.com/strait-dev/cli/internal/app"
 	"github.com/strait-dev/cli/internal/localstack"
 	"github.com/strait-dev/cli/internal/styles"
 	"github.com/strait-dev/cli/internal/sync"
@@ -138,12 +139,9 @@ func (s *appState) registerApp(ctx context.Context, stack *localstack.Stack, u d
 			return sync.Report{}, fmt.Errorf("wait for the app: %w", err)
 		}
 	}
-	client, err := api.New(api.Options{
-		BaseURL: stack.APIURL, Key: stack.Key.Reveal(), ProjectID: stack.ProjectID,
-		HTTPClient: s.httpClient(), UserAgent: userAgent(),
-	})
+	client, err := s.stackClient(stack)
 	if err != nil {
-		return sync.Report{}, fmt.Errorf("build the local API client: %w", err)
+		return sync.Report{}, err
 	}
 	rep, err := sync.Sync(ctx, sync.HTTPServer{Client: client}, sync.Target{
 		URL: u.Server, Environment: devSyncEnvironment, SigningSecret: stack.SigningSecret.Reveal(),
@@ -215,10 +213,43 @@ func (l *sharedWriter) Write(p []byte) (int, error) {
 	return n, nil
 }
 
-// devAppPlan is where the app will answer and the environment it needs for that.
+// devAppPlan is where the app will answer and the environment it needs for that. A worker app answers
+// nowhere: its worker connects to the stack, so nothing is synced.
 type devAppPlan struct {
-	url devAppURL
-	env []string
+	url    devAppURL
+	env    []string
+	worker bool
+}
+
+// What `strait dev` says of an app that runs on a worker.
+const (
+	devWorkerNoSync = "the app runs on a worker (it imports @strait/ts/worker and no serve entry), " +
+		"which connects to the stack itself: there is no URL to sync"
+	devWorkerNext = "trigger a job with `strait trigger <slug> --wait`, read the worker with `strait dev logs --app`, " +
+		"and stop the app and the stack with `strait dev stop`. The worker registers its workflows when it connects; " +
+		"the app registers its jobs with `register(createClient(), app, { worker: true, signingSecret: " +
+		"process.env.STRAIT_SIGNING_SECRET })` before `createWorker(...).run()`"
+	devWorkerMissing = "no worker connected: read why with `strait dev logs --app`, fix the app, then `strait dev stop` " +
+		"and `strait dev --detach` again. A worker app registers its jobs with `register(createClient(), app, { worker: " +
+		"true, signingSecret: process.env.STRAIT_SIGNING_SECRET })`, then runs `createWorker(...).run()`"
+)
+
+// planApp is how `strait dev` reaches the app in dir: a worker app needs no URL, unless --app-url names one.
+func (s *appState) planApp(dir, flag string) (devAppPlan, error) {
+	if flag == "" {
+		worker, err := app.RunsOnWorker(dir)
+		if err != nil {
+			return devAppPlan{}, fmt.Errorf("read the project: %w", err)
+		}
+		if worker {
+			return devAppPlan{worker: true}, nil
+		}
+	}
+	u, env, err := s.resolveAppURL(dir, flag)
+	if err != nil {
+		return devAppPlan{}, err
+	}
+	return devAppPlan{url: u, env: env}, nil
 }
 
 // resolveAppURL is resolveAppURL with the environment and the free-port finder of the command.
@@ -239,7 +270,7 @@ func (s *appState) printRegisteredApp(ctx context.Context, data map[string]any, 
 	data["app_url"] = u
 	rep, err := s.registerApp(ctx, stack, u, devAppReadyWait)
 	if err != nil {
-		data["sync"] = map[string]any{"failed": true, "message": err.Error()}
+		data["sync"] = map[string]any{"failed": true, fieldMessage: err.Error()}
 		data["next"] = "the app is running but not registered with the local server: read why with `strait dev logs --app`, " +
 			"fix it, then run `strait dev sync`"
 		return printData(s, data)
@@ -287,6 +318,11 @@ func (s *appState) devSyncAgain(ctx context.Context, flag string) error {
 		}
 	default:
 		rec, err := devAppFiles{dir: stack.StateDir()}.read()
+		if err == nil && rec != nil && rec.Worker {
+			return api.Usagef("a worker registers its workflows when it connects; register its jobs with "+
+				"`register(createClient(), app, { worker: true, signingSecret: process.env.STRAIT_SIGNING_SECRET })`",
+				"the app runs on a worker, which has no URL to sync")
+		}
 		if err != nil || rec == nil || rec.AppURL == nil {
 			return api.Usagef("pass the URL where the app's serve() answers, such as --app-url http://localhost:3000/api/strait",
 				"no app URL is known: the stack was started without the app")

@@ -16,6 +16,7 @@ const (
 	fieldAttempt   = "attempt"
 	fieldCreatedAt = "created_at"
 	fieldTarget    = "target"
+	fieldMessage   = "message"
 
 	kindJob      = "job"
 	kindWorkflow = "workflow"

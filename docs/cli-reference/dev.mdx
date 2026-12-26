@@ -18,7 +18,7 @@ strait dev exec -- <command> [args...]
 |---|---|
 | `--detach` | start the stack and the app in the background, print their status as JSON and return |
 | `--no-app` | start the stack without the app; run your own with `dev exec` |
-| `--image` | server image (default `$STRAIT_DEV_IMAGE`, else `ghcr.io/strait-dev/strait:v2`) |
+| `--image` | server image (default `$STRAIT_DEV_IMAGE`, else `ghcr.io/strait-dev/strait:v2`); an image docker cannot pull fails with `image_not_found`, which names it |
 | `--api-port` | host port of the local API (default: a free port) |
 | `--worker-port` | host port of the worker gateway (default: a free port) |
 | `--app-url` | where the app's `serve()` answers (default: `http://localhost:$PORT/api/strait`) |
@@ -26,6 +26,14 @@ strait dev exec -- <command> [args...]
 The app's environment has `STRAIT_API_URL`, `STRAIT_API_KEY`, `STRAIT_WORKER_ADDR` and `STRAIT_SIGNING_SECRET`. The key and signing secret are never printed and never written to `dev.json`.
 
 Once the app answers, `dev` registers it with the local server: a sync of its serve URL to the `development` environment, as CI does in production. The app gets a free `PORT` unless `PORT` is set; a wrangler project answers on 8787 and a Netlify one on 8888. The JSON of `--detach` holds the outcome under `sync`. The foreground `dev` syncs again every few seconds.
+
+A worker app, one that imports `@strait/ts/worker` and no `@strait/ts/serve` entry, opens no URL: its worker connects to the stack itself, so `dev` syncs nothing (`sync.skipped: true`) and waits for the worker instead: `worker.connected: true` with its `id`, or `false` with a `message`. The worker registers its workflows when it connects. Register its jobs before `createWorker(...).run()`:
+
+```ts
+await register(createClient(), app, { worker: true, signingSecret: process.env.STRAIT_SIGNING_SECRET });
+```
+
+Without `signingSecret`, Strait signs the job calls with a secret the worker does not know, and each call fails with `strait.bad_signature`. A job registered that way keeps the wrong secret: delete the job and register again. The worker also needs `@bufbuild/protobuf`, `@connectrpc/connect` and `@connectrpc/connect-node` installed.
 
 While the stack runs, a command with no key and no server set uses the stack's server and local key, so `strait trigger <workflow> --wait` works with no key. A key or a server set anywhere wins.
 

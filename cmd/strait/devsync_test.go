@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -257,6 +258,109 @@ func stopApp(t *testing.T, status map[string]any) {
 	if a, ok := status["app"].(map[string]any); ok {
 		if pid, ok := a["pid"].(float64); ok && pid > 1 {
 			t.Cleanup(func() { _ = app.StopGroup(context.Background(), int(pid), time.Second) })
+		}
+	}
+}
+
+// writeWorkerApp makes the project of rig a worker app: it imports the worker and no serve entry.
+func writeWorkerApp(t *testing.T, rig *devRig) {
+	t.Helper()
+	src := filepath.Join(rig.dir, "src")
+	if err := os.MkdirAll(src, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	body := `import { createWorker } from "@strait/ts/worker";` + "\n"
+	if err := os.WriteFile(filepath.Join(src, "worker.ts"), []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestDevDetachWithAWorkerAppSyncsNothing proves a worker app is not waited for nor synced, gets no PORT,
+// says how its jobs are registered, and that `dev sync` explains there is no URL.
+func TestDevDetachWithAWorkerAppSyncsNothing(t *testing.T) { //nolint:paralleltest // it sets PATH
+	fakeAppNPM(t, `echo "port=${PORT:-none}"; exec sleep 60`)
+	rig := newDevRig(t, devPackage).withSecrets(t)
+	rig.appSettle = 50 * time.Millisecond
+	writeWorkerApp(t, rig)
+
+	res := rig.run(t.Context(), t, userVars, "dev", "--detach")
+	if res.code != 0 {
+		t.Fatalf("exit %d: %s%s", res.code, res.stdout, res.stderr)
+	}
+	status := decode(t, res.stdout)
+	stopApp(t, status)
+	if calls := rig.registrar.calls(); len(calls) != 0 {
+		t.Fatalf("registrations = %+v, want none for a worker", calls)
+	}
+	sync, _ := status["sync"].(map[string]any)
+	if !isTrue(sync["skipped"]) || !strings.Contains(sync["message"].(string), "worker") {
+		t.Errorf("sync = %v, want skipped for a worker", status["sync"])
+	}
+	if worker, _ := status["worker"].(map[string]any); !isTrue(worker["connected"]) || worker["id"] != "wkr_test" {
+		t.Errorf("worker = %v, want wkr_test connected", status["worker"])
+	}
+	if next, _ := status["next"].(string); !strings.Contains(next, "strait trigger") || !strings.Contains(next, "signingSecret") {
+		t.Errorf("next = %q, want the trigger and the register call of a worker", next)
+	}
+	if _, ok := status["app_url"]; ok {
+		t.Errorf("a worker app has no app_url: %v", status["app_url"])
+	}
+	waitUntil(t, "the app to start", func() bool { return strings.Contains(rig.readFile(t, "dev-app.log"), "port=none") })
+
+	again := rig.run(t.Context(), t, nil, "dev", "sync")
+	if again.code != api.ExitConfigError || !strings.Contains(again.stdout+again.stderr, "worker") {
+		t.Fatalf("dev sync exit %d, want 3 naming the worker: %s%s", again.code, again.stdout, again.stderr)
+	}
+}
+
+// TestDevDetachSaysWhenNoWorkerConnects proves a worker app whose worker never connects keeps running, and
+// the answer says so and how to find out why.
+func TestDevDetachSaysWhenNoWorkerConnects(t *testing.T) { //nolint:paralleltest // it sets PATH
+	fakeAppNPM(t, `exec sleep 60`)
+	rig := newDevRig(t, devPackage).withSecrets(t)
+	rig.appSettle = 50 * time.Millisecond
+	rig.worker.err = errors.New("no worker connected to the local stack within 2m0s")
+	writeWorkerApp(t, rig)
+
+	res := rig.run(t.Context(), t, userVars, "dev", "--detach")
+	if res.code != 0 {
+		t.Fatalf("exit %d, want 0: the stack and the app keep running\n%s%s", res.code, res.stdout, res.stderr)
+	}
+	status := decode(t, res.stdout)
+	stopApp(t, status)
+	if worker, _ := status["worker"].(map[string]any); isTrue(worker["connected"]) || !strings.Contains(fmt.Sprint(worker["message"]), "no worker") {
+		t.Errorf("worker = %v, want not connected with the reason", status["worker"])
+	}
+	if next, _ := status["next"].(string); !strings.Contains(next, "strait dev logs --app") {
+		t.Errorf("next = %q, want the logs", next)
+	}
+}
+
+// TestDevForegroundWithAWorkerAppSyncsNothing proves the foreground dev runs a worker app without a sync,
+// and says when its worker connects.
+func TestDevForegroundWithAWorkerAppSyncsNothing(t *testing.T) {
+	t.Parallel()
+	rig := newDevRig(t, devPackage)
+	writeWorkerApp(t, rig)
+	var appEnv []string
+	rig.script = func(_ context.Context, _ app.App, _ string, env []string, _, _ io.Writer) error {
+		appEnv = env
+		waitUntil(t, "the wait for the worker", func() bool { return rig.worker.waits.Load() > 0 })
+		return nil
+	}
+	res := rig.run(t.Context(), t, nil, "dev")
+	if res.code != 0 {
+		t.Fatalf("exit %d: %s%s", res.code, res.stdout, res.stderr)
+	}
+	if calls := rig.registrar.calls(); len(calls) != 0 {
+		t.Errorf("registrations = %+v, want none for a worker", calls)
+	}
+	if slices.ContainsFunc(appEnv, func(v string) bool { return strings.HasPrefix(v, "PORT=") }) {
+		t.Errorf("app env = %v, want no PORT for a worker", appEnv)
+	}
+	for _, want := range []string{"runs on a worker", "worker wkr_test is connected"} {
+		if !strings.Contains(res.stderr, want) {
+			t.Errorf("stderr lacks %q:\n%s", want, res.stderr)
 		}
 	}
 }
