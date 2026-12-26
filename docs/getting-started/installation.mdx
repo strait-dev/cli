@@ -34,7 +34,7 @@ strait version --check-server
 `--check-server` reads the `/health` of your server and says whether this CLI is new enough for it. An exit code of 3 with the error code `upgrade_required` means you must upgrade the CLI.
 
 <Warning>
-CLI 0.2.0 needs a Strait v2 server. If a call to `/v2/me` answers 404, the server is v1: install CLI 0.1.x instead.
+CLI 0.2.0 and later need Strait 2.0 or later. If a call to `/v2/me` answers 404, the server is Strait 1.x: install CLI 0.1.x instead.
 </Warning>
 
 ## Shell completion

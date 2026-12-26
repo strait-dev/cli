@@ -1,5 +1,5 @@
 // Package localstack runs the Docker stack behind `strait dev`: one network,
-// the v2 server in all mode, Postgres and Redis. It drives the docker CLI
+// the Strait server in all mode, Postgres and Redis. It drives the docker CLI
 // through a Runner, so unit tests use a fake and the binary carries no Docker
 // SDK.
 package localstack
@@ -25,9 +25,8 @@ import (
 
 // Images and defaults.
 const (
-	// DefaultImage is the v2 server image used when Options.Image is empty. The server
-	// session has not published a v2 tag yet (plan question Q6), so this is the expected
-	// name; pass --image to use another.
+	// DefaultImage is the published server image used when Options.Image is empty; pass
+	// --image to use another.
 	DefaultImage = "ghcr.io/strait-dev/strait:v2"
 	// PostgresImage is the database image. The tag postgres:19 exists on Docker Hub.
 	PostgresImage = "postgres:19"

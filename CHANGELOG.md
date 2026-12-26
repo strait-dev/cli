@@ -6,6 +6,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Changed
+
+- The help texts and docs say "Strait", not "Strait v2", and no longer ask for `--image`: `strait dev` pulls the published `ghcr.io/strait-dev/strait:v2`. The version note reads: CLI 0.2.0 and later need Strait 2.0 or later; Strait 1.x needs CLI 0.1.x.
+
 ## [0.3.2] - 2026-12-26
 
 ### Fixed

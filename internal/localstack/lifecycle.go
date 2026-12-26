@@ -68,7 +68,7 @@ func imageNotFound(stderr string, err error) error {
 		Code:    CodeImageNotFound,
 		Message: "docker could not pull " + what + ": the registry does not have it, or the network is down",
 		Hint: "run another server image with `strait dev --image <ref>` or by setting STRAIT_DEV_IMAGE, " +
-			"such as one built from a strait v2 checkout (`docker build -t strait:v2 .`, then `--image strait:v2`)",
+			"such as one built from a strait checkout (`docker build -t strait:local .`, then `--image strait:local`)",
 		Err: err,
 	}
 }

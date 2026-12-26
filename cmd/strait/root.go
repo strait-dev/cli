@@ -123,7 +123,7 @@ func newRootCommand(args []string, stdout, stderr io.Writer, env environment) (*
 	cmd := &cobra.Command{
 		Use:   "strait",
 		Short: "Strait CLI: run, inspect and operate Strait from a terminal or an agent",
-		Long: "Strait CLI works with a Strait v2 server. Agents: run `strait guide` for how to use it and " +
+		Long: "Strait CLI works with a Strait server, 2.0 or later. Agents: run `strait guide` for how to use it and " +
 			"`strait commands --json` for every command, flag and exit code.",
 		Version:       version,
 		SilenceUsage:  true,

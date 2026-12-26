@@ -1,4 +1,4 @@
-// Package login runs the device-code login against the v2 server: it asks for
+// Package login runs the device-code login against the server: it asks for
 // a code, shows it with the dashboard URL, polls until a person approves it
 // and returns the key once.
 package login

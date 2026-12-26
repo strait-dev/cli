@@ -26,7 +26,7 @@ const (
 func newAPICommand(state *appState) *cobra.Command {
 	var remote bool
 	cmd := groupCommand("api", "Reach any of the server's operations: list, describe and call them")
-	cmd.Long = `Reaches every operation of the Strait v2 API, by operation id.
+	cmd.Long = `Reaches every operation of the Strait API, by operation id.
 
 The operations come from the OpenAPI file built into the binary, so list and
 describe need no network. With --remote they come from the server's own

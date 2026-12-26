@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// triggerFake answers workflows and jobs the way the v2 server does.
+// triggerFake answers workflows and jobs the way the server does.
 func triggerFake(t *testing.T, workflows, jobs []any) *v2Fake {
 	t.Helper()
 	f := newV2Fake(t)

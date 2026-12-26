@@ -74,7 +74,7 @@ func TestE2EDevWorkerAppRunsAJob(t *testing.T) {
 	upCtx, upCancel := context.WithTimeout(ctx, devReadyWait)
 	defer upCancel()
 	start := time.Now()
-	out, errOut, code := r.strait(upCtx, dir, nil, "dev", "--detach", "--image", r.image)
+	out, errOut, code := r.strait(upCtx, dir, nil, r.devArgs("dev", "--detach")...)
 	if code != 0 {
 		t.Fatalf("dev --detach exit %d\nstdout: %s\nstderr: %s", code, out, errOut)
 	}

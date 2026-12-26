@@ -132,7 +132,7 @@ func As(err error) *Error {
 // Hints: the next command to run, by code and by status.
 const (
 	hintLogin      = "run `strait login`, or set STRAIT_API_KEY"
-	hintV1Server   = "this server is v1: use CLI 0.1.x, or point the context at a v2 server with `strait context create`"
+	hintV1Server   = "this server is Strait 1.x: use CLI 0.1.x, or point the context at a Strait 2.0 or later server with `strait context create`"
 	hintUpgrade    = "upgrade the CLI: `brew upgrade strait-dev/tap/strait`, or download it from https://github.com/strait-dev/cli/releases"
 	hintServerDown = "check the server URL with `strait context current`, and that the server is running"
 )

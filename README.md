@@ -31,7 +31,7 @@
 
 [Strait](https://strait.dev) runs durable background work: workflows, jobs, schedules, events, retries and approvals. **Your code stays on your infrastructure** (Vercel, Cloudflare, AWS Lambda, Netlify, Express, or a worker). Strait calls it, saves each step, and keeps the run alive. Your host ships the code. This CLI never builds, uploads or hosts code: it signs in, scaffolds and runs a project, operates runs, and tells Strait which code is live.
 
-> **Version note.** CLI 0.2.0 and later work only with a Strait **v2** server. If your server is v1, use CLI 0.1.x.
+> **Version note.** CLI 0.2.0 and later need Strait 2.0 or later. For Strait 1.x, use CLI 0.1.x.
 
 ## Installation
 
@@ -58,7 +58,7 @@ strait sync --url https://app.example.com/api/strait --env production   # in CI,
 strait diff && strait apply --env production --yes                      # schedules, environments, subscriptions
 ```
 
-`strait sync` asks Strait to call your live endpoint and register what it answers with: the code version, the workflows and jobs with their settings, and the schedules the code declares. It needs a Strait v2 server; an older one answers `sync_not_supported` (exit 8). Until the server publishes its v2 image, pass `strait dev --image <ref>` or set `STRAIT_DEV_IMAGE`.
+`strait sync` asks Strait to call your live endpoint and register what it answers with: the code version, the workflows and jobs with their settings, and the schedules the code declares. A server without sync answers `sync_not_supported` (exit 8).
 
 ## For coding agents
 

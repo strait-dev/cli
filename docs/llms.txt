@@ -1,14 +1,14 @@
 # Strait CLI
 
-> Command-line interface for Strait v2: run, inspect and operate durable background work from a terminal, a script or a coding agent.
+> Command-line interface for Strait: run, inspect and operate durable background work from a terminal, a script or a coding agent.
 
-Strait runs on your infrastructure. Your host ships the code; the CLI never deploys. CLI 0.2.0 needs a Strait v2 server; v1 servers need CLI 0.1.x.
+Strait runs on your infrastructure. Your host ships the code; the CLI never deploys. CLI 0.2.0 and later need Strait 2.0 or later; Strait 1.x needs CLI 0.1.x.
 
 Agents: run `strait guide` first. It is embedded in the binary and holds the loop, the error shape and the exit codes; `strait commands --json` gives every flag.
 
 ## Docs
 
-- [Strait CLI](index.mdx): Run, inspect and operate Strait v2 from a terminal, a script or a coding agent
+- [Strait CLI](index.mdx): Run, inspect and operate Strait from a terminal, a script or a coding agent
 - [Installation](getting-started/installation.mdx): Install the strait CLI with Homebrew, go install or a release binary
 - [Quickstart](getting-started/quickstart.mdx): From sign in to a synced deploy in five minutes
 - [Authentication](getting-started/authentication.mdx): Sign in, API keys, where keys are stored, and contexts
@@ -18,7 +18,7 @@ Agents: run `strait guide` first. It is embedded in the binary and holds the loo
 - [Configuration](guides/configuration.mdx): Environment variables, config files, contexts and precedence
 - [Errors and exit codes](guides/errors.mdx): The error shape and the fixed exit codes
 - [Troubleshooting](guides/troubleshooting.mdx): Common problems and the command that fixes them
-- [Upgrading from 0.1.x](guides/upgrading.mdx): What changed in CLI 0.2.0 and how to do the same work in v2
+- [Upgrading from 0.1.x](guides/upgrading.mdx): What changed in CLI 0.2.0 and how to do the same work now
 - [CLI reference](cli-reference/index.mdx): Every command group of the strait CLI
 - [Global flags](cli-reference/global-flags.mdx): Flags that every command accepts
 - [Output formats](cli-reference/output-formats.mdx): JSON on stdout for machines, styled text on stderr for people

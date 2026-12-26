@@ -1,4 +1,4 @@
-// Package api is the client of the Strait v2 REST API.
+// Package api is the client of the Strait REST API.
 //
 // The typed operations are generated from the OpenAPI file of the server (see
 // internal/api/gen and `make generate`) and reached through Client. Around them

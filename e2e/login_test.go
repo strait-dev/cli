@@ -80,7 +80,7 @@ func TestE2ELogin(t *testing.T) {
 
 	upCtx, upCancel := context.WithTimeout(ctx, devReadyWait)
 	defer upCancel()
-	out, errOut, code := r.strait(upCtx, "", nil, "dev", "--detach", "--no-app", "--image", r.image)
+	out, errOut, code := r.strait(upCtx, "", nil, r.devArgs("dev", "--detach", "--no-app")...)
 	if code != 0 {
 		t.Fatalf("dev --detach exit %d\nstdout: %s\nstderr: %s", code, out, errOut)
 	}

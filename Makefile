@@ -60,7 +60,7 @@ generate:
 	go run ./tools/genapi
 
 # refresh-openapi copies the server's OpenAPI file from a strait checkout
-# (STRAIT_REPO, default ../strait, on the v2 branch) into the CLI and
+# (STRAIT_REPO, default ../strait, on the master branch) into the CLI and
 # regenerates the client. The file is the contract: commit both changes together.
 refresh-openapi:
 	cp "$(STRAIT_REPO)/$(OPENAPI_SOURCE)" "$(OPENAPI_SPEC)"
@@ -74,7 +74,7 @@ refresh-openapi-server:
 	@echo "updated $(OPENAPI_SPEC) from $(STRAIT_SERVER)"
 	$(MAKE) generate
 
-# e2e runs the end-to-end suite against real Docker and a v2 server built from
+# e2e runs the end-to-end suite against real Docker and a Strait server built from
 # source. It needs Docker, git and network access; see e2e/localstack_test.go.
 e2e:
 	go test -tags=e2e -count=1 -timeout 45m ./e2e/ -run TestE2E

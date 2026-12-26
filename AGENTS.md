@@ -4,7 +4,7 @@ How to change the `strait` CLI. If this file and a direct request from the user 
 
 ## What this is
 
-- The `strait` binary: Go 1.27.5, module `github.com/strait-dev/cli`, a client of the Strait v2 REST API
+- The `strait` binary: Go 1.27.5, module `github.com/strait-dev/cli`, a client of the Strait REST API
   (every route is under `/v2`).
 - Strait is orchestration-only: customer code runs on the customer's infrastructure, and Strait calls it, saves
   each step and keeps the run alive. The CLI never deploys code.
@@ -59,7 +59,7 @@ Update these in the same pull request:
 
 ```bash
 make check     # go vet, golangci-lint with --build-tags e2e, go test -race
-make e2e       # e2e/ against Docker and a v2 server built from source (minutes)
+make e2e       # e2e/ against Docker and a Strait server built from source (minutes)
 make release-smoke VERSION=x.y.z   # after a release: checksums, and each binary this machine can run
 ```
 

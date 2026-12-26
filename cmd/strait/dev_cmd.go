@@ -39,7 +39,7 @@ func newDevCommand(state *appState) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "dev",
 		Short: "Run the local stack (server, Postgres, Redis in Docker) and your app",
-		Long: `Starts a local Strait stack in Docker (the v2 server in all mode, Postgres and Redis), then runs the
+		Long: `Starts a local Strait stack in Docker (the server in all mode, Postgres and Redis), then runs the
 "dev" script of the package.json in the current folder with the stack's settings in its environment
 (STRAIT_API_URL, STRAIT_API_KEY, STRAIT_WORKER_ADDR, STRAIT_SIGNING_SECRET). The app's output is streamed
 to stderr with keys and secrets removed. The key is the stack's own: the key you signed in with is never
@@ -74,8 +74,7 @@ key and no server set uses it, so the loop needs no key. Then:
 --no-app starts the stack without the app (with or without --detach). Run your own app against it with
 ` + "`strait dev exec -- <command>`" + `, which adds the stack's environment to one command.
 
-Image: until the server publishes a v2 image, pass --image <ref> or set STRAIT_DEV_IMAGE. The default is
-` + localstack.DefaultImage + `.
+Image: ` + localstack.DefaultImage + ` by default; --image <ref> or STRAIT_DEV_IMAGE runs another one.
 
 Needs Docker. Errors have a code: docker_missing, docker_not_running, port_in_use, image_not_found.`,
 		Example: "  strait dev\n  strait dev --detach\n  strait dev --detach --no-app\n  strait dev exec -- npm run dev\n" +

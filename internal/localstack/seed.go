@@ -77,7 +77,7 @@ const seedKeyPrefix = "strait_"
 // hintLogsThenRestart is the next step after a failure of the local server.
 const hintLogsThenRestart = "run `strait dev logs`, then `strait dev stop` and start again"
 
-// seedCommandExists says whether the server image has `strait seed-dev`. It does since strait v2 commit
+// seedCommandExists says whether the server image has `strait seed-dev`. It does since strait commit
 // 81a7f7b31, so SeedCommand runs first and DefaultSeeder falls back to the internal routes only when an
 // older image lacks the command.
 const seedCommandExists = true

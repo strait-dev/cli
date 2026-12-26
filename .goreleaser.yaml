@@ -62,7 +62,7 @@ homebrew_casks:
       name: strait-bot
       email: bot@strait.dev
     homepage: https://github.com/strait-dev/cli
-    description: "Strait CLI: run, inspect and operate Strait v2 from a terminal or a coding agent"
+    description: "Strait CLI: run, inspect and operate Strait from a terminal or a coding agent"
     # The released binaries are unsigned; remove the macOS quarantine flag so
     # the cask does not trip Gatekeeper's "damaged and cannot be opened" error.
     hooks:
