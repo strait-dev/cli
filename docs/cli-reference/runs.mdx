@@ -30,7 +30,7 @@ strait runs get <run-id>
 strait runs steps <run-id> [--limit n] [--cursor c] [--all]
 ```
 
-`get` prints status, target, payload, result and error. `steps` lists each step with its status, attempt and error.
+`get` prints the run: as JSON, with its status, target, payload, result and error. On a terminal it prints a short row, so use `--format json` for the rest. `steps` lists each step with its status, attempt and error.
 
 ## runs logs
 
@@ -38,7 +38,7 @@ strait runs steps <run-id> [--limit n] [--cursor c] [--all]
 strait runs logs <run-id> [--follow] [--level l] [--interval 2s] [--timeout d] [--limit n] [--cursor c] [--all]
 ```
 
-Prints log lines and events. `--follow` reads until the run ends, one JSON object per line. `--timeout` stops after that long and exits 10.
+Prints log lines and events, oldest first. `--level` keeps one level, such as `error`. `--follow` reads the whole log until the run ends, one JSON object per line when piped. It exits 0 even when the run failed. With `--follow`, `--timeout` stops after that long and exits 10.
 
 ## runs watch
 
@@ -46,7 +46,7 @@ Prints log lines and events. `--follow` reads until the run ends, one JSON objec
 strait runs watch <run-id> [--until-done] [--interval 2s] [--timeout d]
 ```
 
-Without `--until-done`, prints each status change as one JSON object per line and exits 0 at the end. With `--until-done`, prints only the final run. Exit 0 for `completed`, 9 for `failed`, `dead_letter`, `timed_out`, `canceled` or `expired`, and 10 when `--timeout` ran out and the run is still going (error code `wait_timeout`).
+Without `--until-done`, prints each status change (one JSON object per line when piped) and exits 0 at the end, however the run ended. With `--until-done`, stdout has only the final run. Exit 0 for `completed`, 9 for `failed`, `dead_letter`, `timed_out`, `canceled` or `expired`, and 10 when `--timeout` ran out and the run is still going (error code `wait_timeout`).
 
 ## runs cancel
 
@@ -60,4 +60,4 @@ strait runs cancel <run-id> [--reason r]
 strait runs replay <run-id> [--from start|unfinished|step] [--step step_ref]
 ```
 
-Runs an ended run again, with the same input, as a new run. `start` runs everything again, `unfinished` keeps the steps that completed, `step` starts from `--step`.
+Runs an ended run again, with the same input, as a new run. A run that has not ended exits 6. `start` (the default) runs everything again, `unfinished` keeps the steps that completed, `step` starts from `--step`.

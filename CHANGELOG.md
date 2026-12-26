@@ -6,6 +6,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Changed
+
+- `strait guide` describes Strait as it is now: an open source durable execution engine that runs workflows, jobs and pipelines, calls your app or a worker, and runs each step at least once.
+
 ## [0.3.3] - 2026-12-26
 
 ### Changed

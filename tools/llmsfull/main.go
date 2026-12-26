@@ -16,7 +16,7 @@ const (
 	guideFile = "cmd/strait/guide.md"
 	outFile   = "docs/llms-full.txt"
 	header    = "# Strait CLI (full documentation)\n\n" +
-		"> Command-line interface for Strait. CLI 0.2.0 and later need Strait 2.0 or later; Strait 1.x needs CLI 0.1.x.\n\n" +
+		"> The command line of Strait, the open source durable execution engine. CLI 0.2.0 and later need Strait 2.0 or later; Strait 1.x needs CLI 0.1.x.\n\n" +
 		"Agents: the embedded guide at the end (`strait guide`) holds the loop, the error shape and the exit codes.\n"
 )
 

@@ -17,3 +17,5 @@ description: "Flags that every command accepts"
 | `-q, --quiet` | false | print only ids, one per line |
 | `--server` | | server URL (default: the context's, else `http://localhost:8080`) |
 | `--timeout` | 30s | API request timeout |
+
+On `trigger`, `runs watch` and `runs logs`, `--timeout` is different: it is how long to wait for the run, with no limit by default.

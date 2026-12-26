@@ -3,6 +3,8 @@ title: "approvals"
 description: "List approvals and decide the ones that wait"
 ---
 
+In a pipeline, a step can wait for a person's approval. These commands find and answer approvals.
+
 ```bash
 strait approvals list [--status s] [--waiting] [--limit n] [--cursor c] [--all]
 strait approvals decide <approval-id> --approve|--deny [--comment c] [--reason-code r]
@@ -10,8 +12,11 @@ strait approvals decide <approval-id> --approve|--deny [--comment c] [--reason-c
 
 | Flag | Meaning |
 |---|---|
+| `--limit`, `--cursor`, `--all` | pages, as in [runs list](/cli-reference/runs) |
 | `--status` | pending, approved, rejected, expired or canceled |
 | `--waiting` | only approvals that wait for an answer of the caller |
-| `--approve`, `--deny` | the decision (the server calls deny "reject") |
+| `--approve`, `--deny` | the decision; pass exactly one (the server calls deny "reject") |
 | `--comment` | a note kept with the decision |
 | `--reason-code` | one of the reason codes the approval allows (default: the first) |
+
+`decide` exits 6 when somebody else has decided, the time has passed or the run has ended.

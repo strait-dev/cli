@@ -14,4 +14,8 @@ Checks the bundle as [diff](/cli-reference/diff) does, prints the diff, then app
 | `--env` | the environment you mean, such as `production`; it is named in the output (the bundle API is project-wide) |
 | `--yes` | apply without asking; required when there is no terminal (exit 3 without it) |
 
-The bundle covers schedules, environments and subscriptions. The file is `strait.bundle.yaml`, then `.yml`, then `.json` in the current folder, unless you pass one (at most 1 MiB).
+The bundle holds project configuration, such as jobs, environments, schedules and subscriptions. The file is `strait.bundle.yaml`, then `.yml`, then `.json` in the current folder, unless you pass one (at most 1 MiB).
+
+The answer has the fields of [diff](/cli-reference/diff), with `applied` true and `written`, the list of what changed. A problem in the bundle exits 7. A project or bundle that changed since the check exits 6.
+
+The key needs `deployments:write` and the read and write permission of each kind of resource in the bundle. A key bound to one environment is refused.

@@ -4,11 +4,13 @@ description: "Describe every command, flag and exit code as data"
 ---
 
 ```bash
-strait commands --json
+strait commands [--json]
 ```
+
+Without `--json` it prints one line per command: path, short text and whether it needs a key.
 
 | Flag | Meaning |
 |---|---|
 | `--json` | print the whole tree as JSON |
 
-The JSON has four keys: `name`, `global_flags`, `commands` and `exit_codes`. Each command has its `path`, `short` and `long` text, `runnable`, positional `args` (with `required` and `variadic`), `flags` (with `type`, `default`, `required`, `usage`) and `needs_key`. It needs no network and no key.
+The JSON has four keys: `name`, `global_flags`, `commands` and `exit_codes`. Each command has its `path`, `short` and `long` text, `example`, `aliases`, `runnable`, positional `args` (with `required` and `variadic`), `flags` (with `name`, `shorthand`, `type`, `default`, `required`, `usage`) and `needs_key`. It needs no network and no key.

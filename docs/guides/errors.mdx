@@ -3,14 +3,16 @@ title: "Errors and exit codes"
 description: "The error shape and the fixed exit codes"
 ---
 
-On failure nothing is printed to stdout except, when stdout is not a terminal or with `--format json`, this object. The keys `field`, `hint` and `request_id` are left out when empty.
+On failure, when stdout is not a terminal or with `--format json`, stdout holds this object. `field`, `hint` and `request_id` are left out when empty.
 
 ```json
 {"error": {"code": "validation_failed", "message": "required field is missing", "field": "slug",
            "hint": "read the schema with `strait api describe create-environment`", "request_id": "req_..."}}
 ```
 
-`code` is stable, so branch on it. `hint` names the next command to run. On a terminal the same error is one styled line on stderr.
+`code` is stable, so branch on it. `hint` names the next step. On a terminal the same error is one styled line on stderr.
+
+Two cases print no error object. A waited run that fails (exit 9) leaves the final run on stdout and the reason on stderr. `strait test` and `strait dev exec` pass through the output and exit code of the command they run.
 
 ## Exit codes
 
@@ -28,19 +30,24 @@ On failure nothing is printed to stdout except, when stdout is not a terminal or
 | 9 | run_failed | a run you waited for ended failed, dead_letter, timed_out, canceled or expired |
 | 10 | wait_timeout | the `--timeout` of a wait ended before the run did: the run is still going |
 
-Calls that get HTTP 429 or 503 are retried, waiting for `Retry-After` (at most 30 seconds). An exit of 8 after that means waiting longer will not help yet.
+The CLI retries HTTP 429 and 503 up to 3 times and follows `Retry-After`. It does not wait more than 30 seconds for one retry.
 
 ## Codes you will meet
 
 | Code | Where | What to do |
 |---|---|---|
-| `no_key` | any command | run `strait login`, or set `STRAIT_API_KEY` |
+| `authentication_required` | any command that needs a key | run `strait login`, or set `STRAIT_API_KEY` |
 | `credentials_file_mode` | any command | `chmod 600` the credentials file |
 | `upgrade_required` | any command | upgrade the CLI |
-| `sync_not_supported` | `sync` | the server has no sync route yet |
+| `login_not_interactive` | `login` | set `STRAIT_API_KEY`, or use `login --with-token` |
+| `sync_not_supported` | `sync` | upgrade the server |
+| `signing_secret_required` | `sync` | add `--with-signing-secret` |
 | `environment_not_found` | `sync` | create the environment or fix `--env` |
 | `endpoint_unreachable` | `sync` | the server could not call your URL: check it and `--wait-ready` |
-| `describe_signature_invalid` | `sync` | the endpoint's signing secret does not match |
+| `describe_signature_invalid` | `sync` | the signing secrets of Strait and the app differ |
+| `describe_invalid` | `sync` | fix the definition that `field` names |
+| `forbidden` | `sync` | give the key the permission the message names |
 | `wait_timeout` | `trigger --wait`, `runs watch` | read the run with `strait runs get <id>` |
-| `dev_not_running` | `dev exec` | run `strait dev --detach --no-app` |
+| `dev_not_running` | `dev` subcommands | run `strait dev --detach` |
+| `dev_already_running` | `dev` | run `strait dev stop` first |
 | `docker_missing`, `docker_not_running`, `port_in_use`, `image_not_found` | `dev` | see the hint |

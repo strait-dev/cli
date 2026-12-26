@@ -5,9 +5,9 @@ How to change the `strait` CLI. If this file and a direct request from the user 
 ## What this is
 
 - The `strait` binary: Go 1.27.5, module `github.com/strait-dev/cli`, a client of the Strait REST API
-  (every route is under `/v2`).
-- Strait is orchestration-only: customer code runs on the customer's infrastructure, and Strait calls it, saves
-  each step and keeps the run alive. The CLI never deploys code.
+  (API routes are under `/v2`).
+- Strait is an open source, self-hosted durable execution engine that saves each step. It never runs customer
+  code: it calls the app over HTTP, or sends runs to a worker that connects to it. The CLI never deploys code.
 - Its main user is a coding agent. What the CLI promises that agent lives in `cmd/strait/guide.md`, embedded as
   `strait guide`: read it before you change a command's behavior or output, and keep it true.
 - The server's OpenAPI file, copied to `internal/spec/openapi.json`, is the only contract with the server. No
@@ -36,7 +36,7 @@ docs/           the Mintlify site, plus docs/llms.txt and docs/llms-full.txt for
 3. **`internal/api/gen` is generated.** To change it, change `internal/spec/openapi.json` (`make
    refresh-openapi` copies it from a strait checkout), then run `make generate`.
 4. **Errors** wrap with `%w` and say what failed. A bad flag or argument returns `api.Usagef(hint, ...)`
-   (exit 3). The exit codes are fixed in `internal/cmdinfo`.
+   (exit 3). The exit codes are fixed in `internal/api/exitcode.go`.
 5. **Lint.** Every `//nolint` names one linter and gives the reason. The limits in `.golangci.yml` stay as
    they are: split the code instead.
 6. **Tests** are table-driven with `t.Parallel()`, and API tests use `httptest.NewServer`. New behavior comes
@@ -51,7 +51,7 @@ Update these in the same pull request:
 - `cmd/strait/guide.md`, when an agent would see the change (then `make llms`);
 - its page in `docs/cli-reference/`, then `make llms` to rebuild `docs/llms-full.txt`;
 - the exit code tables in `guide.md`, `README.md` and `docs/cli-reference/exit-codes.mdx`, which copy
-  `internal/cmdinfo`;
+  `internal/api/exitcode.go` (also `docs/guides/errors.mdx`);
 - `TestLaunchCommandList`, when a command is added or removed;
 - `## Unreleased` in `CHANGELOG.md`.
 

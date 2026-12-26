@@ -1,22 +1,22 @@
 ---
 title: "Strait CLI"
-description: "Run, inspect and operate Strait from a terminal, a script or a coding agent"
+description: "Durable workflows for AI agents and humans. Run and operate Strait from a terminal, a script or a coding agent."
 ---
 
-`strait` is the command line of Strait. Strait runs durable background work: workflows, jobs, schedules, events, retries and approvals. Your code stays on your own infrastructure (Vercel, Cloudflare, AWS Lambda, Netlify, Express or a worker). Strait calls it, saves the result of every step and keeps the run alive.
+`strait` is the command line of Strait. Strait is an open source, self-hosted durable execution engine that saves each step. It runs workflows, jobs and pipelines. Strait never runs your code: it calls your app over HTTP, or sends runs to a worker that connects to it.
 
-Because of that, the CLI never builds, uploads or hosts code. Your host ships the code. The CLI signs in, scaffolds a project, runs a local stack, operates runs and tells Strait which code is live.
+So the CLI never deploys code. Your host ships it. The CLI creates a project, runs a local stack, operates runs and tells Strait which code is live.
 
 <Warning>
-CLI 0.2.0 and later need Strait 2.0 or later. For Strait 1.x, use CLI 0.1.x. See [Upgrading from 0.1.x](/guides/upgrading).
+CLI 0.2.0 and later need Strait 2.0 or later. Strait 1.x needs CLI 0.1.x. See [Upgrading from 0.1.x](/guides/upgrading).
 </Warning>
 
 <CardGroup cols={2}>
   <Card title="Install" icon="download" href="/getting-started/installation">
     Homebrew, go install or a release binary
   </Card>
-  <Card title="Five minute path" icon="rocket" href="/getting-started/quickstart">
-    Log in, scaffold, run locally, trigger, sync, apply
+  <Card title="Quickstart" icon="rocket" href="/getting-started/quickstart">
+    Create a project, run it locally and trigger a run
   </Card>
   <Card title="Use it with an agent" icon="robot" href="/guides/agents">
     Discovery commands, JSON errors, exit codes, no prompts
@@ -28,8 +28,8 @@ CLI 0.2.0 and later need Strait 2.0 or later. For Strait 1.x, use CLI 0.1.x. See
 
 ## The shape of the CLI
 
-- Task commands are thin: `runs`, `trigger`, `events`, `dead-letters`, `approvals`, `sync`, `apply`, `diff`.
-- `strait api list|describe|call` reaches every other operation of the server by operation id.
+- Task commands cover daily work: `runs`, `trigger`, `events`, `dead-letters`, `approvals`, `sync`, `apply`, `diff`.
+- `strait api list|describe|call` reaches every other operation of the API by operation id.
 - `strait guide` and `strait commands --json` describe the CLI itself, with no network.
-- Output is JSON on stdout when stdout is not a terminal, and styled text on stderr on a terminal.
-- Every error has a stable `code`, a `message` and a `hint` that names the next command.
+- When stdout is not a terminal, output is JSON on stdout. On a terminal, it is styled text on stderr.
+- Every error has a stable `code` and a `message`. A `hint` names the next step when there is one.

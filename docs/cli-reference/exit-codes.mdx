@@ -17,4 +17,4 @@ description: "The fixed exit codes of the strait CLI"
 | 9 | run_failed | a run you waited for ended failed, dead_letter, timed_out, canceled or expired; its final state is on stdout |
 | 10 | wait_timeout | the `--timeout` of a wait ended before the run did; the run is still going |
 
-`strait test` and `strait dev exec` return the exit code of the command they run.
+`strait test` and `strait dev exec` return the exit code of the command they run. `strait dev` returns the exit code of your app when the app exits on its own.

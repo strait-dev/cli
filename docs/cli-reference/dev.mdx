@@ -16,7 +16,7 @@ strait dev exec -- <command> [args...]
 
 | Flag of `dev` | Meaning |
 |---|---|
-| `--detach` | start the stack and the app in the background, print their status as JSON and return |
+| `--detach` | (for agents and scripts) start the stack and the app in the background, print their status as JSON and return |
 | `--no-app` | start the stack without the app; run your own with `dev exec` |
 | `--image` | server image (default `$STRAIT_DEV_IMAGE`, else `ghcr.io/strait-dev/strait:v2`); an image docker cannot pull fails with `image_not_found`, which names it |
 | `--api-port` | host port of the local API (default: a free port) |
@@ -35,12 +35,16 @@ await register(createClient(), app, { worker: true, signingSecret: process.env.S
 
 Without `signingSecret`, Strait signs the job calls with a secret the worker does not know, and each call fails with `strait.bad_signature`. A job registered that way keeps the wrong secret: delete the job and register again. The worker also needs `@bufbuild/protobuf`, `@connectrpc/connect` and `@connectrpc/connect-node` installed.
 
+Plain `strait dev` runs in the foreground. Ctrl-C stops the app and removes the stack, and it exits 0.
+
 While the stack runs, a command with no key and no server set uses the stack's server and local key, so `strait trigger <workflow> --wait` works with no key. A key or a server set anywhere wins.
 
 - `sync` registers the app again, after you add or rename a workflow. It uses the URL `dev --detach` used, or `--app-url`.
 - `status` shows the stack and the app: URLs, project, containers, the app's pid and exit code.
 - `logs` prints the app and the server logs (lines prefixed `[app]` and `[server]`) with secrets removed. `--app` or `--server` narrows; `-f, --follow` keeps streaming.
-- `stop` stops the app, then stops and removes the stack.
-- `exec` runs any command with those four settings added, passes its output through with secrets removed and exits with its code. Exit 5 with `dev_not_running` when there is no stack.
+- `stop` stops the app, then stops and removes the stack, with its data.
+- `exec` runs any command with those four settings added, passes its output through with secrets removed and exits with its code.
+
+`status`, `sync`, `logs`, `stop` and `exec` exit 5 with `dev_not_running` when there is no stack.
 
 On Linux, the ufw firewall blocks the server in Docker from reaching your app on this machine: runs never start, and `strait sync` to a local URL fails with `endpoint_unreachable`. Allow Docker's networks with `sudo ufw allow in from 172.16.0.0/12`. See [Troubleshooting](/guides/troubleshooting).

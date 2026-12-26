@@ -17,6 +17,8 @@ strait context current
 | `--server` | context server URL |
 | `--project` | default project for the context |
 | `--format` | default output format for the context |
-| `--api-key` | API key to store in the keychain for this context |
+| `--api-key` | API key to store for this context (in the keychain, else a file of mode 0600) |
 
-`create` creates or updates. Override per command with `--context` and `--project`, or with `STRAIT_CONTEXT`. Sign in to a context with `strait login --context <name>`.
+`create` creates or updates a context in the config file in use (see [config](/cli-reference/config)). A new context without `--server` takes the current server. The first context becomes the active one.
+
+Override per command with `--context` and `--project`, or with `STRAIT_CONTEXT`. Sign in to a context with `strait login --context <name>`.

@@ -2,10 +2,11 @@
   "$schema": "https://mintlify.com/docs.json",
   "theme": "luma",
   "name": "Strait CLI",
+  "favicon": "/favicon.svg",
   "colors": {
-    "primary": "#FF4F00",
-    "light": "#FF4F00",
-    "dark": "#FF4F00"
+    "primary": "#FE5722",
+    "light": "#FF7A4D",
+    "dark": "#C2380B"
   },
   "navigation": {
     "tabs": [
