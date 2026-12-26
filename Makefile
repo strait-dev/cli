@@ -88,6 +88,7 @@ llms:
 	go run ./tools/llmsfull
 
 # release-smoke checks a published release: make release-smoke VERSION=0.2.1. It verifies every
-# checksum and runs each binary this machine can run (qemu-user and wine on Linux, Rosetta on a Mac).
+# checksum, runs each binary this machine can run (qemu-user and wine on Linux, Rosetta on a Mac), and on
+# a Mac checks that `brew install strait-dev/tap/strait` resolves to the cask of VERSION.
 release-smoke:
 	e2e/release_smoke.sh $(VERSION)

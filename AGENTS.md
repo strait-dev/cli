@@ -60,7 +60,7 @@ Update these in the same pull request:
 ```bash
 make check     # go vet, golangci-lint with --build-tags e2e, go test -race
 make e2e       # e2e/ against Docker and a Strait server built from source (minutes)
-make release-smoke VERSION=x.y.z   # after a release: checksums, and each binary this machine can run
+make release-smoke VERSION=x.y.z   # after a release: checksums, each binary this machine runs, and Homebrew
 ```
 
 The one CI job that runs is `.github/workflows/windows-credentials.yml`: on real Windows it checks that the

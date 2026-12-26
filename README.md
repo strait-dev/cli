@@ -31,11 +31,12 @@ stdout is not a terminal, and `strait guide` explains the rest.
 
 ```bash
 brew trust strait-dev/tap
-brew install --cask strait-dev/tap/strait     # macOS
+brew install strait-dev/tap/strait     # macOS
 go install github.com/strait-dev/cli/cmd/strait@latest
 ```
 
-Binaries for macOS, Linux and Windows are on [Releases](https://github.com/strait-dev/cli/releases). CLI 0.2.0 and
+If `strait version` says 0.1.0, you have the old Homebrew formula: run `brew uninstall strait`, then install
+again. Binaries for macOS, Linux and Windows are on [Releases](https://github.com/strait-dev/cli/releases). CLI 0.2.0 and
 later need Strait 2.0 or later; Strait 1.x needs CLI 0.1.x.
 
 ## Quickstart

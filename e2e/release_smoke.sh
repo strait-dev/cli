@@ -7,6 +7,9 @@
 #   - describe itself with `strait commands --json` and print `strait guide`;
 #   - refuse `strait whoami` with no key: exit 4 and the JSON error code authentication_required;
 #   - start within the time limit (1s native, 15s emulated).
+# On macOS with Homebrew it also checks that `brew install strait-dev/tap/strait`, the documented
+# command, would install VERSION: the tap is updated, and the name must resolve to the cask of VERSION
+# and to no formula. Nothing is installed. Set STRAIT_SMOKE_BREW=0 to skip it.
 #
 # Usage: e2e/release_smoke.sh VERSION [os/arch ...]   (VERSION without the v, e.g. 0.2.1)
 # With no targets it tries all six and skips the ones it cannot run here. It exits 1 if any target
@@ -116,4 +119,27 @@ for target in "${targets[@]}"; do
 		for p in "${problems[@]}"; do echo "FAIL $target ($how): $p"; done
 	fi
 done
+
+# brew_check fails when the documented Homebrew command would not install VERSION.
+brew_check() {
+	if [ "$host_os" != darwin ] || [ "${STRAIT_SMOKE_BREW:-1}" = 0 ] || ! command -v brew >/dev/null; then
+		echo "SKIP brew: needs macOS with Homebrew"
+		return 0
+	fi
+	brew tap strait-dev/tap >/dev/null 2>&1 || true
+	brew update --quiet >/dev/null 2>&1 || true
+	local got
+	got=$(brew info --json=v2 strait-dev/tap/strait 2>/dev/null | python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+print(" ".join(["formula:" + f["versions"]["stable"] for f in d["formulae"]] + ["cask:" + c["version"] for c in d["casks"]]))
+' 2>/dev/null || true)
+	if [ "$got" = "cask:$version" ]; then
+		echo "PASS brew: brew install strait-dev/tap/strait installs the cask $version"
+	else
+		echo "FAIL brew: brew install strait-dev/tap/strait resolves to '${got:-nothing}', want cask:$version"
+		failed=1
+	fi
+}
+brew_check
 exit $failed
