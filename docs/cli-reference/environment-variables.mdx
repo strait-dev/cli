@@ -16,6 +16,8 @@ description: "Variables the CLI reads, and the ones it sets for your app"
 | `STRAIT_DEV_IMAGE` | The server image for `strait dev`. |
 | `NO_COLOR` | Disables color. |
 
+A flag wins over these, and these win over the active context and the config file. A `STRAIT_CONTEXT` the config does not have exits 3.
+
 ## Set for your app by `dev` and `dev exec`
 
 `STRAIT_API_URL`, `STRAIT_API_KEY`, `STRAIT_WORKER_ADDR` and `STRAIT_SIGNING_SECRET`, all of the local stack. Any `STRAIT_*` connection variable of your shell is replaced by the stack's.

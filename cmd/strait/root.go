@@ -164,22 +164,10 @@ func (s *appState) resolve(ctx context.Context, cmd *cobra.Command) error {
 		}
 	}
 
-	changed := func(name string) bool { return cmd.Flags().Changed(name) }
-	resolved := cliconfig.Resolve(cliconfig.ResolveInput{
-		Flags: map[string]string{
-			"server": opts.serverURL, "project": opts.projectID, "format": opts.outputFormat, "context": opts.contextName,
-		},
-		BoolFlags:     map[string]bool{"no-color": opts.noColor, "quiet": opts.quiet},
-		DurationFlags: map[string]string{"timeout": opts.timeout.String()},
-		Changed: map[string]bool{
-			"server": changed("server"), "project": changed("project"), "format": changed("format"),
-			"context": changed("context"), "no-color": changed("no-color"), "quiet": changed("quiet"),
-			"timeout": changed("timeout"),
-		},
-		Config:          loaded.Data,
-		Env:             cliEnv(s.env.Getenv),
-		ContextOverride: opts.contextName,
-	})
+	resolved := cliconfig.Resolve(s.resolveInput(cmd, loaded.Data))
+	if err := checkContext(cmd, resolved, loaded.Path); err != nil {
+		return err
+	}
 	s.loadKey(ctx, &resolved)
 	s.useDevStack(ctx, &resolved)
 	timeout, err := time.ParseDuration(resolved.Timeout)
@@ -204,6 +192,48 @@ func (s *appState) resolve(ctx context.Context, cmd *cobra.Command) error {
 		styles.ForceNoColor()
 	}
 	return nil
+}
+
+// resolveInput is what the settings of one run are resolved from: the flags of cmd, the config and the environment.
+func (s *appState) resolveInput(cmd *cobra.Command, cfg *cliconfig.File) cliconfig.ResolveInput {
+	opts := s.opts
+	changed := func(name string) bool { return cmd.Flags().Changed(name) }
+	return cliconfig.ResolveInput{
+		Flags: map[string]string{
+			"server": opts.serverURL, "project": opts.projectID, "format": opts.outputFormat, fieldContext: opts.contextName,
+		},
+		BoolFlags:     map[string]bool{"no-color": opts.noColor, "quiet": opts.quiet},
+		DurationFlags: map[string]string{"timeout": opts.timeout.String()},
+		Changed: map[string]bool{
+			"server": changed("server"), "project": changed("project"), "format": changed("format"),
+			fieldContext: changed(fieldContext), "no-color": changed("no-color"), "quiet": changed("quiet"),
+			"timeout": changed("timeout"),
+		},
+		Config:          cfg,
+		Env:             cliEnv(s.env.Getenv),
+		ContextOverride: opts.contextName,
+	}
+}
+
+// checkContext refuses a context that --context or STRAIT_CONTEXT named and the config at path does not have.
+func checkContext(cmd *cobra.Command, resolved cliconfig.Resolved, path string) error {
+	if name := resolved.UnknownContext; name != "" && !mayNameNewContext(cmd) {
+		return &api.UsageError{
+			Message: fmt.Sprintf("no context %q in the config (%s)", name, path),
+			Hint:    "`strait context list` shows the contexts; `strait context create <name>` or `strait login --context <name>` makes one",
+		}
+	}
+	return nil
+}
+
+// mayNameNewContext reports whether cmd may run with a context the config does not have yet: login and logout
+// keep a key under the name, and the context commands make and change contexts.
+func mayNameNewContext(cmd *cobra.Command) bool {
+	switch cmd.Name() {
+	case "login", "logout":
+		return true
+	}
+	return cmd.Parent() != nil && cmd.Parent().Name() == fieldContext
 }
 
 // loadKey fills the key of resolved when the flags, the environment and the
