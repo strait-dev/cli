@@ -17,6 +17,7 @@ const (
 	fieldCreatedAt = "created_at"
 	fieldTarget    = "target"
 	fieldMessage   = "message"
+	fieldContext   = "context"
 
 	kindJob      = "job"
 	kindWorkflow = "workflow"

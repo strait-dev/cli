@@ -191,3 +191,74 @@ func TestResolvePrecedence(t *testing.T) {
 		t.Fatalf("expected no-color true")
 	}
 }
+
+// TestResolveEnvironmentWinsOverFiles proves the environment beats the active context and the config file,
+// and a flag beats the environment, for each setting both can hold.
+func TestResolveEnvironmentWinsOverFiles(t *testing.T) {
+	t.Parallel()
+	cfg := func() *File {
+		return &File{
+			ServerURL: "https://cfg.example", Token: "cfg-key", DefaultProject: "proj-cfg", OutputFormat: "yaml",
+			ActiveContext: "prod",
+			Contexts:      map[string]Context{"prod": {Server: "https://ctx.example", Project: "proj-ctx", Format: "csv"}},
+		}
+	}
+	env := map[string]string{
+		"STRAIT_SERVER": "https://env.example", "STRAIT_API_KEY": "env-key", "STRAIT_PROJECT": "proj-env", "STRAIT_FORMAT": "json",
+	}
+	tests := []struct {
+		name                       string
+		env                        map[string]string
+		flags                      map[string]string
+		server, key, project, form string
+	}{
+		{"config and context only", nil, nil, "https://ctx.example", "cfg-key", "proj-ctx", "csv"},
+		{"the environment wins over both", env, nil, "https://env.example", "env-key", "proj-env", "json"},
+		{
+			"a flag wins over the environment", env,
+			map[string]string{"server": "https://flag.example", "project": "proj-flag", "format": "table"},
+			"https://flag.example", "env-key", "proj-flag", "table",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			changed := map[string]bool{}
+			for k := range tt.flags {
+				changed[k] = true
+			}
+			got := Resolve(ResolveInput{Config: cfg(), Env: tt.env, Flags: tt.flags, Changed: changed})
+			if got.ServerURL != tt.server || got.Credential != tt.key || got.ProjectID != tt.project || got.Format != tt.form {
+				t.Fatalf("got server %q key %q project %q format %q, want %q %q %q %q",
+					got.ServerURL, got.Credential, got.ProjectID, got.Format, tt.server, tt.key, tt.project, tt.form)
+			}
+		})
+	}
+}
+
+// TestResolveNamesAnUnknownContext proves a context named by STRAIT_CONTEXT or --context that the config lacks
+// is reported, and an active_context of the file is not.
+func TestResolveNamesAnUnknownContext(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name     string
+		cfg      *File
+		env      map[string]string
+		override string
+		want     string
+	}{
+		{"known context", &File{Contexts: map[string]Context{"prod": {}}}, map[string]string{"STRAIT_CONTEXT": "prod"}, "", ""},
+		{"unknown from the environment", &File{Contexts: map[string]Context{"prod": {}}}, map[string]string{"STRAIT_CONTEXT": "prdo"}, "", "prdo"},
+		{"unknown from the flag", nil, nil, "staging", "staging"},
+		{"active_context of the file only", &File{ActiveContext: "gone"}, nil, "", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got := Resolve(ResolveInput{Config: tt.cfg, Env: tt.env, ContextOverride: tt.override})
+			if got.UnknownContext != tt.want {
+				t.Fatalf("UnknownContext = %q, want %q", got.UnknownContext, tt.want)
+			}
+		})
+	}
+}

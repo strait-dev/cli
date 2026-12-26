@@ -185,6 +185,8 @@ that means a retry now will fail the same way.
   `STRAIT_PROJECT` the project id, `STRAIT_FORMAT` the default format.
 - `strait context create <name> --server <url> --project <id>` and `strait context use <name>` keep several
   servers or projects; `--context` and `--project` override per command.
+- Order, highest first: flags, then the environment, then the active context, then the config file. A
+  context that `--context` or `STRAIT_CONTEXT` names and the config does not have exits 3.
 - Exit 3 with code `upgrade_required` means this CLI is too old for the server: upgrade it.
   `strait version --check-server` checks ahead of time. A 404 on `/v2/me` means a v1 server, which needs
   CLI 0.1.x.

@@ -80,6 +80,8 @@ type Resolved struct {
 	Verbose     bool
 	Timeout     string
 	ConfigPath  string
+	// UnknownContext is a context that --context or STRAIT_CONTEXT named and the config does not have.
+	UnknownContext string
 }
 
 // Load reads the config file: pathOverride when it is set, else `.strait.yaml`
@@ -183,8 +185,10 @@ func Save(path string, cfg *File) error {
 }
 
 // Resolve merges the settings of one run. A later source wins over an earlier
-// one: the environment, then the config file, then the active context, then the
-// flags the user set.
+// one: the config file, then the active context, then the environment, then the
+// flags the user set. The environment wins over every file, so a config file in
+// the working folder cannot point a command that has STRAIT_SERVER or
+// STRAIT_API_KEY set at another server or key.
 func Resolve(input ResolveInput) Resolved {
 	cfg := input.Config
 	if cfg == nil {
@@ -192,22 +196,17 @@ func Resolve(input ResolveInput) Resolved {
 	}
 	normalize(cfg)
 
-	active := cfg.ActiveContext
+	active, named := cfg.ActiveContext, false
 	if envContext := strings.TrimSpace(input.Env["STRAIT_CONTEXT"]); envContext != "" {
-		active = envContext
+		active, named = envContext, true
 	}
 	if input.ContextOverride != "" {
-		active = input.ContextOverride
+		active, named = input.ContextOverride, true
 	}
 
 	resolved := Resolved{
-		ServerURL:   strings.TrimSpace(input.Env["STRAIT_SERVER"]),
-		Credential:  strings.TrimSpace(input.Env["STRAIT_API_KEY"]),
-		ProjectID:   strings.TrimSpace(input.Env["STRAIT_PROJECT"]),
-		OrgID:       strings.TrimSpace(input.Env["STRAIT_ORG"]),
-		Format:      strings.TrimSpace(input.Env["STRAIT_FORMAT"]),
 		ContextName: active,
-		NoColor:     input.BoolFlags["no-color"] || strings.TrimSpace(input.Env["NO_COLOR"]) != "",
+		NoColor:     input.BoolFlags["no-color"],
 		Quiet:       input.BoolFlags["quiet"],
 		Verbose:     input.BoolFlags["verbose"],
 		Timeout:     strings.TrimSpace(input.DurationFlags["timeout"]),
@@ -216,7 +215,10 @@ func Resolve(input ResolveInput) Resolved {
 	applyFile(&resolved, cfg)
 	if ctx, ok := cfg.Contexts[active]; ok {
 		applyContext(&resolved, ctx)
+	} else if named {
+		resolved.UnknownContext = active
 	}
+	applyEnv(&resolved, input.Env)
 	applyFlags(&resolved, input)
 
 	if resolved.ServerURL == "" {
@@ -230,13 +232,25 @@ func Resolve(input ResolveInput) Resolved {
 	return resolved
 }
 
-// applyFile lets the settings of the config file override the environment.
+// applyFile sets what the config file sets.
 func applyFile(resolved *Resolved, cfg *File) {
 	setIf(&resolved.ServerURL, cfg.ServerURL)
 	setIf(&resolved.Credential, cfg.Token)
 	setIf(&resolved.ProjectID, cfg.DefaultProject)
 	setIf(&resolved.OrgID, cfg.DefaultOrg)
 	setIf(&resolved.Format, cfg.OutputFormat)
+}
+
+// applyEnv lets the environment override the config file and the active context.
+func applyEnv(resolved *Resolved, env map[string]string) {
+	setIf(&resolved.ServerURL, strings.TrimSpace(env["STRAIT_SERVER"]))
+	setIf(&resolved.Credential, strings.TrimSpace(env["STRAIT_API_KEY"]))
+	setIf(&resolved.ProjectID, strings.TrimSpace(env["STRAIT_PROJECT"]))
+	setIf(&resolved.OrgID, strings.TrimSpace(env["STRAIT_ORG"]))
+	setIf(&resolved.Format, strings.TrimSpace(env["STRAIT_FORMAT"]))
+	if strings.TrimSpace(env["NO_COLOR"]) != "" {
+		resolved.NoColor = true
+	}
 }
 
 // applyContext lets the active context override the config file.
