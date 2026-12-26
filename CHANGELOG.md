@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [0.3.2] - 2026-12-26
+
 ### Fixed
 
 - With `STRAIT_API_KEY` set, a `.strait.yaml` in the current folder no longer chooses the server: its `server` and its contexts' servers are ignored with a warning on stderr. Set `STRAIT_SERVER` or `--server` to use another server.
