@@ -164,16 +164,18 @@ func (s *appState) resolve(ctx context.Context, cmd *cobra.Command) error {
 	if err != nil {
 		return &api.UsageError{Message: err.Error(), Hint: "fix or remove the config file with `strait config path`"}
 	}
-	if loaded.IsLocal && loaded.Exists {
+	local := loaded.IsLocal && loaded.Exists
+	if local {
 		if fields := cliconfig.HasSensitiveLocalFields(loaded.Data); len(fields) > 0 {
 			styles.Fprintln(s.errOut(), styles.Warn("local config "+loaded.Path+" overrides: "+strings.Join(fields, ", ")))
 		}
 	}
 
-	resolved := cliconfig.Resolve(s.resolveInput(cmd, loaded.Data))
+	resolved := cliconfig.Resolve(s.resolveInput(cmd, loaded.Data, local))
 	if err := checkContext(cmd, resolved, loaded.Path); err != nil {
 		return err
 	}
+	s.warnIgnoredServer(resolved, loaded.Path)
 	s.loadKey(ctx, &resolved)
 	s.useDevStack(ctx, &resolved)
 	timeout, err := time.ParseDuration(resolved.Timeout)
@@ -185,12 +187,8 @@ func (s *appState) resolve(ctx context.Context, cmd *cobra.Command) error {
 	opts.apiKey = resolved.Credential
 	opts.projectID = resolved.ProjectID
 	opts.outputFormat = resolved.Format
-	opts.formatNamed = cmd.Flags().Changed("format") || (s.env.Getenv != nil && strings.TrimSpace(s.env.Getenv("STRAIT_FORMAT")) != "")
-	if opts.formatNamed {
-		// A format from the config or a context is checked when it is used, so `strait config` can still fix it.
-		if err := output.CheckOptions(output.Options{Format: opts.outputFormat, Template: opts.outputTpl, JSONPath: opts.outputPath}); err != nil {
-			return formatUsage(err)
-		}
+	if err := s.checkNamedFormat(cmd); err != nil {
+		return err
 	}
 	opts.contextName = resolved.ContextName
 	opts.noColor = resolved.NoColor
@@ -207,8 +205,28 @@ func (s *appState) resolve(ctx context.Context, cmd *cobra.Command) error {
 	return nil
 }
 
+// warnIgnoredServer says on stderr that the server of the local config at path was not used.
+func (s *appState) warnIgnoredServer(resolved cliconfig.Resolved, path string) {
+	if ignored := resolved.IgnoredLocalServer; ignored != "" {
+		styles.Fprintln(s.errOut(), styles.Warn("the key comes from STRAIT_API_KEY, so the server "+ignored+" of "+path+
+			" is not used; set STRAIT_SERVER or --server to choose the server"))
+	}
+}
+
+// checkNamedFormat records whether --format or STRAIT_FORMAT named the format, and refuses one that cannot
+// be used. A format from the config or a context is checked when it is used, so `strait config` can still
+// fix it.
+func (s *appState) checkNamedFormat(cmd *cobra.Command) error {
+	opts := s.opts
+	opts.formatNamed = cmd.Flags().Changed("format") || (s.env.Getenv != nil && strings.TrimSpace(s.env.Getenv("STRAIT_FORMAT")) != "")
+	if !opts.formatNamed {
+		return nil
+	}
+	return formatUsage(output.CheckOptions(output.Options{Format: opts.outputFormat, Template: opts.outputTpl, JSONPath: opts.outputPath}))
+}
+
 // resolveInput is what the settings of one run are resolved from: the flags of cmd, the config and the environment.
-func (s *appState) resolveInput(cmd *cobra.Command, cfg *cliconfig.File) cliconfig.ResolveInput {
+func (s *appState) resolveInput(cmd *cobra.Command, cfg *cliconfig.File, local bool) cliconfig.ResolveInput {
 	opts := s.opts
 	changed := func(name string) bool { return cmd.Flags().Changed(name) }
 	return cliconfig.ResolveInput{
@@ -225,6 +243,7 @@ func (s *appState) resolveInput(cmd *cobra.Command, cfg *cliconfig.File) cliconf
 		Config:          cfg,
 		Env:             cliEnv(s.env.Getenv),
 		ContextOverride: opts.contextName,
+		LocalFile:       local,
 	}
 }
 

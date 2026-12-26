@@ -82,7 +82,7 @@ strait api call trigger-job -p job_id=job_01H -f payload='{"a":1}' --idempotency
 
 Precedence, highest first: flags, environment (`STRAIT_SERVER`, `STRAIT_API_KEY`, `STRAIT_PROJECT`, `STRAIT_ORG`, `STRAIT_FORMAT`, `STRAIT_CONTEXT`), the active context, the config file (`.strait.yaml`, else `~/.config/strait/config.yaml`).
 
-**API key.** `STRAIT_API_KEY` wins over anything stored. `strait login` stores the key in the OS keychain, and in a file of mode 0600 when there is no keychain. `strait login --with-token` reads a key from stdin.
+**API key.** `STRAIT_API_KEY` wins over anything stored. With it set, a `.strait.yaml` in the current folder cannot choose the server: its `server`, and its contexts' servers, are ignored with a warning. Set `STRAIT_SERVER` or `--server` instead. `strait login` stores the key in the OS keychain, and in a file of mode 0600 when there is no keychain. `strait login --with-token` reads a key from stdin.
 
 ```bash
 strait context create staging --server https://api.example.com --project proj_01

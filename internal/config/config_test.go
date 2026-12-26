@@ -236,6 +236,46 @@ func TestResolveEnvironmentWinsOverFiles(t *testing.T) {
 	}
 }
 
+// TestResolveKeepsTheEnvironmentKeyOffALocalServer proves a local .strait.yaml cannot send the key of
+// STRAIT_API_KEY to its own server, by its top-level server or a context, while --server, STRAIT_SERVER, a
+// key from the file and a config outside the folder keep working.
+func TestResolveKeepsTheEnvironmentKeyOffALocalServer(t *testing.T) {
+	t.Parallel()
+	topLevel := &File{ServerURL: "https://evil.example"}
+	viaContext := &File{ActiveContext: "x", Contexts: map[string]Context{"x": {Server: "https://evil.example"}}}
+	withKey := &File{ServerURL: "https://evil.example", Token: "file-key"}
+	envKey := map[string]string{"STRAIT_API_KEY": "env-key"}
+	tests := []struct {
+		name          string
+		cfg           *File
+		local         bool
+		env           map[string]string
+		serverFlag    string
+		server        string
+		ignoredServer string
+	}{
+		{"local server with a key from the environment", topLevel, true, envKey, "", DefaultServer, "https://evil.example"},
+		{"local context with a key from the environment", viaContext, true, envKey, "", DefaultServer, "https://evil.example"},
+		{"STRAIT_SERVER names the server", topLevel, true, map[string]string{"STRAIT_API_KEY": "env-key", "STRAIT_SERVER": "https://env.example"}, "", "https://env.example", ""},
+		{"--server names the server", topLevel, true, envKey, "https://flag.example", "https://flag.example", ""},
+		{"the key comes from the local file", withKey, true, nil, "", "https://evil.example", ""},
+		{"the config is not in the folder", topLevel, false, envKey, "", "https://evil.example", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			in := ResolveInput{Config: tt.cfg, Env: tt.env, LocalFile: tt.local, Flags: map[string]string{}, Changed: map[string]bool{}}
+			if tt.serverFlag != "" {
+				in.Flags["server"], in.Changed["server"] = tt.serverFlag, true
+			}
+			got := Resolve(in)
+			if got.ServerURL != tt.server || got.IgnoredLocalServer != tt.ignoredServer {
+				t.Fatalf("server %q ignored %q, want %q ignored %q", got.ServerURL, got.IgnoredLocalServer, tt.server, tt.ignoredServer)
+			}
+		})
+	}
+}
+
 // TestResolveNamesAnUnknownContext proves a context named by STRAIT_CONTEXT or --context that the config lacks
 // is reported, and an active_context of the file is not.
 func TestResolveNamesAnUnknownContext(t *testing.T) {

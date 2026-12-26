@@ -8,6 +8,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- With `STRAIT_API_KEY` set, a `.strait.yaml` in the current folder no longer chooses the server: its `server` and its contexts' servers are ignored with a warning on stderr. Set `STRAIT_SERVER` or `--server` to use another server.
 - The environment wins over the active context and the config file, as the README says: `STRAIT_SERVER`, `STRAIT_API_KEY`, `STRAIT_PROJECT`, `STRAIT_ORG` and `STRAIT_FORMAT` were ignored when the context or the config file set the same setting. Upgrade if a command of yours in CI or a script sets them.
 - A context that `--context` or `STRAIT_CONTEXT` names and the config does not have exits 3 (usage), except for `login`, `logout` and the `context` commands. It was ignored.
 

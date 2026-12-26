@@ -185,6 +185,8 @@ that means a retry now will fail the same way.
 
 - `STRAIT_API_KEY` is the key and wins over anything stored. `STRAIT_SERVER` is the server URL,
   `STRAIT_PROJECT` the project id, `STRAIT_FORMAT` the default format.
+- With `STRAIT_API_KEY` set, a `.strait.yaml` in the current folder cannot choose the server: its server and
+  its contexts' servers are ignored with a warning. Set `STRAIT_SERVER` or `--server` instead.
 - `strait context create <name> --server <url> --project <id>` and `strait context use <name>` keep several
   servers or projects; `--context` and `--project` override per command.
 - Order, highest first: flags, then the environment, then the active context, then the config file. A

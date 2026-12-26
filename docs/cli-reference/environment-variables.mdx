@@ -18,6 +18,8 @@ description: "Variables the CLI reads, and the ones it sets for your app"
 
 A flag wins over these, and these win over the active context and the config file. A `STRAIT_CONTEXT` the config does not have exits 3.
 
+With `STRAIT_API_KEY` set, a `.strait.yaml` in the current folder cannot choose the server: its `server`, and its contexts' servers, are ignored with a warning. Set `STRAIT_SERVER` or `--server` instead.
+
 ## Set for your app by `dev` and `dev exec`
 
 `STRAIT_API_URL`, `STRAIT_API_KEY`, `STRAIT_WORKER_ADDR` and `STRAIT_SIGNING_SECRET`, all of the local stack. Any `STRAIT_*` connection variable of your shell is replaced by the stack's.
