@@ -39,8 +39,10 @@ Page: getting-started/installation
 
 ```bash
 brew trust strait-dev/tap
-brew install --cask strait-dev/tap/strait
+brew install strait-dev/tap/strait
 ```
+
+If `strait version` says 0.1.0, you have the old Homebrew formula: run `brew uninstall strait`, then install again.
 
 Homebrew installs from a third-party tap only after you trust it. You run `brew trust` once per machine.
 
