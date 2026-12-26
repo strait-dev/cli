@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -246,16 +247,8 @@ func printDataColumns(state *appState, data any, columns []string) error {
 	}
 
 	tty := state.stdoutIsTTY()
-	format := state.opts.outputFormat
-	if format == "" {
-		format = formatTable
-	}
-	if !tty && (format == "" || format == "table") {
-		format = formatJSON
-	}
-
-	return output.Render(state.out(), data, output.Options{
-		Format:    format,
+	err := output.Render(state.out(), data, output.Options{
+		Format:    state.renderFormat(),
 		NoHeaders: state.opts.noHeaders,
 		Template:  state.opts.outputTpl,
 		JSONPath:  state.opts.outputPath,
@@ -264,17 +257,50 @@ func printDataColumns(state *appState, data any, columns []string) error {
 		Reveal:    state.reveal,
 		Secrets:   state.secrets(),
 	})
+	return formatUsage(err)
 }
 
-// printQuietIDs prints only the id field from each row, one per line. It accepts
-// both typed rows ([]map[string]any) and the generic shapes produced by decoding
-// a json.RawMessage payload ([]any of objects, or a single object).
-func printQuietIDs(state *appState, data any) error {
-	switch v := data.(type) {
-	case []map[string]any:
-		for _, row := range v {
-			printRowID(state, row)
+// renderFormat is the format output is printed in: the one asked for, or a table. A table that only the
+// config or a context asked for becomes JSON when stdout is not a terminal, so a script reads JSON;
+// --format table and STRAIT_FORMAT=table print a table anywhere.
+func (s *appState) renderFormat() string {
+	format := s.opts.outputFormat
+	if format == "" {
+		format = formatTable
+	}
+	if format == formatTable && !s.opts.formatNamed && !s.stdoutIsTTY() {
+		return formatJSON
+	}
+	return format
+}
+
+// formatUsage turns a format, template or JSONPath that cannot be used into a usage error (exit 3).
+func formatUsage(err error) error {
+	if optErr, ok := errors.AsType[*output.OptionError](err); ok {
+		return &api.UsageError{
+			Message: optErr.Message,
+			Hint:    "--format takes one of: " + strings.Join(output.Formats, ", ") + "; go-template needs --output-template and jsonpath needs --output-jsonpath",
 		}
+	}
+	return err
+}
+
+// printQuietIDs prints only the id of each row, one per line: the "id" field, else "run_id". It takes
+// typed values, maps and decoded JSON alike, and a page ({"data": [...], "has_more": ...}) prints the ids
+// of its items.
+func printQuietIDs(state *appState, data any) error {
+	generic, err := output.Generic(data)
+	if err != nil {
+		return err
+	}
+	if page, ok := generic.(map[string]any); ok {
+		if items, isList := page["data"].([]any); isList {
+			if _, isPage := page["has_more"]; isPage {
+				generic = items
+			}
+		}
+	}
+	switch v := generic.(type) {
 	case []any:
 		for _, row := range v {
 			if m, ok := row.(map[string]any); ok {
@@ -284,14 +310,17 @@ func printQuietIDs(state *appState, data any) error {
 	case map[string]any:
 		printRowID(state, v)
 	default:
-		return output.Render(state.out(), data, output.Options{Format: "json"})
+		return output.Render(state.out(), data, output.Options{Format: formatJSON})
 	}
 	return nil
 }
 
-// printRowID prints a row's "id" field when present.
+// printRowID prints the "id" of a row, else its "run_id", when it has one.
 func printRowID(state *appState, row map[string]any) {
-	if id, ok := row["id"]; ok {
-		fmt.Fprintln(state.out(), id)
+	for _, key := range []string{"id", fieldRunID} {
+		if id, ok := row[key]; ok && id != nil && id != "" {
+			fmt.Fprintln(state.out(), id)
+			return
+		}
 	}
 }

@@ -19,7 +19,7 @@ Stack and app run in the foreground. Ctrl-C stops the app, drains the runs in fl
 
 ```bash
 strait dev --detach
-strait trigger hello --wait
+strait trigger hello --input '{"name":"Ada"}' --wait
 strait runs steps <run-id>
 strait dev status
 strait dev logs --app --follow

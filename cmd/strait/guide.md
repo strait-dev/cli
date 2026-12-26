@@ -142,9 +142,11 @@ CI and in agents, or `strait login` for a person at a browser.
 ## Output
 
 - Machine output goes to stdout and styled text to stderr. When stdout is not a terminal, or with
-  `--format json`, every command prints JSON. `--quiet` prints only ids, one per line.
+  `--format json`, every command prints JSON; `--format table` or `STRAIT_FORMAT=table` prints a table anyway.
+  `--quiet` prints only ids, one per line: the `id` of each thing, or its `run_id`.
 - A list answers `{"data": [...], "has_more": bool, "next_cursor": "..."}`: pass `--all`, `--paginate`, or the
-  cursor back.
+  cursor back. `--format jsonl` and `--format csv` print the items alone, one per line.
+- An unknown `--format`, or `go-template` or `jsonpath` without its expression, exits 3 before any call.
 - Keys and secrets are redacted from all output. `strait api call --reveal` shows them: use it only for the one
   answer that creates a key.
 - Commands run without input: without a terminal, nothing prompts, and a destructive command needs `--yes`.

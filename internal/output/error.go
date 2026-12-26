@@ -6,6 +6,8 @@ import (
 	"io"
 	"strings"
 
+	"github.com/samber/lo"
+
 	"github.com/strait-dev/cli/internal/styles"
 )
 
@@ -25,16 +27,16 @@ type errorEnvelope struct {
 }
 
 // ErrorsAsJSON reports whether errors go to stdout as JSON: with --format json
-// (or jsonl, compact), and when no format is named and stdout is not a
-// terminal. Otherwise they are one styled line on stderr.
+// (or jsonl, compact), and when no format, or one Render does not know, is named
+// and stdout is not a terminal. Otherwise they are one styled line on stderr.
 func ErrorsAsJSON(format string, stdoutIsTerminal bool) bool {
 	switch strings.TrimSpace(format) {
-	case formatJSON, "jsonl", "compact":
+	case formatJSON, formatJSONL, formatCompact:
 		return true
 	case "":
 		return !stdoutIsTerminal
 	default:
-		return false
+		return !stdoutIsTerminal && !lo.Contains(Formats, strings.TrimSpace(format))
 	}
 }
 

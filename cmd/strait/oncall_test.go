@@ -475,7 +475,7 @@ func TestApprovals(t *testing.T) {
 			"reason_codes": map[string]any{"approve": []string{"verified"}, "reject": []string{"suspicious", "other"}},
 		}
 	}
-	f.handle(t, "GET /v2/approvals", 200, func(*http.Request) any { return page([]any{approval("appr_1")}, "") })
+	f.handle(t, "GET /v2/approvals", 200, func(*http.Request) any { return page([]any{approval("apr_1")}, "") })
 	f.handle(t, "GET /v2/approvals/{approval_id}", 200, func(r *http.Request) any { return approval(r.PathValue("approval_id")) })
 	f.handle(t, "POST /v2/approvals/{approval_id}/decide", 200, func(r *http.Request) any {
 		return map[string]any{"approval": approval(r.PathValue("approval_id")), "repeated": false}
@@ -486,15 +486,15 @@ func TestApprovals(t *testing.T) {
 	if q := f.seen("GET", "/v2/approvals")[0].query; q.Get("status") != "pending" || q.Get("waiting") != "true" {
 		t.Errorf("query = %v", q)
 	}
-	if !strings.Contains(list.stdout, "appr_1") {
+	if !strings.Contains(list.stdout, "apr_1") {
 		t.Errorf("stdout = %s", list.stdout)
 	}
 
-	approve := f.cli(t, "approvals", "decide", "appr_1", "--approve", "--comment", "checked")
+	approve := f.cli(t, "approvals", "decide", "apr_1", "--approve", "--comment", "checked")
 	wantExit(t, approve, 0)
-	deny := f.cli(t, "approvals", "decide", "appr_1", "--deny", "--reason-code", "other")
+	deny := f.cli(t, "approvals", "decide", "apr_1", "--deny", "--reason-code", "other")
 	wantExit(t, deny, 0)
-	calls := f.seen("POST", "/v2/approvals/appr_1/decide")
+	calls := f.seen("POST", "/v2/approvals/apr_1/decide")
 	if len(calls) != 2 {
 		t.Fatalf("decide called %d times", len(calls))
 	}
@@ -505,8 +505,8 @@ func TestApprovals(t *testing.T) {
 		t.Errorf("deny body = %s", b)
 	}
 	for _, args := range [][]string{
-		{"approvals", "decide", "appr_1"},
-		{"approvals", "decide", "appr_1", "--approve", "--deny"},
+		{"approvals", "decide", "apr_1"},
+		{"approvals", "decide", "apr_1", "--approve", "--deny"},
 	} {
 		if r := f.cli(t, args...); r.code != ExitConfigError {
 			t.Errorf("%v exit %d, want usage", args, r.code)

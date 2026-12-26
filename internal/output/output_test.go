@@ -1,6 +1,7 @@
 package output
 
 import (
+	"errors"
 	"strings"
 	"testing"
 )
@@ -139,8 +140,9 @@ func TestRenderUnsupportedFormat(t *testing.T) {
 	t.Parallel()
 
 	_, err := RenderToString(map[string]any{"id": "1"}, Options{Format: "xml"})
-	if err == nil || !strings.Contains(err.Error(), "unsupported") {
-		t.Fatalf("expected unsupported format error, got: %v", err)
+	var optErr *OptionError
+	if !errors.As(err, &optErr) || !strings.Contains(err.Error(), "unknown output format") {
+		t.Fatalf("expected an OptionError for the unknown format, got: %v", err)
 	}
 }
 

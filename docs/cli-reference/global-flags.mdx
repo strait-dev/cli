@@ -8,7 +8,7 @@ description: "Flags that every command accepts"
 | `--config` | | config file path |
 | `--context` | | context name override |
 | `--debug` | false | print HTTP method, path and status of each request to stderr |
-| `-o, --format` | | output format (see [output formats](/cli-reference/output-formats)); default json when stdout is not a terminal |
+| `-o, --format` | | output format (see [output formats](/cli-reference/output-formats)); default json when stdout is not a terminal, unless `--format` or `STRAIT_FORMAT` names a table |
 | `--no-color` | false | disable color output |
 | `--no-headers` | false | omit headers for table output |
 | `--output-jsonpath` | | jsonpath for `--format jsonpath` |

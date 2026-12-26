@@ -14,6 +14,7 @@ import (
 	"github.com/strait-dev/cli/internal/api"
 	cliconfig "github.com/strait-dev/cli/internal/config"
 	"github.com/strait-dev/cli/internal/credentials"
+	"github.com/strait-dev/cli/internal/output"
 	"github.com/strait-dev/cli/internal/styles"
 )
 
@@ -31,6 +32,9 @@ type rootOptions struct {
 	configPath   string
 	timeout      time.Duration
 	debug        bool
+	// formatNamed is true when --format or STRAIT_FORMAT named the format, so a table is printed even when
+	// stdout is not a terminal.
+	formatNamed bool
 }
 
 type appState struct {
@@ -121,6 +125,7 @@ func newRootCommand(args []string, stdout, stderr io.Writer, env environment) (*
 		Short: "Strait CLI: run, inspect and operate Strait from a terminal or an agent",
 		Long: "Strait CLI works with a Strait v2 server. Agents: run `strait guide` for how to use it and " +
 			"`strait commands --json` for every command, flag and exit code.",
+		Version:       version,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		Args:          usageArgs(cobra.NoArgs),
@@ -132,8 +137,9 @@ func newRootCommand(args []string, stdout, stderr io.Writer, env environment) (*
 	cmd.SetOut(stdout)
 	cmd.SetErr(stderr)
 	cmd.SetArgs(args)
+	cmd.SetVersionTemplate("strait version {{.Version}}\n")
 	cmd.SetFlagErrorFunc(func(c *cobra.Command, err error) error {
-		return &api.UsageError{Message: err.Error(), Hint: "run `strait " + strings.TrimPrefix(c.CommandPath(), "strait ") + " --help`, or `strait commands --json`"}
+		return &api.UsageError{Message: err.Error(), Hint: "run `" + c.CommandPath() + " --help`, or `strait commands --json`"}
 	})
 
 	addRootFlags(cmd, opts)
@@ -179,6 +185,13 @@ func (s *appState) resolve(ctx context.Context, cmd *cobra.Command) error {
 	opts.apiKey = resolved.Credential
 	opts.projectID = resolved.ProjectID
 	opts.outputFormat = resolved.Format
+	opts.formatNamed = cmd.Flags().Changed("format") || (s.env.Getenv != nil && strings.TrimSpace(s.env.Getenv("STRAIT_FORMAT")) != "")
+	if opts.formatNamed {
+		// A format from the config or a context is checked when it is used, so `strait config` can still fix it.
+		if err := output.CheckOptions(output.Options{Format: opts.outputFormat, Template: opts.outputTpl, JSONPath: opts.outputPath}); err != nil {
+			return formatUsage(err)
+		}
+	}
 	opts.contextName = resolved.ContextName
 	opts.noColor = resolved.NoColor
 	opts.quiet = resolved.Quiet

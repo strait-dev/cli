@@ -26,6 +26,8 @@ func TestErrorsAsJSON(t *testing.T) {
 		{"compact", true, true},
 		{"table", false, false},
 		{"yaml", false, false},
+		{"xml", false, true},
+		{"xml", true, false},
 	}
 	for _, tc := range cases {
 		if got := output.ErrorsAsJSON(tc.format, tc.tty); got != tc.want {

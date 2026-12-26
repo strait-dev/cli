@@ -91,7 +91,7 @@ func newApprovalsDecideCommand(state *appState) *cobra.Command {
 		Long: `Answers an approval with --approve or --deny (exactly one). The server needs a reason code for the answer: pass
 --reason-code, or leave it out and the command uses the first one the approval allows for that answer.
 --comment is kept with the decision. The same answer again returns the first one.`,
-		Example: "  strait approvals decide appr_01H --approve --comment \"checked the invoice\"\n  strait approvals decide appr_01H --deny --reason-code fraud",
+		Example: "  strait approvals decide apr_01H --approve --comment \"checked the invoice\"\n  strait approvals decide apr_01H --deny --reason-code fraud",
 		Args:    usageArgs(cobra.ExactArgs(1)),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if approve == deny {

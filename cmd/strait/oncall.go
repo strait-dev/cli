@@ -76,7 +76,8 @@ func (l lister) run(ctx context.Context, state *appState, pf *pageFlags) error {
 		return err
 	}
 	switch {
-	case state.opts.quiet:
+	case state.opts.quiet, state.opts.outputFormat == "csv", state.opts.outputFormat == "jsonl":
+		// csv and jsonl print one item per line, not the page around them.
 		return printData(state, items)
 	case useTable(state):
 		if hasMore {
@@ -121,13 +122,13 @@ func (l lister) rows(items []map[string]any) []map[string]any {
 	return rows
 }
 
-// useTable reports whether the output is the compact table of a terminal.
+// useTable reports whether the output is the compact table: on a terminal, or when --format named a table.
 func useTable(state *appState) bool {
-	if state.opts.quiet || !state.stdoutIsTTY() {
+	if state.opts.quiet {
 		return false
 	}
-	f := state.opts.outputFormat
-	return f == "" || f == formatTable || f == formatWide
+	f := state.renderFormat()
+	return f == formatTable || f == formatWide
 }
 
 // printOne prints one object: the compact row on a terminal, everything otherwise.
@@ -250,7 +251,7 @@ func (p *progress) poll(_ context.Context, run *gen.Run) error {
 	if !p.toStdout {
 		return nil
 	}
-	line := map[string]any{"run_id": run.Id, "status": run.Status, "at": time.Now().UTC().Format(time.RFC3339)}
+	line := map[string]any{fieldRunID: run.Id, "status": run.Status, "at": time.Now().UTC().Format(time.RFC3339)}
 	if run.Attempt != nil {
 		line[fieldAttempt] = *run.Attempt
 	}
