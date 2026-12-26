@@ -98,3 +98,35 @@ func TestAnUnknownContextIsRefused(t *testing.T) {
 		})
 	}
 }
+
+// TestContextCreateFlagsAreNotTheGlobalOnes proves the --format, --server and --project of `context create`
+// set the context and leave the output alone: off a terminal the answer is still JSON.
+func TestContextCreateFlagsAreNotTheGlobalOnes(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		args []string
+	}{
+		{"format", []string{"--format", "yaml"}},
+		{"format and server", []string{"--format", "csv", "--server", "https://api.example", "--project", "proj_1"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			path := filepath.Join(t.TempDir(), "config.yaml")
+			r := runWithConfig(t, path, nil, append([]string{"context", "create", "prod"}, tt.args...)...)
+			wantExit(t, r, 0)
+			row := decodeObject(t, r.stdout)
+			if row["name"] != "prod" || row["format"] != tt.args[1] {
+				t.Errorf("row = %v, want the context prod with format %s", row, tt.args[1])
+			}
+			saved, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(string(saved), "format: "+tt.args[1]) {
+				t.Errorf("config = %s, want the format of the context", saved)
+			}
+		})
+	}
+}

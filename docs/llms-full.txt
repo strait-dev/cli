@@ -322,7 +322,7 @@ strait diff
 strait apply --env production --yes
 ```
 
-The bundle holds schedules, environments and subscriptions. It is read from `strait.bundle.yaml`, then `.yml`, then `.json` in the current folder, or from the file you pass. `apply` applies exactly the diff it printed: the server refuses with 409 if the project or the bundle changed in between. Nothing is deleted. Without a terminal, `apply` needs `--yes` and exits 3 without it.
+The bundle holds jobs, workflows, pipelines, schedules, environments (with their variables), job groups and webhook subscriptions. It is read from `strait.bundle.yaml`, then `.yml`, then `.json` in the current folder, or from the file you pass. `apply` applies exactly the diff it printed: the server refuses with 409 if the project or the bundle changed in between. Nothing is deleted. Without a terminal, `apply` needs `--yes` and exits 3 without it.
 
 ### GitHub Actions example
 
@@ -1263,8 +1263,9 @@ CI and in agents, or `strait login` for a person at a browser.
   endpoint refused Strait's signature: the two secrets differ.
 - Error code `sync_not_supported` (exit 8) means the server has no sync route yet.
 - `strait diff [bundle-file]` shows what `strait apply` would CREATE, UPDATE or SKIP in the project's
-  configuration (schedules, environments, subscriptions). `apply` applies exactly the diff it printed, and
-  needs `--yes` without a terminal. A problem in the bundle names its path.
+  configuration: jobs, workflows, pipelines, schedules, environments, job groups and webhook subscriptions.
+  `apply` applies exactly the diff it printed, and needs `--yes` without a terminal. A problem in the bundle
+  names its path.
 
 ### Discover
 

@@ -125,8 +125,9 @@ CI and in agents, or `strait login` for a person at a browser.
   endpoint refused Strait's signature: the two secrets differ.
 - Error code `sync_not_supported` (exit 8) means the server has no sync route yet.
 - `strait diff [bundle-file]` shows what `strait apply` would CREATE, UPDATE or SKIP in the project's
-  configuration (schedules, environments, subscriptions). `apply` applies exactly the diff it printed, and
-  needs `--yes` without a terminal. A problem in the bundle names its path.
+  configuration: jobs, workflows, pipelines, schedules, environments, job groups and webhook subscriptions.
+  `apply` applies exactly the diff it printed, and needs `--yes` without a terminal. A problem in the bundle
+  names its path.
 
 ## Discover
 

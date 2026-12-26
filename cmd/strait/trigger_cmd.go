@@ -164,9 +164,11 @@ A slug is looked up among the workflows, then the jobs; a slug that matches both
 environments, is an error that lists them: pass the id, or add --env. --env narrows the lookup to one
 environment (its slug or id); the key still decides where the run is made.
 
-The payload comes from --input (JSON, or - for stdin), --input-file, and -f name=value fields, merged in that order.
+The payload comes from --input (JSON, or - for stdin) or --input-file, not both, and -f name=value fields are
+merged over it.
 
---wait waits like "strait runs watch --until-done" and prints the final run with its result: exit 0 when it
+--wait waits like "strait runs watch --until-done" and prints the final run (off a terminal, or with
+--format json, the whole run with its result): exit 0 when it
 completed, 9 when it ended failed, dead_letter, timed_out, canceled or expired, 10 when --timeout ran out.
 --idempotency-key makes a repeat of the call return the first run instead of making another.`,
 		Example: "  strait trigger send-invoice --input '{\"order_id\":42}' --wait --timeout 5m\n  strait trigger job_01H -f order_id=42 -f dry_run=true\n  strait trigger nightly-report --env production --idempotency-key 2026-12-21",

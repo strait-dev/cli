@@ -118,9 +118,11 @@ func runsFetcher(client *api.Client, pf *pageFlags, f runFilter) func(context.Co
 
 func newRunsGetCommand(state *appState) *cobra.Command {
 	return &cobra.Command{
-		Use:     "get <run-id>",
-		Short:   "Print one run: status, target, payload, result and error",
-		Example: "  strait runs get run_01HX8BQNP4",
+		Use:   "get <run-id>",
+		Short: "Print one run",
+		Long: `Prints one run. On a terminal it is one row: the id, kind, target, status, attempt and creation time.
+Off a terminal, or with --format json or yaml, it is the whole run: its payload, result and error too.`,
+		Example: "  strait runs get run_01HX8BQNP4\n  strait runs get run_01HX8BQNP4 --format json",
 		Args:    usageArgs(cobra.ExactArgs(1)),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			client, err := state.newAPIClient()
