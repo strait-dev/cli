@@ -3,9 +3,9 @@ title: "Output formats"
 description: "JSON on stdout for machines, styled text on stderr for people"
 ---
 
-Machine output goes to stdout. Styled text goes to stderr. When stdout is not a terminal, or with `--format json`, every command prints JSON.
+Machine output goes to stdout. Styled text goes to stderr. When stdout is not a terminal, or with `--format json`, every command prints JSON. `--format table` or `STRAIT_FORMAT=table` prints a table anyway; a `format: table` in the config or a context does not.
 
-Formats: `table`, `json`, `jsonl`, `compact`, `yaml`, `csv`, `go-template`, `jsonpath`.
+Formats: `table`, `wide`, `json`, `jsonl`, `compact`, `yaml`, `csv`, `go-template`, `jsonpath`. Any other format, or `go-template` or `jsonpath` without `--output-template` or `--output-jsonpath`, exits 3 (usage). YAML uses the same keys as JSON.
 
 ```bash
 strait runs list --format table
@@ -14,6 +14,8 @@ strait runs list --format go-template --output-template '{{range .data}}{{.id}}{
 strait runs list --quiet
 ```
 
-A list answers `{"data": [...], "has_more": bool, "next_cursor": "..."}`. Pass `--cursor` or `--all`.
+A list answers `{"data": [...], "has_more": bool, "next_cursor": "..."}`. Pass `--cursor` or `--all`. With `--format jsonl` or `--format csv`, a list prints its items alone, one per line.
+
+`--quiet` prints only ids, one per line: the `id` of each thing, or its `run_id` when it has no `id`. For a page, it prints the ids of the items.
 
 Keys and secrets are redacted from all output. `strait api call --reveal` prints them: use it only for the one answer that creates a key.

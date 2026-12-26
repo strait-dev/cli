@@ -31,7 +31,7 @@
 
 [Strait](https://strait.dev) runs durable background work: workflows, jobs, schedules, events, retries and approvals. **Your code stays on your infrastructure** (Vercel, Cloudflare, AWS Lambda, Netlify, Express, or a worker). Strait calls it, saves each step, and keeps the run alive. Your host ships the code. This CLI never builds, uploads or hosts code: it signs in, scaffolds and runs a project, operates runs, and tells Strait which code is live.
 
-> **Version note.** CLI 0.2.0 works only with a Strait **v2** server. If your server is v1, use CLI 0.1.x.
+> **Version note.** CLI 0.2.0 and later work only with a Strait **v2** server. If your server is v1, use CLI 0.1.x.
 
 ## Installation
 
@@ -52,7 +52,7 @@ Pre-built binaries for darwin/linux/windows are on [GitHub Releases](https://git
 strait login                                  # approve a code in the browser (CI: set STRAIT_API_KEY)
 strait init --host vercel                     # a TypeScript project: one workflow, one test, the scripts
 strait dev --detach                           # local stack in Docker plus your app, in the background
-strait trigger hello --wait                   # run a workflow locally and print the final run
+strait trigger hello --input '{"name":"Ada"}' --wait   # run a workflow locally, print the final run
 strait dev stop                               # stop the app, then the stack
 strait sync --url https://app.example.com/api/strait --env production   # in CI, after the host deploys
 strait diff && strait apply --env production --yes                      # schedules, environments, subscriptions

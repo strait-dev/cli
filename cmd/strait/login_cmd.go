@@ -268,7 +268,7 @@ func newWhoamiCommand(state *appState) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "whoami",
 		Short: "Show who the key is: kind, project, environment, role, permissions and where the key is stored",
-		Long: `Calls GET /v2/me with the key of the context and prints who the request is made as: the kind (user,
+		Long: `Calls GET /v2/me with the key of the context and prints who the request is made as: the kind (user, api_key,
 oidc_machine or internal), the id, the project and the environment, the role, and what the key may do.
 It also says where the key comes from: env (STRAIT_API_KEY), config, keychain or file. The key is never printed.`,
 		Example: "  strait whoami\n  strait whoami --format json",

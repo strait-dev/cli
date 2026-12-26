@@ -18,8 +18,87 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// formatJSON is the format used when no format is named and stdout is not a terminal.
-const formatJSON = "json"
+// The formats Render knows. formatJSON is also the one used when no format is named and stdout is not a
+// terminal; formatCompact is JSON on one line, without zero values.
+const (
+	formatTable    = "table"
+	formatWide     = "wide"
+	formatJSON     = "json"
+	formatYAML     = "yaml"
+	formatCSV      = "csv"
+	formatJSONL    = "jsonl"
+	formatCompact  = "compact"
+	formatTemplate = "go-template"
+	formatJSONPath = "jsonpath"
+)
+
+// Formats are the names Render knows.
+var Formats = []string{formatTable, formatWide, formatJSON, formatYAML, formatCSV, formatJSONL, formatCompact, formatTemplate, formatJSONPath}
+
+// OptionError is a format, a template or a JSONPath that cannot be used: the caller's input, not a failure.
+type OptionError struct {
+	Message string
+}
+
+func (e *OptionError) Error() string { return e.Message }
+
+// CheckOptions refuses a format Render does not know, and a go-template or jsonpath format without its
+// expression, before any work is done.
+func CheckOptions(opts Options) error {
+	format := strings.TrimSpace(opts.Format)
+	switch {
+	case format == "":
+		return nil
+	case !lo.Contains(Formats, format):
+		return &OptionError{Message: fmt.Sprintf("unknown output format %q: use one of %s", format, strings.Join(Formats, ", "))}
+	case format == formatTemplate && strings.TrimSpace(opts.Template) == "":
+		return &OptionError{Message: "--format go-template needs --output-template"}
+	case format == formatJSONPath && strings.TrimSpace(opts.JSONPath) == "":
+		return &OptionError{Message: "--format jsonpath needs --output-jsonpath"}
+	}
+	return nil
+}
+
+// Generic is data as JSON sees it: structs become maps keyed by their json names, and numbers stay exact
+// (an integer is an int64). Formats other than JSON render this form, so every format has the same keys.
+func Generic(data any) (any, error) {
+	raw, err := json.Marshal(data)
+	if err != nil {
+		return nil, fmt.Errorf("encode the data: %w", err)
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	var v any
+	if err := dec.Decode(&v); err != nil {
+		return nil, fmt.Errorf("decode the data: %w", err)
+	}
+	return exactNumbers(v), nil
+}
+
+// exactNumbers turns each json.Number into an int64 when it is one, else a float64.
+func exactNumbers(v any) any {
+	switch val := v.(type) {
+	case map[string]any:
+		for k, child := range val {
+			val[k] = exactNumbers(child)
+		}
+		return val
+	case []any:
+		for i, child := range val {
+			val[i] = exactNumbers(child)
+		}
+		return val
+	case json.Number:
+		if n, err := val.Int64(); err == nil {
+			return n
+		}
+		if f, err := val.Float64(); err == nil {
+			return f
+		}
+		return val.String()
+	}
+	return v
+}
 
 // Options choose the format of Render and what it shows.
 type Options struct {
@@ -60,31 +139,31 @@ func render(w io.Writer, data any, opts Options) error {
 	}
 
 	switch format {
-	case "table", "wide":
+	case formatTable, formatWide:
 		return renderTable(w, data, opts.NoHeaders, opts.Columns)
 	case formatJSON:
 		return renderJSON(w, data)
-	case "yaml":
+	case formatYAML:
 		return renderYAML(w, data)
-	case "csv":
+	case formatCSV:
 		return renderCSV(w, data)
-	case "jsonl":
+	case formatJSONL:
 		return renderJSONL(w, data)
-	case "compact":
+	case formatCompact:
 		return renderCompact(w, data)
-	case "go-template":
+	case formatTemplate:
 		return renderTemplate(w, data, opts.Template)
-	case "jsonpath":
+	case formatJSONPath:
 		return renderJSONPath(w, data, opts.JSONPath)
 	default:
-		return fmt.Errorf("unsupported output format %q", format)
+		return &OptionError{Message: fmt.Sprintf("unknown output format %q: use one of %s", format, strings.Join(Formats, ", "))}
 	}
 }
 
 // defaultFormat is the format when none is named: a table for people, JSON for programs.
 func defaultFormat(tty bool) string {
 	if tty {
-		return "table"
+		return formatTable
 	}
 	return formatJSON
 }
@@ -96,7 +175,11 @@ func renderJSON(w io.Writer, data any) error {
 }
 
 func renderYAML(w io.Writer, data any) error {
-	enc, err := yaml.Marshal(data)
+	generic, err := Generic(data)
+	if err != nil {
+		return err
+	}
+	enc, err := yaml.Marshal(generic)
 	if err != nil {
 		return err
 	}
@@ -232,18 +315,18 @@ func renderCSV(w io.Writer, data any) error {
 
 func renderTemplate(w io.Writer, data any, tpl string) error {
 	if strings.TrimSpace(tpl) == "" {
-		return errors.New("template is required for go-template output")
+		return &OptionError{Message: "--format go-template needs --output-template"}
 	}
 	t, err := template.New("out").Parse(tpl)
 	if err != nil {
-		return err
+		return &OptionError{Message: "--output-template: " + err.Error()}
 	}
 	return t.Execute(w, data)
 }
 
 func renderJSONPath(w io.Writer, data any, expr string) error {
 	if strings.TrimSpace(expr) == "" {
-		return errors.New("jsonpath is required for jsonpath output")
+		return &OptionError{Message: "--format jsonpath needs --output-jsonpath"}
 	}
 	raw, err := json.Marshal(data)
 	if err != nil {
@@ -257,7 +340,7 @@ func renderJSONPath(w io.Writer, data any, expr string) error {
 
 	out, err := jsonpath.Get(expr, in)
 	if err != nil {
-		return err
+		return &OptionError{Message: "--output-jsonpath " + expr + ": " + err.Error()}
 	}
 
 	switch v := out.(type) {

@@ -18,6 +18,7 @@ const (
 	fieldTarget    = "target"
 	fieldMessage   = "message"
 	fieldContext   = "context"
+	fieldRunID     = "run_id"
 
 	kindJob      = "job"
 	kindWorkflow = "workflow"
