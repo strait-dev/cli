@@ -176,7 +176,7 @@ func stepsFetcher(client *api.Client, pf *pageFlags, runID string) func(context.
 }
 
 // logColumns are the columns of the event log of a run in a table.
-var logColumns = []string{fieldCreatedAt, "level", "type", "message"}
+var logColumns = []string{fieldCreatedAt, "level", "type", fieldMessage}
 
 func newRunsLogsCommand(state *appState) *cobra.Command {
 	var (
@@ -272,7 +272,7 @@ func (f *logFollower) emit(ctx context.Context, _ *gen.Run) error {
 // print writes one event: a styled line on stderr on a terminal, one JSON object on stdout otherwise.
 func (f *logFollower) print(ev map[string]any) error {
 	if f.tty {
-		styles.Fprintln(f.state.errOut(), fmt.Sprintf("%v  %s  %v", ev[fieldCreatedAt], styles.LogLevel(fmt.Sprint(ev["level"])), ev["message"]))
+		styles.Fprintln(f.state.errOut(), fmt.Sprintf("%v  %s  %v", ev[fieldCreatedAt], styles.LogLevel(fmt.Sprint(ev["level"])), ev[fieldMessage]))
 		return nil
 	}
 	raw, err := json.Marshal(ev)

@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"net/http"
 	"os/exec"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -45,11 +46,31 @@ func classifyRunError(args []string, err error) error {
 		switch {
 		case strings.Contains(low, "port is already allocated"), strings.Contains(low, "address already in use"):
 			return &Error{Code: CodePortInUse, Message: "a port of the local stack is already in use", Hint: "stop the program that uses it, or start again to get other free ports", Err: err}
-		case strings.Contains(low, "unable to find image"), strings.Contains(low, "pull access denied"), strings.Contains(low, "manifest unknown"), strings.Contains(low, "not found: manifest"):
-			return &Error{Code: CodeImageNotFound, Message: "docker could not pull an image of the local stack", Hint: "check the image name and your network, or pass another with `strait dev --image <name>`", Err: err}
+		case strings.Contains(low, "unable to find image"), strings.Contains(low, "pull access denied"), strings.Contains(low, "manifest unknown"),
+			strings.Contains(low, "not found: manifest"), strings.Contains(low, "failed to resolve reference"):
+			return imageNotFound(ce.Stderr, err)
 		}
 	}
 	return startFailed("docker "+subcommand(args), err)
+}
+
+// missingImage finds the image docker names in its pull failure: 'x' in "Unable to find image 'x' locally", or "x"
+// in `failed to resolve reference "x"`.
+var missingImage = regexp.MustCompile(`(?:find image|resolve reference) ['"]([^'"]+)['"]`)
+
+// imageNotFound is a pull that failed: it names the image, and the two ways to run another one.
+func imageNotFound(stderr string, err error) error {
+	what := "an image of the local stack"
+	if m := missingImage.FindStringSubmatch(stderr); m != nil {
+		what = "the image " + m[1]
+	}
+	return &Error{
+		Code:    CodeImageNotFound,
+		Message: "docker could not pull " + what + ": the registry does not have it, or the network is down",
+		Hint: "run another server image with `strait dev --image <ref>` or by setting STRAIT_DEV_IMAGE, " +
+			"such as one built from a strait v2 checkout (`docker build -t strait:v2 .`, then `--image strait:v2`)",
+		Err: err,
+	}
 }
 
 // ContainerStatus is one container of the stack.

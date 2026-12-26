@@ -268,9 +268,17 @@ func TestApplyNothingToApplyAndConflict(t *testing.T) {
 	t.Parallel()
 	same := map[string]any{"checksum": "cs_0", "created": 0, "updated": 0, "skipped": 2, "failed": 0, "diff": []any{}}
 	var bs bundleServer
-	r := runCLIEnv(t, ciEnv(bs.start(t, http.StatusOK, same, http.StatusOK)), "apply", writeBundle(t), "--yes")
+	r := runCLIEnv(t, ciEnv(bs.start(t, http.StatusOK, same, http.StatusOK)), "apply", writeBundle(t), "--yes", "--format", "json")
 	if r.code != 0 || bs.applies.Load() != 0 {
 		t.Fatalf("nothing to apply: exit %d applies %d", r.code, bs.applies.Load())
+	}
+	// `strait apply --yes --format json | jq` must work: the sentence goes to stderr, stdout is the JSON alone.
+	var parsed map[string]any
+	if err := json.Unmarshal([]byte(r.stdout), &parsed); err != nil {
+		t.Fatalf("stdout is not JSON alone: %v\n%q", err, r.stdout)
+	}
+	if !strings.Contains(r.stderr, "nothing to apply") {
+		t.Fatalf("stderr = %q, want the nothing-to-apply sentence", r.stderr)
 	}
 
 	var bs2 bundleServer

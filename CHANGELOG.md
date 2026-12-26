@@ -6,6 +6,12 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Fixed
+
+- `strait dev` runs a worker app, one that imports `@strait/ts/worker` and no serve entry, without waiting two minutes for a URL it never opens: it syncs nothing and waits for the worker to connect instead, so `strait trigger` finds the jobs right after; `--detach` shows `worker.connected` and the `register` call that lets the worker's jobs run. `strait dev sync` says a worker has no URL to sync. The guide and the `dev` page show the worker setup.
+- `strait dev` names the image it could not pull, and its hint names `--image` and `STRAIT_DEV_IMAGE`; a tag missing from the registry is now `image_not_found` with every Docker store.
+- The README no longer calls the sync route a proposal.
+
 ## [0.3.1] - 2026-12-25
 
 ### Added

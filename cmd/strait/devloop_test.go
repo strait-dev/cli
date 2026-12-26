@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -127,6 +128,20 @@ type devRig struct {
 	appSettle time.Duration
 	// registrar stands in for the sync of the app to the local server.
 	registrar *fakeRegistrar
+	// worker stands in for the worker of a worker app connecting to the local server.
+	worker *fakeWorker
+}
+
+// fakeWorker answers a wait for a worker with id, or with err when set, and counts the waits.
+type fakeWorker struct {
+	id    string
+	err   error
+	waits atomic.Int32
+}
+
+func (f *fakeWorker) wait(_ context.Context, _ *localstack.Stack, _ time.Duration) (string, error) {
+	f.waits.Add(1)
+	return f.id, f.err
 }
 
 // fakeRegistrar records each registration of the app and answers with report, or err when set.
@@ -170,7 +185,7 @@ func newDevRig(t *testing.T, packageJSON string) *devRig {
 		}
 	}
 	return &devRig{
-		docker: &fakeDocker{}, stateDir: filepath.Join(t.TempDir(), "state"), dir: dir,
+		docker: &fakeDocker{}, stateDir: filepath.Join(t.TempDir(), "state"), dir: dir, worker: &fakeWorker{id: "wkr_test"},
 		registrar: &fakeRegistrar{report: straitsync.Report{
 			Environment: devSyncEnvironment, CodeVersion: "sha256:abc", Status: straitsync.StatusCreated,
 			Workflows: []straitsync.Change{{Slug: "hello", Status: straitsync.StatusCreated}},
@@ -192,6 +207,7 @@ func (r *devRig) env() devEnv {
 		RunScript:   r.script,
 		AppSettle:   r.appSettle,
 		RegisterApp: r.registrar.register,
+		WaitWorker:  r.worker.wait,
 		ResyncEvery: time.Millisecond,
 		FreePort:    func() (int, error) { return fakeAppPort, nil },
 	}

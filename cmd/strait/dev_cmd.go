@@ -55,6 +55,10 @@ free PORT unless PORT is set; a wrangler project answers on 8787 and a Netlify o
 another URL. The foreground dev syncs again every few seconds, so a workflow the app adds while it reloads is
 registered too; after --detach, run "strait dev sync" when you add or rename one.
 
+A worker app (it imports @strait/ts/worker and no @strait/ts/serve entry) opens no URL: its worker connects
+to the stack itself, so dev syncs nothing. Register its jobs with register(createClient(), app, { worker: true,
+signingSecret: process.env.STRAIT_SIGNING_SECRET }) before createWorker(...).run().
+
 --detach is for an agent, which cannot hold a foreground process. It starts the stack AND the app's "dev"
 script in the background (the app in its own process group, its output appended to a log file in the state
 folder), registers the app, prints the status as JSON, and returns. While the stack is up, a command with no
@@ -128,20 +132,17 @@ func (s *appState) runDev(ctx context.Context, f devFlags) error {
 			return err
 		}
 	}
-	var (
-		u      devAppURL
-		appEnv []string
-	)
+	var plan devAppPlan
 	if !f.noApp {
-		if u, appEnv, err = s.resolveAppURL(project.Dir, f.appURL); err != nil {
+		if plan, err = s.planApp(project.Dir, f.appURL); err != nil {
 			return err
 		}
 	}
 	if f.detach {
-		return s.runDevDetached(ctx, opts, project, f.noApp, devAppPlan{url: u, env: appEnv})
+		return s.runDevDetached(ctx, opts, project, f.noApp, plan)
 	}
 
-	return s.runDevForeground(ctx, opts, project, f.noApp, devAppPlan{url: u, env: appEnv})
+	return s.runDevForeground(ctx, opts, project, f.noApp, plan)
 }
 
 // runDevForeground starts the stack and, unless noApp, runs the dev script of the project until it
@@ -171,6 +172,11 @@ func (s *appState) runDevForeground(ctx context.Context, opts localstack.Options
 	synced := make(chan struct{})
 	go func() {
 		defer close(synced)
+		if plan.worker {
+			styles.Fprintln(shared, styles.Muted(devWorkerNoSync))
+			s.announceWorker(syncCtx, stack, shared)
+			return
+		}
 		s.keepAppRegistered(syncCtx, stack, plan.url, shared)
 	}()
 	runErr := s.dev.run(ctx, project, devScript, append(stack.AppEnv(), plan.env...), appOut, appOut)
@@ -286,17 +292,35 @@ func (s *appState) runDevDetached(ctx context.Context, opts localstack.Options, 
 		}
 		return errors.Join(appErr, s.abandon(ctx, stack))
 	}
-	rec.AppURL = &plan.url
+	rec.Worker = plan.worker
+	if !plan.worker {
+		rec.AppURL = &plan.url
+	}
 	if err := files.write(rec); err != nil {
 		return errors.Join(err, s.abandon(ctx, stack))
 	}
-	status := files.status(ctx, rec)
-	data["app"], err = asMap(status)
-	if err != nil {
+	return s.printDetachedApp(ctx, data, stack, files.status(ctx, rec), plan)
+}
+
+// printDetachedApp prints the status of `dev --detach` once the app started: an app that ended at once
+// says so, a worker app is not synced, and any other app is registered with the local server.
+func (s *appState) printDetachedApp(ctx context.Context, data map[string]any, stack *localstack.Stack, status devAppStatus, plan devAppPlan) error {
+	var err error
+	if data["app"], err = asMap(status); err != nil {
 		return err
 	}
-	if !status.Running {
+	switch {
+	case !status.Running:
 		data["next"] = "the app ended at once: read why with `strait dev logs --app`, fix it, then `strait dev stop` and `strait dev --detach` again"
+		return printData(s, data)
+	case plan.worker:
+		id, err := s.waitWorker(ctx, stack, devAppReadyWait)
+		data["sync"] = map[string]any{"skipped": true, fieldMessage: devWorkerNoSync}
+		data["worker"] = devWorkerReport(id, err)
+		data["next"] = devWorkerNext
+		if err != nil {
+			data["next"] = devWorkerMissing
+		}
 		return printData(s, data)
 	}
 	return s.printRegisteredApp(ctx, data, stack, plan.url)

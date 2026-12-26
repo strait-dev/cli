@@ -368,7 +368,7 @@ func (s *appState) serverStatus(ctx context.Context) map[string]any {
 	if err := api.CheckHealth(h, version); err != nil {
 		shaped := api.As(err)
 		status["compatible"] = false
-		status["message"] = shaped.Message
+		status[fieldMessage] = shaped.Message
 		status["hint"] = shaped.Hint
 	} else {
 		status["compatible"] = true

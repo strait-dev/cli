@@ -52,6 +52,8 @@ type devEnv struct {
 	AppGrace time.Duration
 	// RegisterApp syncs the app to the local server. Nil waits for the app and calls the server's sync route.
 	RegisterApp func(ctx context.Context, stack *localstack.Stack, u devAppURL, wait time.Duration) (straitsync.Report, error)
+	// WaitWorker waits for the worker of a worker app to connect and returns its id. Nil asks the local server.
+	WaitWorker func(ctx context.Context, stack *localstack.Stack, wait time.Duration) (string, error)
 	// ResyncEvery is how often the foreground `dev` syncs the app again. Zero means devResyncEvery.
 	ResyncEvery time.Duration
 	// FreePort finds a port for the app. Nil means a free port of this machine.

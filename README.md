@@ -58,7 +58,7 @@ strait sync --url https://app.example.com/api/strait --env production   # in CI,
 strait diff && strait apply --env production --yes                      # schedules, environments, subscriptions
 ```
 
-`strait sync` asks Strait to call your live endpoint and register the code version and the workflows. The server route is still a proposal (see [`docs/proposals/sync-route.md`](docs/proposals/sync-route.md)): until it ships, sync answers the error code `sync_not_supported` with exit 8. Until the server publishes a local image, pass `strait dev --image <ref>` or set `STRAIT_DEV_IMAGE`.
+`strait sync` asks Strait to call your live endpoint and register what it answers with: the code version, the workflows and jobs with their settings, and the schedules the code declares. It needs a Strait v2 server; an older one answers `sync_not_supported` (exit 8). Until the server publishes its v2 image, pass `strait dev --image <ref>` or set `STRAIT_DEV_IMAGE`.
 
 ## For coding agents
 
