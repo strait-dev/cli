@@ -65,6 +65,9 @@ type ResolveInput struct {
 	Config          *File
 	Env             map[string]string
 	ContextOverride string
+	// LocalFile is true when Config is the .strait.yaml of the working directory, which anyone who can
+	// write to the folder controls.
+	LocalFile bool
 }
 
 // Resolved is the settings of one run, after the flags, the environment and the config file are merged.
@@ -82,6 +85,9 @@ type Resolved struct {
 	ConfigPath  string
 	// UnknownContext is a context that --context or STRAIT_CONTEXT named and the config does not have.
 	UnknownContext string
+	// IgnoredLocalServer is the server a local .strait.yaml named and the run did not use, because the key
+	// came from STRAIT_API_KEY.
+	IgnoredLocalServer string
 }
 
 // Load reads the config file: pathOverride when it is set, else `.strait.yaml`
@@ -220,6 +226,7 @@ func Resolve(input ResolveInput) Resolved {
 	}
 	applyEnv(&resolved, input.Env)
 	applyFlags(&resolved, input)
+	keepEnvKeyHome(&resolved, input)
 
 	if resolved.ServerURL == "" {
 		resolved.ServerURL = defaultServer
@@ -230,6 +237,19 @@ func Resolve(input ResolveInput) Resolved {
 	}
 
 	return resolved
+}
+
+// keepEnvKeyHome drops a server that only a local .strait.yaml named when the key comes from STRAIT_API_KEY,
+// so a folder cannot send the key of the environment to a server of its choosing. --server and
+// STRAIT_SERVER still name any server.
+func keepEnvKeyHome(resolved *Resolved, input ResolveInput) {
+	keyFromEnv := strings.TrimSpace(input.Env["STRAIT_API_KEY"]) != ""
+	serverNamed := input.Changed["server"] || strings.TrimSpace(input.Env["STRAIT_SERVER"]) != ""
+	if !input.LocalFile || !keyFromEnv || serverNamed || resolved.ServerURL == "" || resolved.ServerURL == defaultServer {
+		return
+	}
+	resolved.IgnoredLocalServer = resolved.ServerURL
+	resolved.ServerURL = ""
 }
 
 // applyFile sets what the config file sets.
