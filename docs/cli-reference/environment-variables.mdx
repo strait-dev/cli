@@ -10,20 +10,23 @@ description: "Variables the CLI reads, and the ones it sets for your app"
 | `STRAIT_API_KEY` | The API key. Wins over anything stored. |
 | `STRAIT_SERVER` | The server URL. |
 | `STRAIT_PROJECT` | The project id, sent as `X-Project-Id`. |
-| `STRAIT_ORG` | The organization id. |
 | `STRAIT_FORMAT` | The default output format. |
 | `STRAIT_CONTEXT` | The context to use. |
 | `STRAIT_DEV_IMAGE` | The server image for `strait dev`. |
+| `STRAIT_SIGNING_SECRET` | The app's signing secret. Read only by `sync --with-signing-secret`. |
 | `NO_COLOR` | Disables color. |
+| `EDITOR` | The editor for `config edit`. |
+| `CI` | When true, `login` does not start the browser flow. |
+| `PORT` | The port of your app under `dev`. |
 
-A flag wins over these, and these win over the active context and the config file. A `STRAIT_CONTEXT` the config does not have exits 3.
+A flag (`--server`, `--project`, `--format`, `--context`, `--image`, `--no-color`) wins over its variable. These variables win over the active context and the config file. A `STRAIT_CONTEXT` the config does not have exits 3.
 
 With `STRAIT_API_KEY` set, a `.strait.yaml` in the current folder cannot choose the server: its `server`, and its contexts' servers, are ignored with a warning. Set `STRAIT_SERVER` or `--server` instead.
 
 ## Set for your app by `dev` and `dev exec`
 
-`STRAIT_API_URL`, `STRAIT_API_KEY`, `STRAIT_WORKER_ADDR` and `STRAIT_SIGNING_SECRET`, all of the local stack. Any `STRAIT_*` connection variable of your shell is replaced by the stack's.
+`STRAIT_API_URL`, `STRAIT_API_KEY`, `STRAIT_WORKER_ADDR` and `STRAIT_SIGNING_SECRET`, all of the local stack. `dev` also sets `PORT` when it is not set. Any `STRAIT_*` connection variable of your shell is replaced by the stack's.
 
 ## Set for your tests by `test`
 
-`STRAIT_TEST=1`. The four variables above are removed.
+`STRAIT_TEST=1`. It removes `STRAIT_API_URL`, `STRAIT_API_KEY`, `STRAIT_WORKER_ADDR` and `STRAIT_SIGNING_SECRET`.

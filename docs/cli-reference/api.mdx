@@ -11,7 +11,7 @@ The server has over 300 operations. Task commands cover the common ones; `strait
 strait api list [--filter text]
 ```
 
-Lists operations: id, method, path, summary and permission. `--filter` keeps those whose id, path, summary or tag holds the text.
+Lists operations: id, method, path, summary, permission and tags (a table shows the first four). `--filter` keeps those whose id, path, summary or tag holds the text.
 
 ## api describe
 
@@ -19,20 +19,21 @@ Lists operations: id, method, path, summary and permission. `--filter` keeps tho
 strait api describe <operation-id>
 ```
 
-Prints the parameters, the JSON Schema of the request body and the schemas of the answers.
+Prints the parameters, the JSON Schema of the request body and the schemas of the answers, as JSON.
 
 ## api call
 
 ```bash
-strait api call <operation-id> -p name=value -f field=value [--input file|-] [--paginate] [--idempotency-key K] [--reveal]
+strait api call <operation-id> [-p name=value] [-f field=value] [--input file|-] [--paginate] [--idempotency-key K] [--reveal]
+strait api call get-run -p run_id=run_01H...
 ```
 
 | Flag | Meaning |
 |---|---|
 | `-p, --param` | parameter as `name=value` (path, query or header); repeatable |
-| `-f, --field` | body field as `name=value`; a dotted name nests; repeatable |
-| `--input` | JSON body from a file, or `-` for stdin |
-| `--paginate` | follow `next_cursor` and print every item |
+| `-f, --field` | body field as `name=value`; a dotted name nests; a value is JSON when the schema does not say string; repeatable |
+| `--input` | JSON body from a file, or `-` for stdin; `-f` fields are merged over it |
+| `--paginate` | follow `next_cursor` and print every item as one array |
 | `--idempotency-key` | send this `Idempotency-Key` |
 | `--reveal` | do not redact keys and secrets in the answer |
 

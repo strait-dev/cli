@@ -15,16 +15,16 @@ host deploys code  ->  strait sync --url <serve URL> --env production  ->  strai
 strait sync --url https://app.example.com/api/strait --env production --wait-ready 2m
 ```
 
-Strait makes a signed call to the URL and registers the code version, the per-build URL and the workflows and jobs the endpoint answers with.
+Strait makes a signed call to the URL and registers the code version, and the workflows, jobs and code schedules the endpoint answers with.
 
 - The same code gives `"changed": false` and exit 0, so run it on every deploy.
 - A retry after a network error registers nothing twice.
-- Workflows the endpoint no longer has are listed in `missing_workflows` and stay on the server. Sync removes nothing.
-- `--wait-ready` polls the URL until it answers (any status below 500), for a host that is still switching to the new build.
+- Workflows the endpoint no longer has are listed in `missing_workflows` and stay on the server.
+- `--wait-ready` polls the URL until it answers with any status below 500.
 
-<Note>
-The server route is still a proposal (`POST /v2/endpoints/sync`). Until it ships, sync fails with the error code `sync_not_supported` and exit 8.
-</Note>
+The first sync of an endpoint, and the first one after its signing secret changed, must send the secret. Set `STRAIT_SIGNING_SECRET` to the value the app uses and add `--with-signing-secret`. The key then needs `secrets:write`.
+
+A server without the sync route fails with `sync_not_supported` and exit 8. See [sync](/cli-reference/sync).
 
 ## Apply the configuration bundle
 
@@ -33,21 +33,20 @@ strait diff
 strait apply --env production --yes
 ```
 
-The bundle (schedules, environments, subscriptions) is read from `strait.bundle.yaml`, then `.yml`, then `.json` in the current folder, or from the file you pass. `apply` applies exactly the diff it printed: the server refuses with 409 if the project or the bundle changed in between. Nothing is deleted. Without a terminal `apply` needs `--yes` and exits 3 without it.
+The bundle holds schedules, environments and subscriptions. It is read from `strait.bundle.yaml`, then `.yml`, then `.json` in the current folder, or from the file you pass. `apply` applies exactly the diff it printed: the server refuses with 409 if the project or the bundle changed in between. Nothing is deleted. Without a terminal, `apply` needs `--yes` and exits 3 without it.
 
 ## GitHub Actions example
 
+The job must have `strait` [installed](/getting-started/installation).
+
 ```yaml
-- run: strait sync --url "$APP_URL/api/strait" --env production --wait-ready 2m
-  env:
-    STRAIT_API_KEY: ${{ secrets.STRAIT_API_KEY }}
-    STRAIT_PROJECT: ${{ vars.STRAIT_PROJECT }}
-    STRAIT_SERVER: ${{ vars.STRAIT_SERVER }}
-- run: strait apply --env production --yes
-  env:
-    STRAIT_API_KEY: ${{ secrets.STRAIT_API_KEY }}
-    STRAIT_PROJECT: ${{ vars.STRAIT_PROJECT }}
-    STRAIT_SERVER: ${{ vars.STRAIT_SERVER }}
+env:
+  STRAIT_API_KEY: ${{ secrets.STRAIT_API_KEY }}
+  STRAIT_PROJECT: ${{ vars.STRAIT_PROJECT }}
+  STRAIT_SERVER: ${{ vars.STRAIT_SERVER }}
+steps:
+  - run: strait sync --url "$APP_URL/api/strait" --env production --wait-ready 2m
+  - run: strait apply --env production --yes
 ```
 
-Use exit codes to branch: 4 is a bad key, 7 is an invalid bundle, 8 is a server or network failure worth retrying.
+Use exit codes to branch: 4 is a bad key or a missing permission, 7 is an invalid request or bundle, 8 is a server or network failure.

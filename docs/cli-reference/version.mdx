@@ -8,11 +8,13 @@ strait version [--short] [--check-server]
 strait --version
 ```
 
-`strait --version` prints one line, `strait version X.Y.Z`.
+Prints the version, commit, build date, Go version and platform. `strait --version` prints one line, `strait version X.Y.Z`.
 
 | Flag | Meaning |
 |---|---|
 | `--short` | print only the version number |
 | `--check-server` | read the server's `/health` and compare its minimum CLI version |
 
-Exit 3 with the code `upgrade_required` means upgrade the CLI.
+`--check-server` adds a `server` object with `reachable` and, when the server answers, `compatible`. It exits 0 even when the server is down or the CLI is too old, so read those fields.
+
+Other commands exit 3 with the code `upgrade_required` when a call fails because this CLI is too old: upgrade it.

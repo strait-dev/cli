@@ -7,12 +7,12 @@ description: "Send events to Strait"
 strait events send --source s [--key k] [--payload json | -f k=v] [--dedupe-key K]
 ```
 
-Sends an event to an event source, to the waits on a key, or both.
+Sends an event to an event source, to the waits on a key, or both. Pass `--source`, `--key` or both, else it exits 3.
 
 | Flag | Meaning |
 |---|---|
 | `--source` | the event source |
 | `--key` | also send the event to every wait on this key |
 | `--payload` | the payload as JSON, or `-` for stdin |
-| `-f, --field` | a payload field as `name=value`; repeatable |
+| `-f, --field` | a payload field as `name=value`; merged over `--payload`; repeatable |
 | `--dedupe-key` | name the event for 24 hours so a repeat does not do the work twice |

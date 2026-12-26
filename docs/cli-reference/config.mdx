@@ -8,4 +8,4 @@ strait config path
 strait config edit [--editor cmd]
 ```
 
-`path` prints the config file in use: `.strait.yaml` in the current folder, else `~/.config/strait/config.yaml`. `edit` opens it. The editor is `--editor`, else `$EDITOR`, else `vi`.
+`path` prints the config file in use: the `--config` file, else `.strait.yaml` in the current folder, else `~/.config/strait/config.yaml`. `edit` opens it, and creates it if it does not exist. The editor is `--editor`, else `$EDITOR`, else `vi`. `edit` needs a terminal and exits 3 without one.

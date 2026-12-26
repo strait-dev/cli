@@ -9,4 +9,10 @@ strait diff [bundle-file] [--env e]
 
 Reads the bundle (YAML or JSON), asks the server to check it against the project and prints what an apply would CREATE, UPDATE or SKIP, with the fields that change. A problem in the bundle is named with its path, such as `resources.jobs[2].slug`. Nothing is written. The output has a checksum that `apply` sends back.
 
-The answer has `file`, `environment`, `checksum`, `applied`, `created`, `updated`, `skipped`, `failed` and `diff` (rows with `action`, `resource_type`, `slug`, `path` and `fields`).
+| Flag | Meaning |
+|---|---|
+| `--env` | the environment you mean; it is only named in the output (the bundle API is project-wide) |
+
+The answer has `file`, `environment` (with `--env`), `checksum`, `applied`, `created`, `updated`, `skipped`, `failed` and `diff` (rows with `action`, `resource_type`, `slug`, `path`, `fields` and sometimes `details`). A problem in the bundle exits 7.
+
+The key needs `deployments:read` and the read permission of each kind of resource in the bundle. A key bound to one environment is refused.

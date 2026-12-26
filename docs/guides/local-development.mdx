@@ -3,17 +3,17 @@ title: "Local development"
 description: "Run the stack and your app on your machine, and test offline"
 ---
 
-`strait dev` needs Docker. It starts a local Strait stack (the Strait server in all mode, Postgres and Redis) and then runs the `dev` script of your `package.json` with the stack's settings in its environment: `STRAIT_API_URL`, `STRAIT_API_KEY`, `STRAIT_WORKER_ADDR` and `STRAIT_SIGNING_SECRET`.
+`strait dev` needs Docker. It starts a local stack (Strait, Postgres and Redis), then runs the `dev` script of your `package.json` with these settings in its environment: `STRAIT_API_URL`, `STRAIT_API_KEY`, `STRAIT_WORKER_ADDR` and `STRAIT_SIGNING_SECRET`.
 
-`dev` needs no key from you. It uses the key of its own local server and never reads or sends the one you signed in with. The stack's key and signing secret are kept in the OS keychain (else a 0600 file), never in `dev.json`.
+You need no key. The stack has its own key, and `dev` never reads or sends the one you signed in with. The stack's key and signing secret are kept in the OS keychain, else in a 0600 file.
 
-## At a terminal
+## In the foreground
 
 ```bash
 strait dev
 ```
 
-Stack and app run in the foreground. Ctrl-C stops the app, drains the runs in flight and removes the stack. Exit code 0. If the app exits on its own, the stack stops and the exit code is the app's.
+Ctrl-C stops the app, finishes the runs in flight and removes the stack, with exit code 0. If the app exits on its own, the stack stops and the exit code is the app's.
 
 ## In the background
 
@@ -26,6 +26,14 @@ strait dev logs --app --follow
 strait dev stop
 ```
 
+## How your app is registered
+
+When the app answers, `dev` syncs `http://localhost:$PORT/api/strait` to the `development` environment. The app gets a free `PORT` unless `PORT` is set. A wrangler project answers on 8787 and a Netlify one on 8888. `--app-url` names another URL.
+
+The foreground `dev` syncs again every few seconds. After `--detach`, run `strait dev sync` when you add or rename a workflow.
+
+A worker app (it imports `@strait/ts/worker` and no `@strait/ts/serve` entry) has no URL. `dev` waits for its worker to connect. See [dev](/cli-reference/dev).
+
 ## Your own app, or a one-off script
 
 ```bash
@@ -34,7 +42,7 @@ strait dev exec -- npm run dev
 strait dev exec -- node scripts/seed.js
 ```
 
-`exec` adds the four settings to the environment of one command, passes its output through with secrets removed and exits with its code. It exits 5 with the code `dev_not_running` when there is no stack.
+`exec` adds the four settings to one command, passes its output through with secrets removed and exits with its code. It exits 5 with `dev_not_running` when there is no stack. To register an app you run this way, use `strait dev sync --app-url <its serve URL>`.
 
 ## The image
 
@@ -47,8 +55,4 @@ strait test
 strait test -- --reporter=verbose
 ```
 
-Runs the `test` script with `STRAIT_TEST=1` and without any key or server address, so the tests use the SDK's in-memory engine: no key, no network, no Docker. Without a `test` script the exit code is 3.
-
-## Dev errors
-
-`docker_missing`, `docker_not_running`, `port_in_use`, `image_not_found`. Each has a hint.
+Runs the `test` script with `STRAIT_TEST=1` and without the four settings, so tests use the in-memory engine of the SDK: no key, no network, no Docker. Without a `test` script the exit code is 3.

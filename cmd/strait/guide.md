@@ -7,10 +7,12 @@ exist in this build.
 
 ## What Strait is
 
-Strait runs durable background work: workflows, jobs, schedules, events, retries and approvals. The code runs
-on the customer's own infrastructure (Vercel, Cloudflare, AWS Lambda, Netlify, an Express server or a worker).
-Strait calls it, saves the result of every step, and keeps the run alive across failures. The host deploys
-the code; this CLI scaffolds, runs the stack locally, operates runs, and tells Strait which code is live.
+Strait is an open source durable execution engine: durable workflows for AI agents and humans. It runs
+workflows, jobs and pipelines, and saves the result of each step, so a run goes on where it stopped after a
+crash, a restart or a deploy. A step runs at least once: the one that was running during a crash can run again.
+Strait never runs the code: it calls the app over HTTP (on Vercel, Cloudflare, AWS Lambda, Netlify or an
+Express server), or sends runs to a worker that connects to it. The host deploys the code; this CLI scaffolds,
+runs the stack locally, operates runs, and tells Strait which code is live.
 
 ## The loop
 

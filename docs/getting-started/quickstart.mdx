@@ -1,58 +1,52 @@
 ---
 title: "Quickstart"
-description: "From sign in to a synced deploy in five minutes"
+description: "Run your first workflow on your machine"
 ---
 
-You need the CLI ([install](/getting-started/installation)), Node.js for the scaffolded project, and Docker for the local stack.
+You need the CLI ([install](/getting-started/installation)), Node.js and Docker. You do not need an API key or `strait login` for this page.
 
 <Steps>
-  <Step title="Sign in">
+  <Step title="Create a project">
     ```bash
-    strait login
+    strait init ./hello-app --host express
+    cd hello-app
+    npm install
     ```
-    A browser opens and you approve the code shown in the terminal. In CI and in agents, set `STRAIT_API_KEY` instead and nothing is stored. Check who you are with `strait whoami`.
+    This writes a TypeScript project on `@strait/ts`: one workflow, one test, the `dev` and `test` scripts, an `AGENTS.md` section and a skill file. It never overwrites a file. The other hosts are `cloudflare`, `lambda`, `netlify` and `vercel`.
   </Step>
-  <Step title="Scaffold a project">
+  <Step title="Start the local stack and your app">
     ```bash
-    strait init --host vercel
+    strait dev
     ```
-    Hosts: `cloudflare`, `express`, `lambda`, `netlify`, `vercel`. This writes one workflow, one test, the `dev` and `test` scripts, an `AGENTS.md` section and a skill file. It never overwrites a file.
-  </Step>
-  <Step title="Run the stack and your app locally">
-    ```bash
-    strait dev --detach
-    ```
-    This starts a local Strait server, Postgres and Redis in Docker, and the `dev` script of your project, in the background. It prints the status as JSON.
+    Docker pulls `ghcr.io/strait-dev/strait:v2` and runs Strait, Postgres and Redis. Then your `dev` script starts and the app is registered with the local server. Wait for the line that says `registered code version`. Keep this terminal open.
   </Step>
   <Step title="Trigger a run and wait for it">
+    In a second terminal:
+
     ```bash
     strait trigger hello --input '{"name":"Ada"}' --wait
-    strait runs steps <run-id>
     ```
-    `--wait` prints the final run, with its `result`. `runs steps` shows each step.
+    The run ends with status `completed` and its `result` holds the greeting. To see each step, run `strait runs steps <run-id>`.
+
+    A command with no key uses the running local stack. A key or a server you set wins over it, so this does not work if `STRAIT_API_KEY` or `STRAIT_SERVER` is set, or if you signed in before.
   </Step>
-  <Step title="Stop the stack">
-    ```bash
-    strait dev logs --app
-    strait dev stop
-    ```
-  </Step>
-  <Step title="Sync after your host deploys">
-    ```bash
-    strait sync --url https://app.example.com/api/strait --env production
-    ```
-    Strait calls your live endpoint and registers the code version and the workflows. Run it on every deploy: the same code answers `"changed": false` and exit 0.
-    <Note>
-    The server route for sync is still a proposal. Until it ships, `strait sync` fails with the error code `sync_not_supported` and exit 8.
-    </Note>
-  </Step>
-  <Step title="Apply the configuration bundle">
-    ```bash
-    strait diff
-    strait apply --env production --yes
-    ```
-    The bundle holds schedules, environments and subscriptions. `diff` shows what `apply` would create, update or skip.
+  <Step title="Stop">
+    Press Ctrl-C in the first terminal. It stops the app, then removes the stack.
   </Step>
 </Steps>
 
-Next: [use the CLI with an agent](/guides/agents), or read the [CI guide](/guides/ci-cd).
+## For coding agents
+
+An agent cannot hold a foreground process. It uses the same loop in the background:
+
+```bash
+strait dev --detach
+strait trigger hello --input '{"name":"Ada"}' --wait
+strait dev stop
+```
+
+## Next
+
+- [Local development](/guides/local-development)
+- [Use the CLI with a coding agent](/guides/agents)
+- [CI and deploys](/guides/ci-cd): tell Strait which code is live after your host deploys

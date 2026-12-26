@@ -8,8 +8,8 @@ CLI 0.2.0 and later need Strait 2.0 or later. Strait 1.x needs CLI 0.1.x.
 ## What changed
 
 - The CLI never deploys. Your host ships the code, then `strait sync` tells Strait which code is live.
-- Every v1 command was removed. `strait api call <operation-id>` reaches what they reached.
-- `--ci`, `--non-interactive`, `--verbose` and `--api-key` are gone. The CLI never prompts without a terminal, and the key comes from `STRAIT_API_KEY` or the keyring.
+- The 0.1.x commands were removed, renamed or rebuilt. `strait api call <operation-id>` reaches the rest of the API.
+- `--ci`, `--non-interactive`, `--verbose` and `--api-key` are gone. The CLI never prompts without a terminal. The key comes from `STRAIT_API_KEY`, the config file or `strait login`.
 - Exit codes 9 and 10 were added for waited-for runs.
 - Errors use one shape: `{"error": {"code", "message", "field", "hint", "request_id"}}`.
 
@@ -20,8 +20,9 @@ CLI 0.2.0 and later need Strait 2.0 or later. Strait 1.x needs CLI 0.1.x.
 | `strait auth login` | `strait login` |
 | `strait auth whoami` | `strait whoami` |
 | `strait jobs trigger <job>` | `strait trigger <job>` |
-| `strait runs get <id>` | `strait runs get <id>` |
-| `strait runs cancel <id>` | `strait runs cancel <id>` |
+| `strait runs list`, `get`, `cancel` | unchanged |
+| `strait runs events <run>` | `strait runs logs <run-id>` |
+| `strait workflow-runs steps list` | `strait runs steps <run-id>` |
 | `strait workflows trigger <wf>` | `strait trigger <wf>` |
 | `strait sync` (from `strait.json`) | `strait sync --url <serve URL> --env <env>` |
 | `strait deploy push` | removed: your host deploys; run `strait sync` after it |

@@ -10,4 +10,6 @@ strait alias delete failed
 strait failed
 ```
 
-`set <name> <expansion>` stores the alias in the home config file (`~/.config/strait/config.yaml`). `list` prints them. `delete <name>` removes one.
+`set <name> <expansion>` stores the alias in the home config file (`~/.config/strait/config.yaml`). `list` prints the aliases. `delete <name>` removes one.
+
+An alias works only as the first word after `strait`. The expansion is split on spaces, so it cannot hold a quoted value that has spaces. Words you type after the alias are added to the end.

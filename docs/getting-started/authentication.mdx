@@ -3,31 +3,40 @@ title: "Authentication"
 description: "Sign in, API keys, where keys are stored, and contexts"
 ---
 
+The local stack of `strait dev` needs no key from you. You need one for any other server.
+
 ## Browser login
 
 ```bash
 strait login
 ```
 
-`login` runs the device flow: it prints a code and a URL, opens the browser and waits until you approve. It needs a terminal. Without one (a script, `CI=true`) it exits 4 and opens no browser.
+`login` prints a code and a URL, opens the browser and waits until you approve. It needs a terminal. Without one (a script, `CI=true`) it exits 4 and opens no browser.
 
 ## Keys for CI and agents
 
-Set the key in the environment. Nothing is stored and it wins over anything stored.
+Set the key in the environment. Nothing is stored, and it wins over any stored key.
 
 ```bash
 export STRAIT_API_KEY=...
 ```
 
-To store a key instead, read it from stdin. The CLI checks it with `GET /v2/me` and never prints it.
+To store a key, pipe it on stdin. The CLI checks it with `GET /v2/me` and never prints it.
 
 ```bash
 printf '%s' "$KEY" | strait login --with-token
 ```
 
-## Where a key is stored
+## Where a key comes from
 
-Order of lookup: `STRAIT_API_KEY`, the OS keychain, then a credentials file of mode 0600 named `strait/credentials` in your user config folder (`~/.config` on Linux, `~/Library/Application Support` on macOS), in a folder of mode 0700. The file is used when there is no keychain, such as in a container. A credentials file that others can read is refused with the code `credentials_file_mode`; the hint says to run `chmod 600`.
+The CLI takes the first of these:
+
+1. `STRAIT_API_KEY`
+2. `api_key` in the config file
+3. the OS keychain
+4. the credentials file, used when there is no keychain, such as in a container
+
+The credentials file is `strait/credentials` in `$XDG_CONFIG_HOME`, else `~/.config` (on Windows, your user config folder). Its mode is 0600. A file that others can read is refused with the code `credentials_file_mode`, and the hint says to run `chmod 600`.
 
 ## Who am I
 
@@ -35,7 +44,7 @@ Order of lookup: `STRAIT_API_KEY`, the OS keychain, then a credentials file of m
 strait whoami
 ```
 
-Prints the kind of key (`user`, `oidc_machine` or `internal`), the id, the project, the environment, the role and the permissions. It also says where the key comes from: `env`, `config`, `keychain` or `file`. The key itself is never printed.
+Prints the kind of key (`user`, `api_key`, `oidc_machine` or `internal`), the id, the project, the environment, the role and the permissions. It also says where the key comes from: `env`, `config`, `keychain`, `file` or `dev` (the local stack). It never prints the key.
 
 ## Sign out
 
@@ -43,11 +52,11 @@ Prints the kind of key (`user`, `oidc_machine` or `internal`), the id, the proje
 strait logout
 ```
 
-Removes the stored key of the context. It succeeds when there is none. It cannot unset `STRAIT_API_KEY` and says so when that is set.
+Removes the stored key of the context. It succeeds when there is none. It cannot unset `STRAIT_API_KEY`, and says so when that is set.
 
 ## Contexts
 
-A context is a server, a project and a format under a name.
+A context is a server, a project and a format under a name. Each context has its own stored key.
 
 ```bash
 strait context create staging --server https://api.staging.example --project proj_01

@@ -3,18 +3,18 @@ title: "Installation"
 description: "Install the strait CLI with Homebrew, go install or a release binary"
 ---
 
-## Homebrew (macOS and Linux)
+## Homebrew (macOS)
 
 ```bash
 brew trust strait-dev/tap
-brew install strait-dev/tap/strait
+brew install --cask strait-dev/tap/strait
 ```
 
-Homebrew installs from a third-party tap only after you trust it. `brew trust` is needed once per machine.
+Homebrew installs from a third-party tap only after you trust it. You run `brew trust` once per machine.
 
 ## Go
 
-Needs Go 1.27 or newer.
+Needs Go 1.27.5 or newer.
 
 ```bash
 go install github.com/strait-dev/cli/cmd/strait@latest
@@ -22,7 +22,7 @@ go install github.com/strait-dev/cli/cmd/strait@latest
 
 ## Release binaries
 
-Download a binary for darwin, linux or windows from [GitHub Releases](https://github.com/strait-dev/cli/releases) and put it on your `PATH`.
+Download a binary for macOS, Linux or Windows from [GitHub Releases](https://github.com/strait-dev/cli/releases) and put it on your `PATH`.
 
 ## Check the install
 
@@ -31,10 +31,10 @@ strait version
 strait version --check-server
 ```
 
-`--check-server` reads the `/health` of your server and says whether this CLI is new enough for it. An exit code of 3 with the error code `upgrade_required` means you must upgrade the CLI.
+`--check-server` reads `/health` on your server. In the answer, `server.compatible: false` means you must upgrade the CLI. Other commands that the server refuses for this reason exit 3 with the code `upgrade_required`.
 
 <Warning>
-CLI 0.2.0 and later need Strait 2.0 or later. If a call to `/v2/me` answers 404, the server is Strait 1.x: install CLI 0.1.x instead.
+CLI 0.2.0 and later need Strait 2.0 or later. If `/v2/me` answers 404, the server is Strait 1.x: install CLI 0.1.x.
 </Warning>
 
 ## Shell completion

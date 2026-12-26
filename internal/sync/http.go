@@ -8,7 +8,7 @@ import (
 	"github.com/strait-dev/cli/internal/api"
 )
 
-// Route is the sync route of the server. See docs/proposals/sync-route.md.
+// Route is the sync route of the server.
 const Route = "/v2/endpoints/sync"
 
 // HTTPServer is the Server over the base client: operation sync-endpoint of the

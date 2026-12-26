@@ -16,7 +16,7 @@ Run it in CI after the host deploy. Strait makes a signed describe call to your 
 | `--wait-ready` | poll the URL until it answers (any status below 500), for at most this long, before syncing |
 | `--with-signing-secret` | send the app's signing secret, read from `STRAIT_SIGNING_SECRET` |
 
-- The same code version with the same definitions answers `"changed": false` and exits 0.
+- The same code version with the same definitions answers `"changed": false` (status `unchanged`) and exits 0.
 - A retry after a network error registers nothing twice.
 - Workflows the endpoint no longer has are listed in `missing_workflows` and stay on the server: sync removes nothing.
 - A job or workflow that is `updated` lists its `changed_fields`, such as `timeout`.
@@ -34,18 +34,23 @@ STRAIT_SIGNING_SECRET=... strait sync --url https://app.example.com/api/strait -
 
 The key then needs the `secrets:write` permission. Without `--with-signing-secret` the secret is never sent, even when the variable is set, so a CI key without `secrets:write` keeps working on every other sync. The secret is read only from the environment and never printed. It must be 32 to 4096 bytes.
 
-- `signing_secret_required` (exit 7): the endpoint is new to Strait. Run again with `--with-signing-secret`.
-- `describe_signature_invalid` (exit 8): the endpoint refused Strait's signature, so Strait and the app hold different secrets.
-
 ## Permissions
 
 A sync needs `deployments:write`. When it changes the schedules your code declares, the key also needs `schedules:write`, and `jobs:trigger` or `workflows:trigger` for each job or workflow whose schedules change.
 
-- `forbidden` (exit 4): the key lacks a permission, and the message names it. Nothing was changed.
-- `describe_invalid` (exit 7): the server cannot read a definition of the app, such as a schedule's cron, and `field` names it, such as `jobs[0].schedules[1]`. Nothing was changed.
+## Errors
 
-The answer has `environment`, `code_version`, `url`, `per_build_url`, `status`, `workflows`, `jobs`, `schedules`, `missing_workflows` and `changed`.
+| Code | Exit | Meaning |
+|---|---|---|
+| `signing_secret_required` | 7 | the endpoint is new to Strait: run again with `--with-signing-secret` |
+| `describe_signature_invalid` | 8 | the endpoint refused Strait's signature: Strait and the app hold different secrets |
+| `describe_invalid` | 7 | the server cannot read a definition of the app, such as a schedule's cron; `field` names it, such as `jobs[0].schedules[1]` |
+| `forbidden` | 4 | the key lacks a permission, which the message names |
+| `ssrf_blocked` | 7 | Strait refuses to call that address |
+| `environment_not_found` | 5 | the project has no such environment |
+| `endpoint_unreachable` | 8 | the URL did not answer |
+| `sync_not_supported` | 8 | the server has no sync route (`POST /v2/endpoints/sync`): upgrade it |
 
-<Note>
-A server with no sync route (`POST /v2/endpoints/sync`) fails with the error code `sync_not_supported` and exit 8. Other codes: `environment_not_found`, `endpoint_unreachable`, `describe_signature_invalid`, `signing_secret_required`, `describe_invalid`, `forbidden`.
-</Note>
+A refused sync changes nothing.
+
+The answer has `environment`, `code_version`, `url`, `per_build_url`, `status`, `workflows`, `jobs`, `schedules`, `missing_workflows` and `changed`. On a terminal it is printed as lines.

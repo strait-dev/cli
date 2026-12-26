@@ -4,11 +4,14 @@ description: "Common problems and the command that fixes them"
 ---
 
 <AccordionGroup>
-  <Accordion title="Exit 4, code no_key">
+  <Accordion title="Exit 4, code authentication_required">
     No key was found. Run `strait login` at a terminal, or set `STRAIT_API_KEY`. `strait whoami` shows where the key comes from.
   </Accordion>
   <Accordion title="login exits 4 in CI">
     `login` needs a terminal. In CI set `STRAIT_API_KEY`, or store a key with `printf '%s' "$KEY" | strait login --with-token`.
+  </Accordion>
+  <Accordion title="A command goes to another server, not the local stack">
+    A key or a server you set wins over the local stack. Unset `STRAIT_API_KEY` and `STRAIT_SERVER`. If you signed in before, run `strait whoami` to see the server and where the key comes from.
   </Accordion>
   <Accordion title="A call to /v2/me answers 404">
     The server is Strait 1.x. CLI 0.2.0 and later need Strait 2.0 or later. Install CLI 0.1.x for Strait 1.x.
@@ -17,27 +20,30 @@ description: "Common problems and the command that fixes them"
     The server asks for a newer CLI. Upgrade it. `strait version --check-server` shows the minimum.
   </Accordion>
   <Accordion title="sync says sync_not_supported">
-    The server is older than the sync route. Upgrade the server, or register code with `strait api call` until you do.
+    The server has no sync route. Upgrade the server.
+  </Accordion>
+  <Accordion title="sync says signing_secret_required">
+    Set `STRAIT_SIGNING_SECRET` to the app's value and add `--with-signing-secret`.
   </Accordion>
   <Accordion title="dev cannot start">
-    Check the code: `docker_missing` (install Docker), `docker_not_running` (start it), `port_in_use` (pass `--api-port` and `--worker-port`), `image_not_found` (pass `--image <ref>` or set `STRAIT_DEV_IMAGE`).
+    Check the code: `docker_missing` (install Docker), `docker_not_running` (start it), `port_in_use` (pass other ports with `--api-port` and `--worker-port`), `dev_already_running` (run `strait dev stop`), `image_not_found` (check your network, or pass `--image <ref>`).
   </Accordion>
   <Accordion title="dev on Linux: the server cannot reach your app (ufw)">
-    The local server runs in Docker and calls your app on this machine through `host.docker.internal`. On Linux, the ufw firewall drops that traffic by default, so runs never reach the app and `strait sync` to a local URL fails with `endpoint_unreachable`. Allow Docker's networks, which use 172.16.0.0/12 by default:
+    The local server runs in Docker and calls your app on this machine through `host.docker.internal`. On Linux, the ufw firewall drops that traffic by default, so runs never reach the app and the sync of a local URL fails with `endpoint_unreachable`. Allow Docker's networks, which use 172.16.0.0/12 by default:
 
     ```bash
     sudo ufw allow in from 172.16.0.0/12
     ```
 
-    If Docker is set to other address ranges, allow those instead: `docker network inspect strait-dev --format '{{range .IPAM.Config}}{{.Subnet}}{{end}}'` shows the one in use. macOS and Windows with Docker Desktop are not affected.
+    If Docker uses other address ranges, allow those instead. `docker network inspect strait-dev --format '{{range .IPAM.Config}}{{.Subnet}}{{end}}'` shows the one in use. macOS and Windows with Docker Desktop are not affected.
   </Accordion>
   <Accordion title="trigger says the slug matches a workflow and a job">
-    That is a usage error (exit 3) that lists both. Trigger by id (`wf_...` or `job_...`), or narrow with `--env`.
+    This is a usage error (exit 3) that lists both. Trigger by id (`wf_...` or `job_...`), or narrow with `--env`.
   </Accordion>
   <Accordion title="The credentials file is refused">
     Run `chmod 600` on the path in the error.
   </Accordion>
-  <Accordion title="Exit 8 after retries">
-    The server failed or is unreachable. Check `--server` and your network, or run `strait --debug <command>` to print each request's method, path and status to stderr.
+  <Accordion title="Exit 8">
+    The server failed or cannot be reached. Check `--server` and your network. `strait --debug <command>` prints the method, path and status of each request to stderr.
   </Accordion>
 </AccordionGroup>

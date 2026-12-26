@@ -9,4 +9,6 @@ strait dead-letters replay <run-id> [--from start|unfinished|step] [--step step_
 strait dead-letters purge <run-id> --yes
 ```
 
-`replay` makes a new run. `purge` deletes for good: without `--yes` and without a terminal it exits 3 and does nothing.
+`replay` makes a new run and prints it. `--from` works as in [runs replay](/cli-reference/runs). A dead letter can be replayed once: a second replay exits 6.
+
+`purge` deletes for good. On a terminal it asks first. Without a terminal and without `--yes`, it exits 3 and does nothing.

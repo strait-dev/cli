@@ -1,16 +1,16 @@
 # Strait CLI
 
-> Command-line interface for Strait: run, inspect and operate durable background work from a terminal, a script or a coding agent.
+> The command line of Strait, the open source durable execution engine: durable workflows for AI agents and humans.
 
-Strait runs on your infrastructure. Your host ships the code; the CLI never deploys. CLI 0.2.0 and later need Strait 2.0 or later; Strait 1.x needs CLI 0.1.x.
+You host Strait, and it never runs your code: it calls your app or a worker. The CLI never builds or deploys code. CLI 0.2.0 and later need Strait 2.0 or later; Strait 1.x needs CLI 0.1.x.
 
 Agents: run `strait guide` first. It is embedded in the binary and holds the loop, the error shape and the exit codes; `strait commands --json` gives every flag.
 
 ## Docs
 
-- [Strait CLI](index.mdx): Run, inspect and operate Strait from a terminal, a script or a coding agent
+- [Strait CLI](index.mdx): Durable workflows for AI agents and humans. Run and operate Strait from a terminal, a script or a coding agent.
 - [Installation](getting-started/installation.mdx): Install the strait CLI with Homebrew, go install or a release binary
-- [Quickstart](getting-started/quickstart.mdx): From sign in to a synced deploy in five minutes
+- [Quickstart](getting-started/quickstart.mdx): Run your first workflow on your machine
 - [Authentication](getting-started/authentication.mdx): Sign in, API keys, where keys are stored, and contexts
 - [Use the CLI with a coding agent](guides/agents.mdx): How an agent discovers, drives and recovers with the strait CLI
 - [Local development](guides/local-development.mdx): Run the stack and your app on your machine, and test offline
