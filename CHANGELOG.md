@@ -9,6 +9,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - `strait guide` describes Strait as it is now: an open source durable execution engine that runs workflows, jobs and pipelines, calls your app or a worker, and runs each step at least once.
+- The help of `runs get`, `trigger` and `apply` says what they print and hold: `runs get` and `trigger --wait` show one row on a terminal and the whole run off it; `--input` and `--input-file` cannot be used together; a bundle holds jobs, workflows, pipelines, schedules, environments, job groups and webhook subscriptions.
+
+### Fixed
+
+- `strait context create --format`, `--server` and `--project` set the context only. They also counted as the global flags, so `strait context create prod --format yaml | cat` printed a table instead of JSON.
 
 ## [0.3.3] - 2026-12-26
 

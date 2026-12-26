@@ -218,17 +218,24 @@ func (s *appState) warnIgnoredServer(resolved cliconfig.Resolved, path string) {
 // fix it.
 func (s *appState) checkNamedFormat(cmd *cobra.Command) error {
 	opts := s.opts
-	opts.formatNamed = cmd.Flags().Changed("format") || (s.env.Getenv != nil && strings.TrimSpace(s.env.Getenv("STRAIT_FORMAT")) != "")
+	opts.formatNamed = rootFlagChanged(cmd, "format") || (s.env.Getenv != nil && strings.TrimSpace(s.env.Getenv("STRAIT_FORMAT")) != "")
 	if !opts.formatNamed {
 		return nil
 	}
 	return formatUsage(output.CheckOptions(output.Options{Format: opts.outputFormat, Template: opts.outputTpl, JSONPath: opts.outputPath}))
 }
 
+// rootFlagChanged reports whether the global flag name was set. A command's own flag of the same name, such
+// as --format, --server and --project of `context create`, hides the global one and does not count.
+func rootFlagChanged(cmd *cobra.Command, name string) bool {
+	f := cmd.Root().PersistentFlags().Lookup(name)
+	return f != nil && f.Changed
+}
+
 // resolveInput is what the settings of one run are resolved from: the flags of cmd, the config and the environment.
 func (s *appState) resolveInput(cmd *cobra.Command, cfg *cliconfig.File, local bool) cliconfig.ResolveInput {
 	opts := s.opts
-	changed := func(name string) bool { return cmd.Flags().Changed(name) }
+	changed := func(name string) bool { return rootFlagChanged(cmd, name) }
 	return cliconfig.ResolveInput{
 		Flags: map[string]string{
 			"server": opts.serverURL, "project": opts.projectID, "format": opts.outputFormat, fieldContext: opts.contextName,

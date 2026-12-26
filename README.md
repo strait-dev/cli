@@ -68,7 +68,7 @@ strait trigger hello --input '{"name":"Ada"}' --wait
 | Decide a pipeline step that waits for a person | `strait approvals` |
 | Send an event | `strait events send` |
 | Tell Strait which code is live, in CI after your host deploys | `strait sync --url <serve URL> --env <env>` |
-| Apply schedules, environments and subscriptions from a bundle | `strait diff`, `strait apply` |
+| Apply jobs, schedules, environments and more from a bundle | `strait diff`, `strait apply` |
 | Call any API operation | `strait api list`, `strait api describe`, `strait api call` |
 | Sign in to a server | `strait login`, `strait context` |
 

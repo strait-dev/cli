@@ -80,7 +80,7 @@ func newApplyCommand(state *appState) *cobra.Command {
 	)
 	cmd := &cobra.Command{
 		Use:   "apply [bundle-file]",
-		Short: "Apply the project's configuration bundle (schedules, environments, subscriptions)",
+		Short: "Apply the project's configuration bundle: jobs, workflows, pipelines, schedules, environments and more",
 		Long: `Checks the bundle (as "strait diff" does), prints the diff, then applies exactly that diff: it sends the
 checksum of the check, and the server refuses with 409 if the project or the bundle changed since. Nothing is
 deleted. The bundle is applied all or none.
