@@ -6,14 +6,18 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [0.3.4] - 2026-12-27
+
 ### Changed
 
-- `strait guide` describes Strait as it is now: an open source durable execution engine that runs workflows, jobs and pipelines, calls your app or a worker, and runs each step at least once.
+- The README, the docs and `strait guide` describe Strait as it is now, with the new brand: an open source durable execution engine that runs workflows, jobs and pipelines, calls your app or a worker, and runs each step at least once.
+- The API file is the one of strait 2.0.1 (c8d94f665, 337 operations, no change for the CLI): `strait api describe` says that approval routes and a pipeline's `version_policy` have no effect today, how a step without a backoff retries, and that resuming a job group starts only the jobs its pause stopped.
 - The help of `runs get`, `trigger` and `apply` says what they print and hold: `runs get` and `trigger --wait` show one row on a terminal and the whole run off it; `--input` and `--input-file` cannot be used together; a bundle holds jobs, workflows, pipelines, schedules, environments, job groups and webhook subscriptions.
 
 ### Fixed
 
 - `strait context create --format`, `--server` and `--project` set the context only. They also counted as the global flags, so `strait context create prod --format yaml | cat` printed a table instead of JSON.
+- `brew install strait-dev/tap/strait` installs this CLI again: the tap no longer has the old 0.1.0 formula. If `strait version` says 0.1.0, run `brew uninstall strait`, then install again.
 
 ## [0.3.3] - 2026-12-26
 
