@@ -3224,7 +3224,9 @@ type CreatePipelineRequest struct {
 	Tags          *map[string]string     `json:"tags,omitempty"`
 	TimeoutSecs   *int64                 `json:"timeout_secs,omitempty"`
 	UndoOnFailure *bool                  `json:"undo_on_failure,omitempty"`
-	VersionPolicy *string                `json:"version_policy,omitempty"`
+
+	// VersionPolicy Has no effect today: a pipeline run always keeps the version it started with.
+	VersionPolicy *string `json:"version_policy,omitempty"`
 }
 
 // CreateProjectRequest defines model for CreateProjectRequest.
@@ -5211,17 +5213,19 @@ type PipelineStepRequest struct {
 	EventEmitKey        *string   `json:"event_emit_key,omitempty"`
 
 	// EventFilterExpr For a wait_for_event step: only an event whose payload matches resolves it.
-	EventFilterExpr       any     `json:"event_filter_expr,omitempty"`
-	EventKey              *string `json:"event_key,omitempty"`
-	EventNotifyUrl        *string `json:"event_notify_url,omitempty"`
-	EventTimeoutSecs      *int64  `json:"event_timeout_secs,omitempty"`
-	ExpectedDurationSecs  *int64  `json:"expected_duration_secs,omitempty"`
-	JobId                 *string `json:"job_id,omitempty"`
-	MaxNestingDepth       *int64  `json:"max_nesting_depth,omitempty"`
-	OnFailure             *string `json:"on_failure,omitempty"`
-	OutputTransform       *string `json:"output_transform,omitempty"`
-	Payload               any     `json:"payload,omitempty"`
-	ResourceClass         *string `json:"resource_class,omitempty"`
+	EventFilterExpr      any     `json:"event_filter_expr,omitempty"`
+	EventKey             *string `json:"event_key,omitempty"`
+	EventNotifyUrl       *string `json:"event_notify_url,omitempty"`
+	EventTimeoutSecs     *int64  `json:"event_timeout_secs,omitempty"`
+	ExpectedDurationSecs *int64  `json:"expected_duration_secs,omitempty"`
+	JobId                *string `json:"job_id,omitempty"`
+	MaxNestingDepth      *int64  `json:"max_nesting_depth,omitempty"`
+	OnFailure            *string `json:"on_failure,omitempty"`
+	OutputTransform      *string `json:"output_transform,omitempty"`
+	Payload              any     `json:"payload,omitempty"`
+	ResourceClass        *string `json:"resource_class,omitempty"`
+
+	// RetryBackoff How the delay between retries grows. When the step sets no delay setting, its runs retry as the job does.
 	RetryBackoff          *string `json:"retry_backoff,omitempty"`
 	RetryInitialDelaySecs *int64  `json:"retry_initial_delay_secs,omitempty"`
 
@@ -7093,7 +7097,9 @@ type UpdatePipelineRequest struct {
 	Tags                *map[string]string     `json:"tags"`
 	TimeoutSecs         *int64                 `json:"timeout_secs"`
 	UndoOnFailure       *bool                  `json:"undo_on_failure,omitempty"`
-	VersionPolicy       *string                `json:"version_policy"`
+
+	// VersionPolicy Has no effect today: a pipeline run always keeps the version it started with.
+	VersionPolicy *string `json:"version_policy"`
 }
 
 // UpdatePipelineResponseBody defines model for UpdatePipelineResponseBody.
@@ -9207,7 +9213,7 @@ type ClientInterface interface {
 
 	// ListApprovalRoutes List approval routes
 	//
-	// Returns the approval routes of the project, oldest first. Requires the approvals:read permission and a key that is not bound to an environment.
+	// Returns the approval routes of the project, oldest first. Routes have no effect today: no approval reads them, and the approvals of a pipeline step use the approvers of the step. Requires the approvals:read permission and a key that is not bound to an environment.
 	//
 	// Permission: `approvals:read`.
 	//
@@ -9216,7 +9222,7 @@ type ClientInterface interface {
 
 	// CreateApprovalRouteWithBody Create approval route
 	//
-	// Creates a route that says who decides the approvals of a tool, a risk tier or a tag, and how long they have. Requires the rbac:manage permission and a key that is not bound to an environment.
+	// Creates a route that says who decides the approvals of a tool, a risk tier or a tag, and how long they have. Routes have no effect today: no approval reads them, and the approvals of a pipeline step use the approvers of the step. Requires the rbac:manage permission and a key that is not bound to an environment.
 	//
 	// Permission: `rbac:manage`.
 	//
@@ -9227,7 +9233,7 @@ type ClientInterface interface {
 
 	// CreateApprovalRoute Create approval route
 	//
-	// Creates a route that says who decides the approvals of a tool, a risk tier or a tag, and how long they have. Requires the rbac:manage permission and a key that is not bound to an environment.
+	// Creates a route that says who decides the approvals of a tool, a risk tier or a tag, and how long they have. Routes have no effect today: no approval reads them, and the approvals of a pipeline step use the approvers of the step. Requires the rbac:manage permission and a key that is not bound to an environment.
 	//
 	// Permission: `rbac:manage`.
 	//
@@ -9238,7 +9244,7 @@ type ClientInterface interface {
 
 	// DeleteApprovalRoute Archive approval route
 	//
-	// Stops a route from matching new approvals. Those that already wait on it go on as they are. Requires the rbac:manage permission and a key that is not bound to an environment.
+	// Archives an approval route. Routes have no effect today: no approval reads them, and the approvals of a pipeline step use the approvers of the step. Requires the rbac:manage permission and a key that is not bound to an environment.
 	//
 	// Permission: `rbac:manage`.
 	//
@@ -9247,7 +9253,7 @@ type ClientInterface interface {
 
 	// GetApprovalRoute Get approval route
 	//
-	// Returns one approval route. Requires the approvals:read permission and a key that is not bound to an environment.
+	// Returns one approval route. Routes have no effect today: no approval reads them, and the approvals of a pipeline step use the approvers of the step. Requires the approvals:read permission and a key that is not bound to an environment.
 	//
 	// Permission: `approvals:read`.
 	//
@@ -9256,7 +9262,7 @@ type ClientInterface interface {
 
 	// UpdateApprovalRouteWithBody Replace approval route
 	//
-	// Replaces an approval route. Approvals that already wait keep their approvers and times, but somebody the route no longer names cannot answer them any more. When that leaves nobody, the admins of the project can. Requires the rbac:manage permission and a key that is not bound to an environment.
+	// Replaces an approval route. Routes have no effect today: no approval reads them, and the approvals of a pipeline step use the approvers of the step. Requires the rbac:manage permission and a key that is not bound to an environment.
 	//
 	// Permission: `rbac:manage`.
 	//
@@ -9267,7 +9273,7 @@ type ClientInterface interface {
 
 	// UpdateApprovalRoute Replace approval route
 	//
-	// Replaces an approval route. Approvals that already wait keep their approvers and times, but somebody the route no longer names cannot answer them any more. When that leaves nobody, the admins of the project can. Requires the rbac:manage permission and a key that is not bound to an environment.
+	// Replaces an approval route. Routes have no effect today: no approval reads them, and the approvals of a pipeline step use the approvers of the step. Requires the rbac:manage permission and a key that is not bound to an environment.
 	//
 	// Permission: `rbac:manage`.
 	//
@@ -10082,7 +10088,7 @@ type ClientInterface interface {
 
 	// ResumeJobGroup Resume all jobs in a group
 	//
-	// Resumes all paused jobs belonging to a specific job group.
+	// Resumes the jobs that a pause of the group stopped. A job that was paused on its own stays paused.
 	//
 	// Permission: `jobs:write`.
 	//
@@ -14089,7 +14095,7 @@ func (c *Client) RotateApiKey(ctx context.Context, apiKeyId string, body RotateA
 
 // ListApprovalRoutes List approval routes
 //
-// Returns the approval routes of the project, oldest first. Requires the approvals:read permission and a key that is not bound to an environment.
+// Returns the approval routes of the project, oldest first. Routes have no effect today: no approval reads them, and the approvals of a pipeline step use the approvers of the step. Requires the approvals:read permission and a key that is not bound to an environment.
 //
 // Permission: `approvals:read`.
 //
@@ -14108,7 +14114,7 @@ func (c *Client) ListApprovalRoutes(ctx context.Context, params *ListApprovalRou
 
 // CreateApprovalRouteWithBody Create approval route
 //
-// Creates a route that says who decides the approvals of a tool, a risk tier or a tag, and how long they have. Requires the rbac:manage permission and a key that is not bound to an environment.
+// Creates a route that says who decides the approvals of a tool, a risk tier or a tag, and how long they have. Routes have no effect today: no approval reads them, and the approvals of a pipeline step use the approvers of the step. Requires the rbac:manage permission and a key that is not bound to an environment.
 //
 // Permission: `rbac:manage`.
 //
@@ -14129,7 +14135,7 @@ func (c *Client) CreateApprovalRouteWithBody(ctx context.Context, contentType st
 
 // CreateApprovalRoute Create approval route
 //
-// Creates a route that says who decides the approvals of a tool, a risk tier or a tag, and how long they have. Requires the rbac:manage permission and a key that is not bound to an environment.
+// Creates a route that says who decides the approvals of a tool, a risk tier or a tag, and how long they have. Routes have no effect today: no approval reads them, and the approvals of a pipeline step use the approvers of the step. Requires the rbac:manage permission and a key that is not bound to an environment.
 //
 // Permission: `rbac:manage`.
 //
@@ -14150,7 +14156,7 @@ func (c *Client) CreateApprovalRoute(ctx context.Context, body CreateApprovalRou
 
 // DeleteApprovalRoute Archive approval route
 //
-// Stops a route from matching new approvals. Those that already wait on it go on as they are. Requires the rbac:manage permission and a key that is not bound to an environment.
+// Archives an approval route. Routes have no effect today: no approval reads them, and the approvals of a pipeline step use the approvers of the step. Requires the rbac:manage permission and a key that is not bound to an environment.
 //
 // Permission: `rbac:manage`.
 //
@@ -14169,7 +14175,7 @@ func (c *Client) DeleteApprovalRoute(ctx context.Context, approvalRouteId string
 
 // GetApprovalRoute Get approval route
 //
-// Returns one approval route. Requires the approvals:read permission and a key that is not bound to an environment.
+// Returns one approval route. Routes have no effect today: no approval reads them, and the approvals of a pipeline step use the approvers of the step. Requires the approvals:read permission and a key that is not bound to an environment.
 //
 // Permission: `approvals:read`.
 //
@@ -14188,7 +14194,7 @@ func (c *Client) GetApprovalRoute(ctx context.Context, approvalRouteId string, r
 
 // UpdateApprovalRouteWithBody Replace approval route
 //
-// Replaces an approval route. Approvals that already wait keep their approvers and times, but somebody the route no longer names cannot answer them any more. When that leaves nobody, the admins of the project can. Requires the rbac:manage permission and a key that is not bound to an environment.
+// Replaces an approval route. Routes have no effect today: no approval reads them, and the approvals of a pipeline step use the approvers of the step. Requires the rbac:manage permission and a key that is not bound to an environment.
 //
 // Permission: `rbac:manage`.
 //
@@ -14209,7 +14215,7 @@ func (c *Client) UpdateApprovalRouteWithBody(ctx context.Context, approvalRouteI
 
 // UpdateApprovalRoute Replace approval route
 //
-// Replaces an approval route. Approvals that already wait keep their approvers and times, but somebody the route no longer names cannot answer them any more. When that leaves nobody, the admins of the project can. Requires the rbac:manage permission and a key that is not bound to an environment.
+// Replaces an approval route. Routes have no effect today: no approval reads them, and the approvals of a pipeline step use the approvers of the step. Requires the rbac:manage permission and a key that is not bound to an environment.
 //
 // Permission: `rbac:manage`.
 //
@@ -15830,7 +15836,7 @@ func (c *Client) PauseJobGroup(ctx context.Context, jobGroupId string, reqEditor
 
 // ResumeJobGroup Resume all jobs in a group
 //
-// Resumes all paused jobs belonging to a specific job group.
+// Resumes the jobs that a pause of the group stopped. A job that was paused on its own stays paused.
 //
 // Permission: `jobs:write`.
 //
@@ -39626,7 +39632,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListApprovalRoutesWithResponse List approval routes
 	//
-	// Returns the approval routes of the project, oldest first. Requires the approvals:read permission and a key that is not bound to an environment.
+	// Returns the approval routes of the project, oldest first. Routes have no effect today: no approval reads them, and the approvals of a pipeline step use the approvers of the step. Requires the approvals:read permission and a key that is not bound to an environment.
 	//
 	// Permission: `approvals:read`.
 	//
@@ -39637,7 +39643,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateApprovalRouteWithBodyWithResponse Create approval route
 	//
-	// Creates a route that says who decides the approvals of a tool, a risk tier or a tag, and how long they have. Requires the rbac:manage permission and a key that is not bound to an environment.
+	// Creates a route that says who decides the approvals of a tool, a risk tier or a tag, and how long they have. Routes have no effect today: no approval reads them, and the approvals of a pipeline step use the approvers of the step. Requires the rbac:manage permission and a key that is not bound to an environment.
 	//
 	// Permission: `rbac:manage`.
 	//
@@ -39648,7 +39654,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateApprovalRouteWithResponse Create approval route
 	//
-	// Creates a route that says who decides the approvals of a tool, a risk tier or a tag, and how long they have. Requires the rbac:manage permission and a key that is not bound to an environment.
+	// Creates a route that says who decides the approvals of a tool, a risk tier or a tag, and how long they have. Routes have no effect today: no approval reads them, and the approvals of a pipeline step use the approvers of the step. Requires the rbac:manage permission and a key that is not bound to an environment.
 	//
 	// Permission: `rbac:manage`.
 	//
@@ -39659,7 +39665,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteApprovalRouteWithResponse Archive approval route
 	//
-	// Stops a route from matching new approvals. Those that already wait on it go on as they are. Requires the rbac:manage permission and a key that is not bound to an environment.
+	// Archives an approval route. Routes have no effect today: no approval reads them, and the approvals of a pipeline step use the approvers of the step. Requires the rbac:manage permission and a key that is not bound to an environment.
 	//
 	// Permission: `rbac:manage`.
 	//
@@ -39670,7 +39676,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetApprovalRouteWithResponse Get approval route
 	//
-	// Returns one approval route. Requires the approvals:read permission and a key that is not bound to an environment.
+	// Returns one approval route. Routes have no effect today: no approval reads them, and the approvals of a pipeline step use the approvers of the step. Requires the approvals:read permission and a key that is not bound to an environment.
 	//
 	// Permission: `approvals:read`.
 	//
@@ -39681,7 +39687,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateApprovalRouteWithBodyWithResponse Replace approval route
 	//
-	// Replaces an approval route. Approvals that already wait keep their approvers and times, but somebody the route no longer names cannot answer them any more. When that leaves nobody, the admins of the project can. Requires the rbac:manage permission and a key that is not bound to an environment.
+	// Replaces an approval route. Routes have no effect today: no approval reads them, and the approvals of a pipeline step use the approvers of the step. Requires the rbac:manage permission and a key that is not bound to an environment.
 	//
 	// Permission: `rbac:manage`.
 	//
@@ -39692,7 +39698,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateApprovalRouteWithResponse Replace approval route
 	//
-	// Replaces an approval route. Approvals that already wait keep their approvers and times, but somebody the route no longer names cannot answer them any more. When that leaves nobody, the admins of the project can. Requires the rbac:manage permission and a key that is not bound to an environment.
+	// Replaces an approval route. Routes have no effect today: no approval reads them, and the approvals of a pipeline step use the approvers of the step. Requires the rbac:manage permission and a key that is not bound to an environment.
 	//
 	// Permission: `rbac:manage`.
 	//
@@ -40583,7 +40589,7 @@ type ClientWithResponsesInterface interface {
 
 	// ResumeJobGroupWithResponse Resume all jobs in a group
 	//
-	// Resumes all paused jobs belonging to a specific job group.
+	// Resumes the jobs that a pause of the group stopped. A job that was paused on its own stays paused.
 	//
 	// Permission: `jobs:write`.
 	//
@@ -73299,7 +73305,7 @@ func (c *ClientWithResponses) RotateApiKeyWithResponse(ctx context.Context, apiK
 
 // ListApprovalRoutesWithResponse List approval routes
 //
-// Returns the approval routes of the project, oldest first. Requires the approvals:read permission and a key that is not bound to an environment.
+// Returns the approval routes of the project, oldest first. Routes have no effect today: no approval reads them, and the approvals of a pipeline step use the approvers of the step. Requires the approvals:read permission and a key that is not bound to an environment.
 //
 // Permission: `approvals:read`.
 //
@@ -73316,7 +73322,7 @@ func (c *ClientWithResponses) ListApprovalRoutesWithResponse(ctx context.Context
 
 // CreateApprovalRouteWithBodyWithResponse Create approval route
 //
-// Creates a route that says who decides the approvals of a tool, a risk tier or a tag, and how long they have. Requires the rbac:manage permission and a key that is not bound to an environment.
+// Creates a route that says who decides the approvals of a tool, a risk tier or a tag, and how long they have. Routes have no effect today: no approval reads them, and the approvals of a pipeline step use the approvers of the step. Requires the rbac:manage permission and a key that is not bound to an environment.
 //
 // Permission: `rbac:manage`.
 //
@@ -73333,7 +73339,7 @@ func (c *ClientWithResponses) CreateApprovalRouteWithBodyWithResponse(ctx contex
 
 // CreateApprovalRouteWithResponse Create approval route
 //
-// Creates a route that says who decides the approvals of a tool, a risk tier or a tag, and how long they have. Requires the rbac:manage permission and a key that is not bound to an environment.
+// Creates a route that says who decides the approvals of a tool, a risk tier or a tag, and how long they have. Routes have no effect today: no approval reads them, and the approvals of a pipeline step use the approvers of the step. Requires the rbac:manage permission and a key that is not bound to an environment.
 //
 // Permission: `rbac:manage`.
 //
@@ -73350,7 +73356,7 @@ func (c *ClientWithResponses) CreateApprovalRouteWithResponse(ctx context.Contex
 
 // DeleteApprovalRouteWithResponse Archive approval route
 //
-// Stops a route from matching new approvals. Those that already wait on it go on as they are. Requires the rbac:manage permission and a key that is not bound to an environment.
+// Archives an approval route. Routes have no effect today: no approval reads them, and the approvals of a pipeline step use the approvers of the step. Requires the rbac:manage permission and a key that is not bound to an environment.
 //
 // Permission: `rbac:manage`.
 //
@@ -73367,7 +73373,7 @@ func (c *ClientWithResponses) DeleteApprovalRouteWithResponse(ctx context.Contex
 
 // GetApprovalRouteWithResponse Get approval route
 //
-// Returns one approval route. Requires the approvals:read permission and a key that is not bound to an environment.
+// Returns one approval route. Routes have no effect today: no approval reads them, and the approvals of a pipeline step use the approvers of the step. Requires the approvals:read permission and a key that is not bound to an environment.
 //
 // Permission: `approvals:read`.
 //
@@ -73384,7 +73390,7 @@ func (c *ClientWithResponses) GetApprovalRouteWithResponse(ctx context.Context, 
 
 // UpdateApprovalRouteWithBodyWithResponse Replace approval route
 //
-// Replaces an approval route. Approvals that already wait keep their approvers and times, but somebody the route no longer names cannot answer them any more. When that leaves nobody, the admins of the project can. Requires the rbac:manage permission and a key that is not bound to an environment.
+// Replaces an approval route. Routes have no effect today: no approval reads them, and the approvals of a pipeline step use the approvers of the step. Requires the rbac:manage permission and a key that is not bound to an environment.
 //
 // Permission: `rbac:manage`.
 //
@@ -73401,7 +73407,7 @@ func (c *ClientWithResponses) UpdateApprovalRouteWithBodyWithResponse(ctx contex
 
 // UpdateApprovalRouteWithResponse Replace approval route
 //
-// Replaces an approval route. Approvals that already wait keep their approvers and times, but somebody the route no longer names cannot answer them any more. When that leaves nobody, the admins of the project can. Requires the rbac:manage permission and a key that is not bound to an environment.
+// Replaces an approval route. Routes have no effect today: no approval reads them, and the approvals of a pipeline step use the approvers of the step. Requires the rbac:manage permission and a key that is not bound to an environment.
 //
 // Permission: `rbac:manage`.
 //
@@ -74774,7 +74780,7 @@ func (c *ClientWithResponses) PauseJobGroupWithResponse(ctx context.Context, job
 
 // ResumeJobGroupWithResponse Resume all jobs in a group
 //
-// Resumes all paused jobs belonging to a specific job group.
+// Resumes the jobs that a pause of the group stopped. A job that was paused on its own stays paused.
 //
 // Permission: `jobs:write`.
 //
