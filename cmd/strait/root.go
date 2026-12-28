@@ -103,6 +103,7 @@ func addSubcommands(cmd *cobra.Command, state *appState) {
 	// on-call commands
 	cmd.AddCommand(newOnCallCommands(state)...)
 	// end on-call commands
+	cmd.AddCommand(newWorkersCommand(state))
 
 	// developer loop commands
 	cmd.AddCommand(newInitCommand(state))

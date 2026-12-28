@@ -517,7 +517,7 @@ Page: cli-reference/index
 | Setup | `context`, `alias`, `config`, `completion`, `version` | [context](/cli-reference/context), [alias](/cli-reference/alias), [config](/cli-reference/config), [completion](/cli-reference/completion), [version](/cli-reference/version) |
 | On call | `runs`, `trigger`, `events`, `dead-letters`, `approvals` | [runs](/cli-reference/runs), [trigger](/cli-reference/trigger), [events](/cli-reference/events), [dead-letters](/cli-reference/dead-letters), [approvals](/cli-reference/approvals) |
 | Develop | `init`, `dev`, `test` | [init](/cli-reference/init), [dev](/cli-reference/dev), [test](/cli-reference/test) |
-| Ship | `sync`, `apply`, `diff` | [sync](/cli-reference/sync), [apply](/cli-reference/apply), [diff](/cli-reference/diff) |
+| Ship | `sync`, `apply`, `diff`, `workers` | [sync](/cli-reference/sync), [apply](/cli-reference/apply), [diff](/cli-reference/diff), [workers](/cli-reference/workers) |
 
 Also: [global flags](/cli-reference/global-flags), [output formats](/cli-reference/output-formats), [exit codes](/cli-reference/exit-codes) and [environment variables](/cli-reference/environment-variables).
 
@@ -1132,6 +1132,42 @@ The answer has `file`, `environment` (with `--env`), `checksum`, `applied`, `cre
 
 The key needs `deployments:read` and the read permission of each kind of resource in the bundle. A key bound to one environment is refused.
 
+## workers
+
+Page: cli-reference/workers
+
+```bash
+strait workers signing-secret show [--env environment]
+strait workers signing-secret rotate [--env environment] [--grace 24h]
+strait workers signing-secret delete [--env environment] --yes
+```
+
+The worker signing secret signs the workflow calls that Strait sends to your workers. Set it on each worker as `STRAIT_WORKER_SIGNING_SECRET`. That is not `STRAIT_SIGNING_SECRET`, which stays the secret of signed jobs.
+
+There is one secret for each environment, and one for the workers whose API key has no environment. `--env` names the environment of the API key your workers connect with, by id, slug or name. Without `--env` the command means the environment of your own key, or the workers whose key has no environment.
+
+The commands need a Strait server newer than 2.0.1. An older server has no such secret: the command exits 1 with the error code `unsupported_server`.
+
+### show
+
+Prints `created_at`, `rotated_at` and `previous_expires_at` (until when the secret before it still signs, `null` when only one signs). It never prints the secret. Without a secret it exits 5: make one with `rotate`. The key needs `secrets:read`.
+
+### rotate
+
+Makes a new secret and prints it with its dates and `variable: "STRAIT_WORKER_SIGNING_SECRET"`. This is the one time the secret is shown, so store it at once. The first `rotate` makes the secret. The key needs `secrets:write`.
+
+After a rotation, calls are signed with the old secret too until the grace period ends, so you can restart your workers with the new one. `--grace` is 24h when left out, 168h at most, and `0` ends the old secret at once.
+
+With `--quiet` the command prints only the secret, for a secret store:
+
+```bash
+strait workers signing-secret rotate --env production -q > worker-secret.txt
+```
+
+### delete
+
+Deletes the secret, and the one before it, at once. Workflow calls to your workers are not signed from then on, so a worker that has `STRAIT_WORKER_SIGNING_SECRET` set refuses them: remove the variable from your workers first, or make a new secret with `rotate`. On a terminal the command asks first. Without a terminal and without `--yes`, it exits 3 and does nothing. The key needs `secrets:write`.
+
 ---
 
 # The embedded guide (`strait guide`)
@@ -1266,6 +1302,18 @@ CI and in agents, or `strait login` for a person at a browser.
   configuration: jobs, workflows, pipelines, schedules, environments, job groups and webhook subscriptions.
   `apply` applies exactly the diff it printed, and needs `--yes` without a terminal. A problem in the bundle
   names its path.
+
+### Workers
+
+- `strait workers signing-secret rotate [--env <env>]` makes the secret that signs the workflow calls to your
+  workers, and prints it this one time as `secret`. Set it on each worker as `STRAIT_WORKER_SIGNING_SECRET`,
+  not `STRAIT_SIGNING_SECRET` (that one stays the secret of signed jobs). `-q` prints the secret alone.
+  `--grace` (24h when left out, 168h at most, 0 for none) is how long the old secret still signs.
+- `--env` is the environment of the API key the workers connect with. Without it the command means the
+  environment of your own key, or the workers whose key has no environment.
+- `show` prints the dates only, never the secret; exit 5 means there is no secret yet. `delete` needs `--yes`
+  without a terminal, and workers that have `STRAIT_WORKER_SIGNING_SECRET` set refuse workflow calls after it.
+- Error code `unsupported_server` means the server is 2.0.1 or older and has no worker signing secret.
 
 ### Discover
 

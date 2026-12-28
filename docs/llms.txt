@@ -44,6 +44,7 @@ Agents: run `strait guide` first. It is embedded in the binary and holds the loo
 - [sync](cli-reference/sync.mdx): Tell Strait which code is live at your serve URL
 - [apply](cli-reference/apply.mdx): Apply the project's configuration bundle
 - [diff](cli-reference/diff.mdx): Show what apply would change, without writing
+- [workers](cli-reference/workers.mdx): Show, rotate and delete the worker signing secret
 
 ## Reference
 

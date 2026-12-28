@@ -91,7 +91,8 @@
             "pages": [
               "cli-reference/sync",
               "cli-reference/apply",
-              "cli-reference/diff"
+              "cli-reference/diff",
+              "cli-reference/workers"
             ]
           }
         ]

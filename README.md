@@ -69,6 +69,7 @@ strait trigger hello --input '{"name":"Ada"}' --wait
 | Send an event | `strait events send` |
 | Tell Strait which code is live, in CI after your host deploys | `strait sync --url <serve URL> --env <env>` |
 | Apply jobs, schedules, environments and more from a bundle | `strait diff`, `strait apply` |
+| Make the secret your workers check workflow calls with | `strait workers signing-secret` |
 | Call any API operation | `strait api list`, `strait api describe`, `strait api call` |
 | Sign in to a server | `strait login`, `strait context` |
 
