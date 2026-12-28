@@ -5638,6 +5638,12 @@ type RotateWebhookSecretResponse struct {
 	SubscriptionId  string    `json:"subscription_id"`
 }
 
+// RotateWorkerSigningSecretRequest defines model for RotateWorkerSigningSecretRequest.
+type RotateWorkerSigningSecretRequest struct {
+	// GracePeriodSecs How long the old secret still signs. A day when it is left out, seven days at most, and 0 ends it at once.
+	GracePeriodSecs *int64 `json:"grace_period_secs,omitempty"`
+}
+
 // RotatedAPIKey defines model for RotatedAPIKey.
 type RotatedAPIKey struct {
 	CreatedAt time.Time  `json:"created_at"`
@@ -5667,6 +5673,20 @@ type RotatedWebhookSecret struct {
 	RotatedAt *time.Time `json:"rotated_at"`
 
 	// Secret Shown this one time.
+	Secret string `json:"secret"`
+}
+
+// RotatedWorkerSigningSecret defines model for RotatedWorkerSigningSecret.
+type RotatedWorkerSigningSecret struct {
+	CreatedAt time.Time `json:"created_at"`
+
+	// PreviousExpiresAt Until then calls are signed with the secret before it too. Null when only one signs.
+	PreviousExpiresAt *time.Time `json:"previous_expires_at"`
+
+	// RotatedAt Null for a secret that was never rotated.
+	RotatedAt *time.Time `json:"rotated_at"`
+
+	// Secret Shown this one time. Give it to your workers as STRAIT_WORKER_SIGNING_SECRET.
 	Secret string `json:"secret"`
 }
 
@@ -7406,6 +7426,17 @@ type Worker struct {
 	Version         string    `json:"version"`
 }
 
+// WorkerSigningSecretDates defines model for WorkerSigningSecretDates.
+type WorkerSigningSecretDates struct {
+	CreatedAt time.Time `json:"created_at"`
+
+	// PreviousExpiresAt Until then calls are signed with the secret before it too. Null when only one signs.
+	PreviousExpiresAt *time.Time `json:"previous_expires_at"`
+
+	// RotatedAt Null for a secret that was never rotated.
+	RotatedAt *time.Time `json:"rotated_at"`
+}
+
 // WorkerTask defines model for WorkerTask.
 type WorkerTask struct {
 	AcceptedAt *time.Time        `json:"accepted_at,omitempty"`
@@ -8281,6 +8312,24 @@ type ListSecretsParams struct {
 	Cursor      *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// DeleteWorkerSigningSecretParams defines parameters for DeleteWorkerSigningSecret.
+type DeleteWorkerSigningSecretParams struct {
+	// Environment The environment of the API key your workers connect with, by id, slug or name. Leave it out for workers whose key has no environment. A key bound to an environment always means its own.
+	Environment *string `form:"environment,omitempty" json:"environment,omitempty"`
+}
+
+// GetWorkerSigningSecretParams defines parameters for GetWorkerSigningSecret.
+type GetWorkerSigningSecretParams struct {
+	// Environment The environment of the API key your workers connect with, by id, slug or name. Leave it out for workers whose key has no environment. A key bound to an environment always means its own.
+	Environment *string `form:"environment,omitempty" json:"environment,omitempty"`
+}
+
+// RotateWorkerSigningSecretParams defines parameters for RotateWorkerSigningSecret.
+type RotateWorkerSigningSecretParams struct {
+	// Environment The environment of the API key your workers connect with, by id, slug or name. Leave it out for workers whose key has no environment. A key bound to an environment always means its own.
+	Environment *string `form:"environment,omitempty" json:"environment,omitempty"`
+}
+
 // ListSupportGrantsParams defines parameters for ListSupportGrants.
 type ListSupportGrantsParams struct {
 	Limit  *string `form:"limit,omitempty" json:"limit,omitempty"`
@@ -8685,6 +8734,9 @@ type UpdateUrlReviewSettingsJSONRequestBody = SetWebhookURLReviewInputBody
 
 // RotateWebhookSecretJSONRequestBody defines body for RotateWebhookSecret for application/json ContentType.
 type RotateWebhookSecretJSONRequestBody = RotateProjectWebhookSecretRequest
+
+// RotateWorkerSigningSecretJSONRequestBody defines body for RotateWorkerSigningSecret for application/json ContentType.
+type RotateWorkerSigningSecretJSONRequestBody = RotateWorkerSigningSecretRequest
 
 // CreateSupportGrantJSONRequestBody defines body for CreateSupportGrant for application/json ContentType.
 type CreateSupportGrantJSONRequestBody = CreateSupportGrantRequest
@@ -12843,6 +12895,46 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /v2/settings/webhook-secret/rotate (the `RotateWebhookSecret` operationId).
 	RotateWebhookSecret(ctx context.Context, body RotateWebhookSecretJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteWorkerSigningSecret Delete the worker signing secret
+	//
+	// Ends the secret, and the one before it, at once. Workflow calls to your workers are not signed from then on.
+	//
+	// Permission: `secrets:write`.
+	//
+	// Corresponds with DELETE /v2/settings/worker-signing-secret (the `DeleteWorkerSigningSecret` operationId).
+	DeleteWorkerSigningSecret(ctx context.Context, params *DeleteWorkerSigningSecretParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetWorkerSigningSecret Get the dates of the worker signing secret
+	//
+	// Says when the secret that signs workflow calls to your workers was made and rotated, never the secret. Without one the answer is 404.
+	//
+	// Permission: `secrets:read`.
+	//
+	// Corresponds with GET /v2/settings/worker-signing-secret (the `GetWorkerSigningSecret` operationId).
+	GetWorkerSigningSecret(ctx context.Context, params *GetWorkerSigningSecretParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RotateWorkerSigningSecretWithBody Make or rotate the worker signing secret
+	//
+	// Makes a new secret for the workflow calls to your workers, and shows it this one time. The first call makes the secret. After a later one, calls are signed with the old secret too until the grace period ends.
+	//
+	// Permission: `secrets:write`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v2/settings/worker-signing-secret/rotate (the `RotateWorkerSigningSecret` operationId).
+	RotateWorkerSigningSecretWithBody(ctx context.Context, params *RotateWorkerSigningSecretParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RotateWorkerSigningSecret Make or rotate the worker signing secret
+	//
+	// Makes a new secret for the workflow calls to your workers, and shows it this one time. The first call makes the secret. After a later one, calls are signed with the old secret too until the grace period ends.
+	//
+	// Permission: `secrets:write`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v2/settings/worker-signing-secret/rotate (the `RotateWorkerSigningSecret` operationId).
+	RotateWorkerSigningSecret(ctx context.Context, params *RotateWorkerSigningSecretParams, body RotateWorkerSigningSecretJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetStats Get project statistics
 	//
@@ -21300,6 +21392,86 @@ func (c *Client) RotateWebhookSecretWithBody(ctx context.Context, contentType st
 // Corresponds with POST /v2/settings/webhook-secret/rotate (the `RotateWebhookSecret` operationId).
 func (c *Client) RotateWebhookSecret(ctx context.Context, body RotateWebhookSecretJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRotateWebhookSecretRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteWorkerSigningSecret Delete the worker signing secret
+//
+// Ends the secret, and the one before it, at once. Workflow calls to your workers are not signed from then on.
+//
+// Permission: `secrets:write`.
+//
+// Corresponds with DELETE /v2/settings/worker-signing-secret (the `DeleteWorkerSigningSecret` operationId).
+func (c *Client) DeleteWorkerSigningSecret(ctx context.Context, params *DeleteWorkerSigningSecretParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteWorkerSigningSecretRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetWorkerSigningSecret Get the dates of the worker signing secret
+//
+// Says when the secret that signs workflow calls to your workers was made and rotated, never the secret. Without one the answer is 404.
+//
+// Permission: `secrets:read`.
+//
+// Corresponds with GET /v2/settings/worker-signing-secret (the `GetWorkerSigningSecret` operationId).
+func (c *Client) GetWorkerSigningSecret(ctx context.Context, params *GetWorkerSigningSecretParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetWorkerSigningSecretRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RotateWorkerSigningSecretWithBody Make or rotate the worker signing secret
+//
+// Makes a new secret for the workflow calls to your workers, and shows it this one time. The first call makes the secret. After a later one, calls are signed with the old secret too until the grace period ends.
+//
+// Permission: `secrets:write`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v2/settings/worker-signing-secret/rotate (the `RotateWorkerSigningSecret` operationId).
+func (c *Client) RotateWorkerSigningSecretWithBody(ctx context.Context, params *RotateWorkerSigningSecretParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRotateWorkerSigningSecretRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RotateWorkerSigningSecret Make or rotate the worker signing secret
+//
+// Makes a new secret for the workflow calls to your workers, and shows it this one time. The first call makes the secret. After a later one, calls are signed with the old secret too until the grace period ends.
+//
+// Permission: `secrets:write`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v2/settings/worker-signing-secret/rotate (the `RotateWorkerSigningSecret` operationId).
+func (c *Client) RotateWorkerSigningSecret(ctx context.Context, params *RotateWorkerSigningSecretParams, body RotateWorkerSigningSecretJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRotateWorkerSigningSecretRequest(c.Server, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -37204,6 +37376,181 @@ func NewRotateWebhookSecretRequestWithBody(server string, contentType string, bo
 	return req, nil
 }
 
+// NewDeleteWorkerSigningSecretRequest constructs an http.Request for the DeleteWorkerSigningSecret method
+func NewDeleteWorkerSigningSecretRequest(server string, params *DeleteWorkerSigningSecretParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v2/settings/worker-signing-secret"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Environment != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "environment", *params.Environment, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetWorkerSigningSecretRequest constructs an http.Request for the GetWorkerSigningSecret method
+func NewGetWorkerSigningSecretRequest(server string, params *GetWorkerSigningSecretParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v2/settings/worker-signing-secret"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Environment != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "environment", *params.Environment, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRotateWorkerSigningSecretRequest calls the generic RotateWorkerSigningSecret builder with application/json body
+func NewRotateWorkerSigningSecretRequest(server string, params *RotateWorkerSigningSecretParams, body RotateWorkerSigningSecretJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRotateWorkerSigningSecretRequestWithBody(server, params, "application/json", bodyReader)
+}
+
+// NewRotateWorkerSigningSecretRequestWithBody constructs an http.Request for the RotateWorkerSigningSecret method, with any body, and a specified content type
+func NewRotateWorkerSigningSecretRequestWithBody(server string, params *RotateWorkerSigningSecretParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v2/settings/worker-signing-secret/rotate"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Environment != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "environment", *params.Environment, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetStatsRequest constructs an http.Request for the GetStats method
 func NewGetStatsRequest(server string) (*http.Request, error) {
 	var err error
@@ -43578,6 +43925,50 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /v2/settings/webhook-secret/rotate (the `RotateWebhookSecret` operationId).
 	RotateWebhookSecretWithResponse(ctx context.Context, body RotateWebhookSecretJSONRequestBody, reqEditors ...RequestEditorFn) (*RotateWebhookSecretResponse2, error)
+
+	// DeleteWorkerSigningSecretWithResponse Delete the worker signing secret
+	//
+	// Ends the secret, and the one before it, at once. Workflow calls to your workers are not signed from then on.
+	//
+	// Permission: `secrets:write`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v2/settings/worker-signing-secret (the `DeleteWorkerSigningSecret` operationId).
+	DeleteWorkerSigningSecretWithResponse(ctx context.Context, params *DeleteWorkerSigningSecretParams, reqEditors ...RequestEditorFn) (*DeleteWorkerSigningSecretResponse, error)
+
+	// GetWorkerSigningSecretWithResponse Get the dates of the worker signing secret
+	//
+	// Says when the secret that signs workflow calls to your workers was made and rotated, never the secret. Without one the answer is 404.
+	//
+	// Permission: `secrets:read`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v2/settings/worker-signing-secret (the `GetWorkerSigningSecret` operationId).
+	GetWorkerSigningSecretWithResponse(ctx context.Context, params *GetWorkerSigningSecretParams, reqEditors ...RequestEditorFn) (*GetWorkerSigningSecretResponse, error)
+
+	// RotateWorkerSigningSecretWithBodyWithResponse Make or rotate the worker signing secret
+	//
+	// Makes a new secret for the workflow calls to your workers, and shows it this one time. The first call makes the secret. After a later one, calls are signed with the old secret too until the grace period ends.
+	//
+	// Permission: `secrets:write`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v2/settings/worker-signing-secret/rotate (the `RotateWorkerSigningSecret` operationId).
+	RotateWorkerSigningSecretWithBodyWithResponse(ctx context.Context, params *RotateWorkerSigningSecretParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RotateWorkerSigningSecretResponse, error)
+
+	// RotateWorkerSigningSecretWithResponse Make or rotate the worker signing secret
+	//
+	// Makes a new secret for the workflow calls to your workers, and shows it this one time. The first call makes the secret. After a later one, calls are signed with the old secret too until the grace period ends.
+	//
+	// Permission: `secrets:write`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v2/settings/worker-signing-secret/rotate (the `RotateWorkerSigningSecret` operationId).
+	RotateWorkerSigningSecretWithResponse(ctx context.Context, params *RotateWorkerSigningSecretParams, body RotateWorkerSigningSecretJSONRequestBody, reqEditors ...RequestEditorFn) (*RotateWorkerSigningSecretResponse, error)
 
 	// GetStatsWithResponse Get project statistics
 	//
@@ -69307,6 +69698,269 @@ func (r RotateWebhookSecretResponse2) ContentType() string {
 	return ""
 }
 
+type DeleteWorkerSigningSecretResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorResponse
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ErrorResponse
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *ErrorResponse
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *ErrorResponse
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *ErrorResponse
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DeleteWorkerSigningSecretResponse) GetJSON400() *ErrorResponse {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeleteWorkerSigningSecretResponse) GetJSON401() *ErrorResponse {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeleteWorkerSigningSecretResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeleteWorkerSigningSecretResponse) GetJSON404() *ErrorResponse {
+	return r.JSON404
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r DeleteWorkerSigningSecretResponse) GetJSON422() *ErrorResponse {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r DeleteWorkerSigningSecretResponse) GetJSON429() *ErrorResponse {
+	return r.JSON429
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r DeleteWorkerSigningSecretResponse) GetJSON500() *ErrorResponse {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteWorkerSigningSecretResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteWorkerSigningSecretResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteWorkerSigningSecretResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteWorkerSigningSecretResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetWorkerSigningSecretResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WorkerSigningSecretDates
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorResponse
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ErrorResponse
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *ErrorResponse
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *ErrorResponse
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *ErrorResponse
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetWorkerSigningSecretResponse) GetJSON200() *WorkerSigningSecretDates {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetWorkerSigningSecretResponse) GetJSON400() *ErrorResponse {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetWorkerSigningSecretResponse) GetJSON401() *ErrorResponse {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetWorkerSigningSecretResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetWorkerSigningSecretResponse) GetJSON404() *ErrorResponse {
+	return r.JSON404
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r GetWorkerSigningSecretResponse) GetJSON422() *ErrorResponse {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetWorkerSigningSecretResponse) GetJSON429() *ErrorResponse {
+	return r.JSON429
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetWorkerSigningSecretResponse) GetJSON500() *ErrorResponse {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetWorkerSigningSecretResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetWorkerSigningSecretResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetWorkerSigningSecretResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetWorkerSigningSecretResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RotateWorkerSigningSecretResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RotatedWorkerSigningSecret
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorResponse
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ErrorResponse
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *ErrorResponse
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *ErrorResponse
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *ErrorResponse
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RotateWorkerSigningSecretResponse) GetJSON200() *RotatedWorkerSigningSecret {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r RotateWorkerSigningSecretResponse) GetJSON400() *ErrorResponse {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r RotateWorkerSigningSecretResponse) GetJSON401() *ErrorResponse {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r RotateWorkerSigningSecretResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RotateWorkerSigningSecretResponse) GetJSON404() *ErrorResponse {
+	return r.JSON404
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r RotateWorkerSigningSecretResponse) GetJSON422() *ErrorResponse {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r RotateWorkerSigningSecretResponse) GetJSON429() *ErrorResponse {
+	return r.JSON429
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r RotateWorkerSigningSecretResponse) GetJSON500() *ErrorResponse {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r RotateWorkerSigningSecretResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RotateWorkerSigningSecretResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RotateWorkerSigningSecretResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RotateWorkerSigningSecretResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetStatsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -79398,6 +80052,74 @@ func (c *ClientWithResponses) RotateWebhookSecretWithResponse(ctx context.Contex
 		return nil, err
 	}
 	return ParseRotateWebhookSecretResponse2(rsp)
+}
+
+// DeleteWorkerSigningSecretWithResponse Delete the worker signing secret
+//
+// Ends the secret, and the one before it, at once. Workflow calls to your workers are not signed from then on.
+//
+// Permission: `secrets:write`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v2/settings/worker-signing-secret (the `DeleteWorkerSigningSecret` operationId).
+func (c *ClientWithResponses) DeleteWorkerSigningSecretWithResponse(ctx context.Context, params *DeleteWorkerSigningSecretParams, reqEditors ...RequestEditorFn) (*DeleteWorkerSigningSecretResponse, error) {
+	rsp, err := c.DeleteWorkerSigningSecret(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteWorkerSigningSecretResponse(rsp)
+}
+
+// GetWorkerSigningSecretWithResponse Get the dates of the worker signing secret
+//
+// Says when the secret that signs workflow calls to your workers was made and rotated, never the secret. Without one the answer is 404.
+//
+// Permission: `secrets:read`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v2/settings/worker-signing-secret (the `GetWorkerSigningSecret` operationId).
+func (c *ClientWithResponses) GetWorkerSigningSecretWithResponse(ctx context.Context, params *GetWorkerSigningSecretParams, reqEditors ...RequestEditorFn) (*GetWorkerSigningSecretResponse, error) {
+	rsp, err := c.GetWorkerSigningSecret(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetWorkerSigningSecretResponse(rsp)
+}
+
+// RotateWorkerSigningSecretWithBodyWithResponse Make or rotate the worker signing secret
+//
+// Makes a new secret for the workflow calls to your workers, and shows it this one time. The first call makes the secret. After a later one, calls are signed with the old secret too until the grace period ends.
+//
+// Permission: `secrets:write`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v2/settings/worker-signing-secret/rotate (the `RotateWorkerSigningSecret` operationId).
+func (c *ClientWithResponses) RotateWorkerSigningSecretWithBodyWithResponse(ctx context.Context, params *RotateWorkerSigningSecretParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RotateWorkerSigningSecretResponse, error) {
+	rsp, err := c.RotateWorkerSigningSecretWithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRotateWorkerSigningSecretResponse(rsp)
+}
+
+// RotateWorkerSigningSecretWithResponse Make or rotate the worker signing secret
+//
+// Makes a new secret for the workflow calls to your workers, and shows it this one time. The first call makes the secret. After a later one, calls are signed with the old secret too until the grace period ends.
+//
+// Permission: `secrets:write`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v2/settings/worker-signing-secret/rotate (the `RotateWorkerSigningSecret` operationId).
+func (c *ClientWithResponses) RotateWorkerSigningSecretWithResponse(ctx context.Context, params *RotateWorkerSigningSecretParams, body RotateWorkerSigningSecretJSONRequestBody, reqEditors ...RequestEditorFn) (*RotateWorkerSigningSecretResponse, error) {
+	rsp, err := c.RotateWorkerSigningSecret(ctx, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRotateWorkerSigningSecretResponse(rsp)
 }
 
 // GetStatsWithResponse Get project statistics
@@ -101068,6 +101790,227 @@ func ParseRotateWebhookSecretResponse2(rsp *http.Response) (*RotateWebhookSecret
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest RotatedWebhookSecret
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteWorkerSigningSecretResponse parses an HTTP response from a DeleteWorkerSigningSecretWithResponse call
+func ParseDeleteWorkerSigningSecretResponse(rsp *http.Response) (*DeleteWorkerSigningSecretResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteWorkerSigningSecretResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetWorkerSigningSecretResponse parses an HTTP response from a GetWorkerSigningSecretWithResponse call
+func ParseGetWorkerSigningSecretResponse(rsp *http.Response) (*GetWorkerSigningSecretResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetWorkerSigningSecretResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WorkerSigningSecretDates
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRotateWorkerSigningSecretResponse parses an HTTP response from a RotateWorkerSigningSecretWithResponse call
+func ParseRotateWorkerSigningSecretResponse(rsp *http.Response) (*RotateWorkerSigningSecretResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RotateWorkerSigningSecretResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RotatedWorkerSigningSecret
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

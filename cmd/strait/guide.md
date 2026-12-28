@@ -129,6 +129,18 @@ CI and in agents, or `strait login` for a person at a browser.
   `apply` applies exactly the diff it printed, and needs `--yes` without a terminal. A problem in the bundle
   names its path.
 
+## Workers
+
+- `strait workers signing-secret rotate [--env <env>]` makes the secret that signs the workflow calls to your
+  workers, and prints it this one time as `secret`. Set it on each worker as `STRAIT_WORKER_SIGNING_SECRET`,
+  not `STRAIT_SIGNING_SECRET` (that one stays the secret of signed jobs). `-q` prints the secret alone.
+  `--grace` (24h when left out, 168h at most, 0 for none) is how long the old secret still signs.
+- `--env` is the environment of the API key the workers connect with. Without it the command means the
+  environment of your own key, or the workers whose key has no environment.
+- `show` prints the dates only, never the secret; exit 5 means there is no secret yet. `delete` needs `--yes`
+  without a terminal, and workers that have `STRAIT_WORKER_SIGNING_SECRET` set refuse workflow calls after it.
+- Error code `unsupported_server` means the server is older than 2.1.0 and has no worker signing secret.
+
 ## Discover
 
 - `strait commands --json` describes every command: its path, arguments, flags (type, default, required),
