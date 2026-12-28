@@ -172,7 +172,7 @@ func TestWorkerSecretWithoutASecret(t *testing.T) {
 	}
 }
 
-// TestWorkerSecretOnAnOldServer: Strait 2.0.1 and older have no routes for the secret. They answer 404 "route not
+// TestWorkerSecretOnAnOldServer: Strait 2.0.x has no routes for the secret. It answers 404 "route not
 // found", or 405 for a path that another method has.
 func TestWorkerSecretOnAnOldServer(t *testing.T) {
 	t.Parallel()
@@ -199,7 +199,7 @@ func TestWorkerSecretOnAnOldServer(t *testing.T) {
 			f.mux.HandleFunc("/", tt.answer)
 			r := f.cli(t, append([]string{"workers", "signing-secret"}, tt.args...)...)
 			e := decodeError(t, r.stdout)
-			if e["code"] != "unsupported_server" || !strings.Contains(e["message"].(string), "newer than 2.0.1") {
+			if e["code"] != "unsupported_server" || !strings.Contains(e["message"].(string), "needs Strait 2.1.0 or later") {
 				t.Errorf("exit %d, error = %v", r.code, e)
 			}
 		})

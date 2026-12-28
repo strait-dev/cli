@@ -139,7 +139,7 @@ CI and in agents, or `strait login` for a person at a browser.
   environment of your own key, or the workers whose key has no environment.
 - `show` prints the dates only, never the secret; exit 5 means there is no secret yet. `delete` needs `--yes`
   without a terminal, and workers that have `STRAIT_WORKER_SIGNING_SECRET` set refuse workflow calls after it.
-- Error code `unsupported_server` means the server is 2.0.1 or older and has no worker signing secret.
+- Error code `unsupported_server` means the server is older than 2.1.0 and has no worker signing secret.
 
 ## Discover
 

@@ -8,7 +8,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- `strait workers signing-secret show|rotate|delete`: a new security feature. Make, rotate and delete the secret that signs the workflow calls to your workers, which they read from `STRAIT_WORKER_SIGNING_SECRET`. `rotate` prints the secret once (`-q` prints it alone) and keeps the old one signing for `--grace` (24h by default). The commands need a Strait server newer than 2.0.1. The API file is the one of strait e7d7e538a (340 operations).
+- `strait workers signing-secret show|rotate|delete`: a new security feature. Make, rotate and delete the secret that signs the workflow calls to your workers, which they read from `STRAIT_WORKER_SIGNING_SECRET`. `rotate` prints the secret once (`-q` prints it alone) and keeps the old one signing for `--grace` (24h by default). The commands need Strait 2.1.0 or later. The API file is the one of strait 2f6239e89 (340 operations).
 
 ## [0.3.4] - 2026-12-27
 

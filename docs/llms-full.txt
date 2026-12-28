@@ -1146,7 +1146,7 @@ The worker signing secret signs the workflow calls that Strait sends to your wor
 
 There is one secret for each environment, and one for the workers whose API key has no environment. `--env` names the environment of the API key your workers connect with, by id, slug or name. Without `--env` the command means the environment of your own key, or the workers whose key has no environment.
 
-The commands need a Strait server newer than 2.0.1. An older server has no such secret: the command exits 1 with the error code `unsupported_server`.
+The commands need Strait 2.1.0 or later. An older server has no such secret: the command exits 1 with the error code `unsupported_server`.
 
 ### show
 
@@ -1313,7 +1313,7 @@ CI and in agents, or `strait login` for a person at a browser.
   environment of your own key, or the workers whose key has no environment.
 - `show` prints the dates only, never the secret; exit 5 means there is no secret yet. `delete` needs `--yes`
   without a terminal, and workers that have `STRAIT_WORKER_SIGNING_SECRET` set refuse workflow calls after it.
-- Error code `unsupported_server` means the server is 2.0.1 or older and has no worker signing secret.
+- Error code `unsupported_server` means the server is older than 2.1.0 and has no worker signing secret.
 
 ### Discover
 

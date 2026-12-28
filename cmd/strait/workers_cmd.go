@@ -42,7 +42,7 @@ There is one secret for each environment, and one for the workers whose API key 
 environment of the API key your workers connect with, by id, slug or name. Without --env the command means the
 environment of your own key, or the workers whose key has no environment.
 
-The secret is shown once, by rotate. show prints only its dates. It needs a Strait server newer than 2.0.1.`
+The secret is shown once, by rotate. show prints only its dates. It needs Strait 2.1.0 or later.`
 	cmd.AddCommand(newWorkerSecretShowCommand(state), newWorkerSecretRotateCommand(state), newWorkerSecretDeleteCommand(state))
 	return cmd
 }
@@ -220,8 +220,8 @@ func workerSecretDates(env string, created time.Time, rotated, previousExpires *
 	return out
 }
 
-// workerSecretError says so when the server has no routes for the worker signing secret: Strait 2.0.1 and older
-// answer 404 "route not found" or 405. Any other error is the server's, with a hint for a missing secret when the
+// workerSecretError says so when the server has no routes for the worker signing secret: Strait 2.0.x
+// answers 404 "route not found" or 405. Any other error is the server's, with a hint for a missing secret when the
 // command reads one.
 func workerSecretError(err error, readsSecret bool) error {
 	apiErr, ok := errors.AsType[*api.Error](err)
@@ -233,7 +233,7 @@ func workerSecretError(err error, readsSecret bool) error {
 		apiErr.Status == http.StatusNotFound && apiErr.Message == routeNotFound:
 		return &api.Error{
 			Code:      "unsupported_server",
-			Message:   "this server has no worker signing secret: it needs a Strait server newer than 2.0.1",
+			Message:   "this server has no worker signing secret: it needs Strait 2.1.0 or later",
 			Hint:      "upgrade the server, or check the server URL with `strait context current`",
 			RequestID: apiErr.RequestID,
 		}

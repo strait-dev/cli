@@ -13,7 +13,7 @@ The worker signing secret signs the workflow calls that Strait sends to your wor
 
 There is one secret for each environment, and one for the workers whose API key has no environment. `--env` names the environment of the API key your workers connect with, by id, slug or name. Without `--env` the command means the environment of your own key, or the workers whose key has no environment.
 
-The commands need a Strait server newer than 2.0.1. An older server has no such secret: the command exits 1 with the error code `unsupported_server`.
+The commands need Strait 2.1.0 or later. An older server has no such secret: the command exits 1 with the error code `unsupported_server`.
 
 ## show
 
